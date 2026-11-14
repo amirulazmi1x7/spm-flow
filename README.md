@@ -1,3 +1,13 @@
+## Your Team
+
+- Abdul Khayyum Abdul Kadir (ababdulkadir@wisc.edu)
+- Amirul Azmi (azmi3@wisc.edu)
+- Hazim Shah Mohamed Sidek (mohamedsidek@wisc.edu)
+- Reece Nazrul Irwan (nazrulirwan@wisc.edu)
+
+Reach your partner directly by emailing the address above — it's their @wisc.edu NetID email.
+---
+
 # Final Project — Full-Stack Smart Application
 
 This repository is the starting point for your team's final project. It is
