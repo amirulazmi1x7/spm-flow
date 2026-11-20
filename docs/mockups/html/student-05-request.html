@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request teacher review · SPM Flow</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner">Static mock-up with fake data · <a href="index.html">all screens</a></div>
+<header class="top">
+  <a class="logo" href="index.html">SPM Flow <span>· Biology</span></a>
+  <nav class="tabs">
+    <a class="on" href="student-01-library.html">Papers</a>
+    <a href="student-06-summary.html">My progress</a>
+  </nav>
+  <div class="who"><b>Aina</b> <span class="role student">Student</span></div>
+</header>
+<main>
+  <div class="crumbs"><a href="student-03-results.html">Selangor 2025 results</a> › <a href="student-04-point.html">2(a)(iii)</a> › Request teacher review</div>
+  <h1>Request a teacher review</h1>
+  <p class="sub">A teacher will look at this point and decide whether to keep the AI's mark or award it. Your mark stays the same until then.</p>
+
+  <div class="grid g-side" style="align-items:start">
+    <div class="stack">
+      <div class="card">
+        <h3>The point</h3>
+        <div class="point close">⚠️ <b>2(a)(iii) P4</b> A high concentration of accumulated lactic acid causes muscle fatigue.
+          <div class="scheme">You wrote: <span class="quote">The lactic acid builds up and makes the muscles tired</span></div>
+          <div class="scheme">AI's reason: the idea is right, but "tired" is everyday wording and "high concentration" is missing.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <label class="field" for="why">Why do you think you earned this point?</label>
+        <textarea id="why">"Builds up" means it accumulates, and muscles being tired is muscle fatigue. I think it is the same idea.</textarea>
+        <p class="tiny muted">Explain in a sentence or two. Teachers decide faster when they know what you meant.</p>
+        <div class="row">
+          <a class="btn" href="#sent">Send to a teacher</a>
+          <a class="btn quiet" href="student-04-point.html">Cancel</a>
+        </div>
+      </div>
+
+      <div class="card" id="sent">
+        <h3>Status</h3>
+        <ul class="timeline">
+          <li class="done">Sent to a teacher · 19 Nov, 10:52</li>
+          <li class="now">Waiting for a teacher <span class="pill info">⏳ under review</span></li>
+          <li>Teacher's decision appears on this point, and in your results</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>My review requests</h3>
+      <table class="list small">
+        <tr><td><b>Selangor 2025</b><br>2(a)(iii) P4</td><td><span class="pill info">Waiting</span></td></tr>
+        <tr><td><b>Pahang 2026</b><br>5(b) P2</td><td><span class="pill ok">Awarded</span><br><span class="tiny muted">"Your wording is acceptable."</span></td></tr>
+        <tr><td><b>Pahang 2026</b><br>3(a)(ii) P1</td><td><span class="pill">Kept</span><br><span class="tiny muted">"You need the word 'cytoplasm'."</span></td></tr>
+      </table>
+    </div>
+  </div>
+</main>
+</body>
+</html>

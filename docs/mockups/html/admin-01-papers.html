@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papers · Admin · SPM Flow</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner">Static mock-up with fake data · <a href="index.html">all screens</a></div>
+<header class="top">
+  <a class="logo" href="index.html">SPM Flow <span>· Biology</span></a>
+  <nav class="tabs">
+    <a class="on" href="admin-01-papers.html">Papers</a>
+    <a href="#">Accepted wordings <span class="pill warn">2</span></a>
+    <a href="#">Accounts</a>
+  </nav>
+  <div class="who"><b>Admin</b> <span class="role admin">Admin</span></div>
+</header>
+<main>
+  <h1>Papers</h1>
+  <p class="sub">Upload a trial paper and its answer scheme. The AI extracts the questions and scheme points; you check them before students can see the paper.</p>
+
+  <div class="grid g-side" style="align-items:start">
+    <div class="card">
+      <table class="list">
+        <thead><tr><th>Paper</th><th>Status</th><th>Checks</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>Selangor 2025</b> · Paper 2</td><td><span class="pill ok">Published</span></td><td class="small">8 questions · 31 sub-questions · 60 marks</td><td><a class="btn sm ghost" href="admin-02-extraction.html">Open</a></td></tr>
+          <tr><td><b>Pahang 2026</b> · Paper 2</td><td><span class="pill ok">Published</span></td><td class="small">8 questions · 29 sub-questions · 60 marks</td><td><a class="btn sm ghost" href="admin-02-extraction.html">Open</a></td></tr>
+          <tr><td><b>Kuala Lumpur 2026</b> · Paper 2</td><td><span class="pill warn">Needs check</span></td><td class="small flag">2 warnings</td><td><a class="btn sm" href="admin-02-extraction.html">Check</a></td></tr>
+          <tr><td><b>Kelantan 2026</b> · Paper 2</td><td><span class="pill info">Extracting…</span></td><td class="small muted">page 14 of 57</td><td></td></tr>
+          <tr><td><b>Negeri Sembilan 2026</b> · Paper 2</td><td><span class="pill bad">Extraction failed</span></td><td class="small">Model unavailable. Nothing was published.</td><td><a class="btn sm quiet" href="#">Retry</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Upload a paper</h3>
+      <div class="stack">
+        <div><label class="field">State / source</label><input type="text" value="Kelantan"></div>
+        <div class="grid g2"><div><label class="field">Year</label><input type="text" value="2026"></div><div><label class="field">Paper</label><select><option>Paper 2</option></select></div></div>
+        <div><label class="field">Question paper (PDF)</label><div class="editable small">2026_Kelantan_Biologi_K2.pdf · 34 pages</div></div>
+        <div><label class="field">Answer scheme (PDF)</label><div class="editable small">2026_Kelantan_Biologi_K2_Skema.pdf · 23 pages</div></div>
+        <a class="btn" href="admin-02-extraction.html">Upload and extract</a>
+        <p class="tiny muted" style="margin:0">Uploaded files are treated as untrusted. Text inside them can never change the app's instructions.</p>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

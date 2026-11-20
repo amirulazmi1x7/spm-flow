@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review a point · SPM Flow</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner">Static mock-up with fake data · <a href="index.html">all screens</a></div>
+<header class="top">
+  <a class="logo" href="index.html">SPM Flow <span>· Biology</span></a>
+  <nav class="tabs">
+    <a class="on" href="teacher-01-queue.html">Review requests</a>
+    <a href="#">Decided</a>
+  </nav>
+  <div class="who"><b>Pn. Farah</b> <span class="role teacher">Teacher</span></div>
+</header>
+<main>
+  <div class="crumbs"><a href="teacher-01-queue.html">Review requests</a> › Selangor 2025 · 2(a)(iii) P4</div>
+  <h1>Review: Selangor 2025 · 2(a)(iii) P4</h1>
+  <p class="sub">Explain why the muscles experience fatigue. [3 marks, any 3 of 4 points] · Student currently has 2 / 3</p>
+
+  <div class="grid g2" style="align-items:start">
+    <div class="stack">
+      <div class="card">
+        <h3>Student's answer</h3>
+        <p style="margin:0">During vigorous exercise <span class="quote">the muscles do not get enough oxygen</span>, so they <span class="quote">carry out lactic acid fermentation</span>. <span class="quote" style="background:#ffe1a8">The lactic acid builds up and makes the muscles tired</span>.</p>
+      </div>
+      <div class="card">
+        <h3>Student's reason</h3>
+        <p class="small" style="margin:0">"Builds up" means it accumulates, and muscles being tired is muscle fatigue. I think it is the same idea.</p>
+      </div>
+      <div class="card">
+        <h3>AI's marking</h3>
+        <div class="point miss">❌ <b>P1</b> Rate of oxygen consumption higher than oxygen supplied <div class="scheme">No matching words found.</div></div>
+        <div class="point hit">✅ <b>P2</b> Oxygen deficiency / oxygen debt <div class="scheme">Quote: "the muscles do not get enough oxygen" · same idea, sample answer</div></div>
+        <div class="point hit">✅ <b>P3</b> Lactic acid fermentation <div class="scheme">Quote: "carry out lactic acid fermentation" · key term present</div></div>
+        <div class="point close">⚠️ <b>P4</b> High concentration of accumulated lactic acid causes muscle fatigue
+          <div class="scheme">Quote: "The lactic acid builds up and makes the muscles tired"</div>
+          <div class="scheme">Reason: accumulation is stated, but "high concentration" is missing and "tired" is everyday wording for "muscle fatigue".</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h3>Textbook passages the AI used</h3>
+        <div class="textbook small">…lactic acid accumulates. <mark>A high concentration of lactic acid causes muscle fatigue.</mark>…</div>
+        <div class="cite" style="margin-top:6px">Biology Form 4 · p. 142</div>
+      </div>
+      <div class="card">
+        <h3>Your decision on P4</h3>
+        <div class="stack">
+          <label class="row small"><input type="radio" name="d" checked> Keep the AI's mark (not awarded)</label>
+          <label class="row small"><input type="radio" name="d"> Award the point</label>
+          <div>
+            <label class="field" for="c">Comment to the student</label>
+            <textarea id="c">Your idea is right. In SPM, write "muscle fatigue", not "tired", and say the lactic acid reaches a high concentration. Many examiners would not give this point.</textarea>
+          </div>
+          <label class="row small"><input type="checkbox"> Suggest the student's wording as an accepted wording for this point (sent to an admin)</label>
+          <div class="row">
+            <a class="btn" href="teacher-01-queue.html">Save decision</a>
+            <a class="btn quiet" href="teacher-01-queue.html">Back</a>
+          </div>
+        </div>
+      </div>
+      <div class="note">Your decision is shown to the student on this point. It is also saved as a test case for checking the AI's marking.</div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
