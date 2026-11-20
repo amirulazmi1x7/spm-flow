@@ -11,7 +11,7 @@ merging: the owners in the team table and the schedule (R4).
 |---|---|---|
 | Abdul Khayyum Abdul Kadir | ababdulkadir | Marking pipeline and evaluation *(TODO (team): confirm)* |
 | Amirul Azmi | azmi3 | Paper and scheme extraction, admin screens |
-| Hazim Shah Mohamed Sidek | mohamedsidek | Textbook ingestion and retrieval (RAG) *(TODO (team): confirm)* |
+| Hazim Shah Mohamed Sidek | mohamedsidek | Textbook ingestion and retrieval (RAG) |
 | Reece Nazrul Irwan | nazrulirwan | Frontend, deployment and CI *(TODO (team): confirm)* |
 
 ## Problem and user
