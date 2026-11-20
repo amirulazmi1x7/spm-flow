@@ -2,7 +2,7 @@
 
 <!--
 FIRST DRAFT. Items marked TODO (team) need the team's own input before
-merging: the user interview (R1) and the owners in the schedule (R4).
+merging: the owners in the team table and the schedule (R4).
 -->
 
 ## Team
@@ -30,20 +30,48 @@ merging: the user interview (R1) and the owners in the schedule (R4).
   is misspelled. Students practise with state trial papers, but they get
   little feedback on *how* they wrote their answers.
 - **How do they deal with it now?**
-  - **Self-marking:** students read the scheme after attempting a paper and
-    judge their own answers. Students are bad at seeing the gap between their
-    wording and the scheme's ("I said the same thing").
+  - **Self-marking, question by question:** in the weeks before SPM, students
+    study mainly from trial papers and past SPM papers. They answer a
+    question, compare it with the scheme themselves, and rewrite it. When a
+    question is unfamiliar, they first reread the whole topic in the textbook,
+    then answer and check again. Comparing their own wording with the scheme
+    is slow, and it is hard to see exactly which words would lose the mark.
   - **Teacher marking:** teachers mark trial papers by hand for a whole class,
     so feedback is slow and short.
   - **General chatbots** accept loose answers, do not follow SPM marking
     conventions, and do not point to the textbook page a student should read.
 - **Who did you talk to about it (their role, not a teammate), and what did
-  you learn?** *TODO (team): at least one real potential user, for example a
-  current Form 5 student or an SPM Biology teacher or tutor. Record their role,
-  how they practise or mark trial papers today, and what they said about the
-  mock-ups.*
+  you learn?** A current **Form 5 student sitting SPM this year** who takes
+  Biology. What we learned:
+  - For the past month he has studied **only from trial papers and past SPM
+    papers**, because getting familiar with the schemes, and with how to
+    approach each kind of question, is what he finds most important.
+  - He **does not do a whole paper and then check it**. He answers questions
+    he feels confident about and checks each one against the scheme straight
+    away, improving his answer where he can. For a question he is unsure of,
+    he **reads the whole topic first**, then answers and checks.
+  - He has lost marks because his **wording was too broad**: it sounded right
+    to someone who does not know the topic, but it missed the term or concept
+    the scheme needed.
+  - He cares less about the mark itself and more about **how to improve the
+    answer**: which terms to use and how to tune the wording.
+  - After seeing the mock-ups, he said the feedback fits how he studies, and
+    that explanations that simplify a concept, together with the exact
+    textbook pages, would make his studying more efficient. He said he would
+    trust it enough to use it and would use "Request teacher review" when he
+    disagreed, and that he could see himself and future SPM students using it
+    often for self-study.
 - **What did you change in your plan because of that conversation?**
-  *TODO (team).*
+  - **Mark one question at a time**, not only a whole paper: a student can
+    check any question as soon as they have answered it, the way he studies.
+  - **Rewrite and re-mark** a question after feedback is now a **must have**
+    (it was a should have), because improving the wording is what he values
+    most.
+  - **"Study this topic first"**: before answering, a student can open the
+    textbook pages for the question's topic (without seeing the scheme), to
+    match how he rereads a topic before an unfamiliar question.
+  - The feedback leads with **how to improve the answer** (the wording the
+    scheme expects) rather than with the mark.
 
 ## What the application does
 
@@ -57,16 +85,22 @@ browser to click through).
 2. **Answer the paper.** The question pages, with their diagrams, are shown on
    the left. Answer boxes, one per sub-question, are on the right. Spellcheck is
    off, because SPM is handwritten and some schemes reject misspelled terms.
-   Answers save as the student types. → [Practice](mockups/html/student-02-practice.html)
-3. **Get point-by-point marks.** On submit, the AI marks each answer against
-   the **answer scheme** for that sub-question. For every scheme point it shows:
+   Answers save as the student types. If a question looks unfamiliar, the
+   student can first open **"Study this topic first"**: the textbook pages for
+   that question's topic, without the scheme. → [Practice](mockups/html/student-02-practice.html)
+3. **Get point-by-point marks.** The student marks **one question as soon as
+   it is answered**, or the whole paper at the end. The AI marks each answer
+   against the **answer scheme** for that sub-question. For every scheme point
+   it shows:
    - ✅ **Hit**, with the student's own words quoted as evidence;
    - ⚠️ **Close but not awarded**: the idea is there but the wording is too
      loose, or a key term is misspelled; it shows the wording the scheme
      expects;
    - ❌ **Missing or incorrect.**
    The marks per sub-question are counted by code from these verdicts, applying
-   the scheme's "any *n* points" limit. → [Results](mockups/html/student-03-results.html)
+   the scheme's "any *n* points" limit. Feedback leads with how to improve the
+   answer. The student can **rewrite the answer and mark it again** to see the
+   points turn green. → [Results](mockups/html/student-03-results.html)
 4. **Learn from each point.** For any point, right or wrong, the student opens
    a short explanation and the **textbook pages** that cover it, with the
    relevant passage highlighted. An **"Ask about this question"** box answers
@@ -114,7 +148,11 @@ A static, clickable HTML mock-up with fake data:
 | Extraction check (admin) | `docs/mockups/html/admin-02-extraction.html` | Checks and corrects the AI's extraction, then publishes |
 
 - Which potential user did you show the mock-ups to, and what did you change
-  because of it? *TODO (team).*
+  because of it? The same Form 5 student (see Problem and user). Because he
+  checks each question as he goes, the practice screen now has a **"Mark this
+  question"** button next to each question as well as "Submit paper", and a
+  **"Study this topic first"** link. The results screen now has **"Rewrite and
+  mark again"** on each sub-question.
 
 ## Why AI is the core
 
@@ -173,11 +211,14 @@ A static, clickable HTML mock-up with fake data:
 | Must have | Textbook ingestion with page numbers, and retrieval (RAG) |
 | Must have | Student: two-pane practice screen for Section A, answers saved as they type |
 | Must have | AI marking per scheme point (structured output) with quoted evidence; marks counted in code |
+| Must have | Mark one question at a time or the whole paper |
 | Must have | Feedback per point with explanation and textbook pages |
+| Must have | Rewrite an answer and mark it again |
 | Must have | Student request for teacher review; teacher review screen with keep / override and comment |
 | Must have | Practice summary by topic, with evidence counts |
 | Must have | Evaluation set and script, security cases, fairness test; model-failure messages |
 | Should have | "Ask about this question" box (RAG scoped to the question) |
+| Should have | "Study this topic first": textbook pages for a question's topic before answering |
 | Should have | Highlighting the retrieved passage on the textbook page |
 | Should have | Spelling warning when the scheme rejects misspelled terms |
 | Should have | Progress across several attempted papers |
