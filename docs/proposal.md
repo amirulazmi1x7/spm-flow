@@ -9,10 +9,10 @@ merging: the owners in the team table and the schedule (R4).
 
 | Name | NetID | Main area of responsibility |
 |---|---|---|
-| Abdul Khayyum Abdul Kadir | ababdulkadir | Marking pipeline and evaluation *(TODO (team): confirm)* |
+| Abdul Khayyum Abdul Kadir | ababdulkadir | Marking pipeline and evaluation |
 | Amirul Azmi | azmi3 | Paper and scheme extraction, admin screens |
 | Hazim Shah Mohamed Sidek | mohamedsidek | Textbook ingestion and retrieval (RAG) |
-| Reece Nazrul Irwan | nazrulirwan | Frontend, deployment and CI *(TODO (team): confirm)* |
+| Reece Nazrul Irwan | nazrulirwan | Frontend, deployment and CI |
 
 ## Problem and user
 
