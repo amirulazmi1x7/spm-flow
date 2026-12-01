@@ -1,0 +1,46 @@
+"""Application settings, read from environment variables (and `.env` locally).
+
+Every setting has a safe default for local development and tests, so a fresh
+clone runs without any configuration. Production values are set on the VM.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    environment: Literal["dev", "test", "production"] = "dev"
+
+    # SQLAlchemy URL. docker-compose sets a MySQL URL; the default lets the
+    # app start without MySQL (e.g. `uvicorn` on a laptop).
+    database_url: str = "sqlite:///./spm_flow_dev.db"
+
+    # "mock" = the fake model (CI and machines without credentials);
+    # "vertex" = Gemini on Vertex AI.
+    model_provider: Literal["mock", "vertex"] = "mock"
+
+    # Page images, uploaded PDFs and the content pack. A Docker volume in
+    # docker-compose (/data), which deploys never delete.
+    files_dir: Path = Path("data")
+
+    session_cookie_name: str = "spm_session"
+    session_ttl_hours: int = 24 * 7
+    cookie_secure: bool = False  # True in production (HTTPS)
+
+    # Dev-only: the stub sign-in accepts any demo-seed account without a
+    # password, so the frontend can be built before real sign-in exists.
+    # Never enabled in production (checked at startup).
+    stub_auth: bool = False
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.environment == "production" and settings.stub_auth:
+        raise RuntimeError("STUB_AUTH must not be enabled in production")
+    return settings

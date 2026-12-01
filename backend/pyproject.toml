@@ -1,0 +1,29 @@
+# Tool configuration only. Dependencies are pinned in requirements.txt
+# (generated from requirements.in), which CI installs.
+
+[project]
+name = "spm-flow-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+    "B008",  # FastAPI's Depends(...) in argument defaults is the intended pattern
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+markers = [
+    "mysql: needs a real MySQL (set TEST_MYSQL_URL); skipped otherwise",
+]
