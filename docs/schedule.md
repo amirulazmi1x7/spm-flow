@@ -17,8 +17,8 @@ wins); this document only says who does it and when.
 
 | Person | Packages | Folders |
 |---|---|---|
-| **Abdul Khayyum** | Platform core · Marking · Paper ingestion · Practice backend · Spec | `backend/app/core/`, `llm/`, `jobs/`, `marking/`, `ingestion/`, `papers/`, `practice/`, `summary/`, `docker-compose.yml`, migrations, demo seed |
-| **Amirul** | Student frontend · Teacher and admin frontend | `frontend/` |
+| **Abdul Khayyum** | Platform core · Marking · Paper ingestion · Practice backend · Spec | `backend/app/core/`, `models/`, `llm/`, `jobs/`, `marking/`, `ingestion/`, `practice/`, `docker-compose.yml`, migrations, demo seed |
+| **Amirul** | Student frontend · Teacher and admin frontend · Papers and summary backend (read-only) | `frontend/`, `backend/app/papers/`, `backend/app/summary/` |
 | **Hazim** | Textbook ingestion · Retrieval (RAG) · Ask box · Accounts and reviews backend · Video | `scripts/textbook/`, `backend/app/retrieval/`, `auth/`, `reviews/`, the Ask route; `docs/video/` |
 | **Reece** | Deployment and CI · Evaluation · Security · README | `.gitlab-ci.yml`, deploy files, `eval/`, `docs/evaluation.md`, `docs/threat-model.md`, `README.md`, `backend/tests/security/` |
 
@@ -48,6 +48,7 @@ Each handoff is a merged merge request, not a message.
 | What | From → To | By |
 |---|---|---|
 | Database schema and migrations (all 20 tables) | Khayyum → all | Dec 1 |
+| Data-volume paths for page images (`core/files.py`) | Khayyum → Amirul | Dec 1 |
 | Route stubs with fixture JSON (student endpoints) and the OpenAPI schema | Khayyum → Amirul | Dec 1 |
 | Signatures of `get_current_user` and `require_role` | Khayyum → Hazim | Dec 1 |
 | Fake model (`MODEL_PROVIDER=mock`) and demo seed | Khayyum → all | Dec 1 |
@@ -75,24 +76,26 @@ Platform core, marking, paper ingestion, practice backend, spec.
 | Date | Tasks | Done when |
 |---|---|---|
 | **Dec 1** | Update the proposal's team table and schedule to match this document. Skeleton: `docker-compose.yml` with `frontend`, `backend`, `worker-marking`, `worker-ingestion`, `mysql`; FastAPI app with `core/` (config, database, errors) and `/api/health`; signatures of `get_current_user` / `require_role`. Settle the open schema items in the spec, then write migrations for all 20 tables. `llm/` gateway with the fake model, per-purpose model setting and the `llm_calls` cost log. Demo seed. Route stubs with fixture JSON for the student endpoints. Run the **extraction pilot** on ~10 varied paper and scheme pages and record the real token counts | Proposal merged by 11:59 PM; `docker compose up` on a fresh clone starts all 5 containers; stubs answer |
-| **Dec 2** | `jobs/`: claim with `FOR UPDATE SKIP LOCKED`, leases, retry limit, worker loop; tests for double-claiming and lease expiry (with Reece's MySQL CI job). Real practice endpoints: attempts (one active per paper, "Start fresh"), autosave `PUT`, answer versions, `mark` and `mark-written` (answer and job in one transaction), `status`, `result`, using the fake marking. `papers/` read side and page images. Stubs for teacher and admin endpoints. Pick the paper-extraction model and check its price; **start the full batch for the 5 papers** | Amirul's practice screen works against real endpoints; batch running |
+| **Dec 2** | `jobs/`: claim with `FOR UPDATE SKIP LOCKED`, leases, retry limit, worker loop; tests for double-claiming and lease expiry (with Reece's MySQL CI job). Real practice endpoints: attempts (one active per paper, "Start fresh"), autosave `PUT`, answer versions, `mark` and `mark-written` (answer and job in one transaction), `status`, `result`, using the fake marking. Stubs for teacher and admin endpoints. Pick the paper-extraction model and check its price; **start the full batch for the 5 papers** | Amirul's practice screen works against real endpoints; batch running |
 | **Dec 3** | Marking, in the design-notes build order: `schemas.py` and fake-model tests (valid, invalid JSON, unknown point ID, missing point, quote not found, timeout); `rules.py` with unit tests (quote check, spelling, F + P with `FP_PAIRING_STRICT`, mark counting); `build_prompt.py` with `wrap_untrusted` and the test that student text never appears outside a wrapper; `service.py`. Hand the real `mark_sub_question` to Reece. Check the 5 papers' extracted JSON against the scans; fix every `extraction_warning` | All marking tests pass in CI; the 5 papers' scheme points are in the database |
 | **Dec 4** | Export the content pack (papers + Hazim's chunks); `load_content` (safe to run twice); copy to the VM with Reece. Run 20 **dev** cases on the real model and read every failure. Marking cache. Explanations and hints shown in `result` | **Checkpoint:** real end to end on the VM |
-| **Dec 5** | Prompt iteration on the dev set, one change per version (`v2.md`, …), each recorded for `evaluation.md`; Flash-Lite vs. Flash; thinking off vs. low. `summary/` (first try vs. after feedback, by topic). Admin ingestion: upload rows → one `extract_paper` job each, resume from saved pages, consistency checks, duplicate warning, cost estimate, `PATCH` corrections, rerun, publish, unpublish | Admin can upload a 6th paper on the VM and publish it |
+| **Dec 5** | Prompt iteration on the dev set, one change per version (`v2.md`, …), each recorded for `evaluation.md`; Flash-Lite vs. Flash; thinking off vs. low. Admin ingestion: upload rows → one `extract_paper` job each, resume from saved pages, consistency checks, duplicate warning, cost estimate, `PATCH` corrections, rerun, publish, unpublish | Admin can upload a 6th paper on the VM and publish it |
 | **Dec 6** | **Feature freeze.** Hand the final prompt version and model to Reece. Fix bugs only. Update `docs/spec.md` to what was built; remove unbuilt endpoints from the API table | Spec matches the code |
 | **Dec 7** | Bug fixes from the full run-through. Spec: "Changes since the first version". `docs/ababdulkadir.md` | |
 | **Dec 8** | Final merges by 3 PM; check `main` pipeline and deployed URL | |
 
 ## Amirul
 
-All frontend: student, teacher and admin screens (React + TypeScript).
+All frontend: student, teacher and admin screens (React + TypeScript), plus
+the two read-only backend modules those screens use first, `papers/` and
+`summary/`, so one person owns each slice from database query to screen.
 
 | Date | Tasks | Done when |
 |---|---|---|
 | **Dec 1** | Frontend scaffold in `frontend/` (pass Reece's `tsc` lint job); one app with `/student`, `/teacher`, `/admin` sections, each with its own layout, role check on entry and lazy loading; API client and types generated from the OpenAPI schema; **Sign in / Register** screen against the stubs | Shell runs in `docker compose up`; role redirects work with stub users |
-| **Dec 2** | **Paper library** ("Continue …" card, "Start fresh", empty state). **Practice**: question pages on the left, answer boxes on the right, spellcheck off, autosave, **Mark** per sub-question, **Mark all written answers**, status polling (every 1 s for 5 s, then every 2 s), per-sub-question states (draft, marking…, marked, couldn't be marked) | A student can type, leave, come back and mark (fake model) on the deployed app |
+| **Dec 2** | **Paper library** ("Continue …" card, "Start fresh", empty state). **Practice**: question pages on the left, answer boxes on the right, spellcheck off, autosave, **Mark** per sub-question, **Mark all written answers**, status polling (every 1 s for 5 s, then every 2 s), per-sub-question states (draft, marking…, marked, couldn't be marked). **`papers/` backend**: published papers, paper with questions and sub-questions (no scheme), page images from the data volume | A student can type, leave, come back and mark (fake model) on the deployed app |
 | **Dec 3** | **Results**: ✅ with quote, ⚠️ with expected wording or correct spelling, ❌ with hint first and "show scheme point" on request; marks per sub-question; "Rewrite and mark again" (new version). **Point detail** and **Textbook viewer** (page image, highlighted passage); "Study this topic first" link | Results and point detail work on the demo seed |
-| **Dec 4** | **Request review** and **My review requests** (decision badges). **Practice summary** (by topic, first try vs. after feedback, "not enough practice yet", disclaimer). Error states: model unavailable, daily limit reached | **Checkpoint:** the full student flow works on the VM with real marking |
+| **Dec 4** | **Request review** and **My review requests** (decision badges). **Practice summary** (by topic, first try vs. after feedback, "not enough practice yet", disclaimer) and its **`summary/` backend** (counts the first marked version of each answer; rewrites shown separately; teacher awards included). Error states: model unavailable, daily limit reached | **Checkpoint:** the full student flow works on the VM with real marking |
 | **Dec 5** | **Teacher**: review queue (filter by status, empty state) and review screen (question, answer, scheme points, AI verdict/quote/reason, textbook passages, student's reason; keep/award with comment; suggest wording). **Admin**: papers list with status and progress; upload form with one row per paper and "+ Add another paper" | Teacher can decide a review end to end |
 | **Dec 6** | **Admin**: extraction check (scan and fields side by side, warnings, corrections, publish); accepted wordings; teacher approvals; jobs and failures. **Ask box** on point detail. **Feature freeze** at end of day | All 16 screens reachable on the VM |
 | **Dec 7** | Polish empty, loading and error states from the full run-through; help Hazim capture screens for the video. `docs/azmi3.md` | |
