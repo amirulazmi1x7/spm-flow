@@ -15,6 +15,8 @@ import signal
 import socket
 import time
 
+from app.core.config import get_settings
+
 log = logging.getLogger("worker")
 
 JOB_TYPES = {"mark_answer", "extract_paper", "embed_textbook"}
@@ -37,6 +39,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--types", type=parse_types, required=True,
                         help="comma-separated job types this worker runs")
     args = parser.parse_args(argv)
+    get_settings()  # fail at startup on a bad config, like the API
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     worker_id = f"{socket.gethostname()}:{'+'.join(sorted(args.types))}"
