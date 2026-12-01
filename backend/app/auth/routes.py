@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.auth.passwords import NO_PASSWORD
 from app.auth.schemas import LoginRequest, RegisterRequest, UserOut
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -27,15 +28,13 @@ from app.models.base import utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# email → (role, approved). The demo seed creates the same accounts.
+# email → (role, approved). Same accounts as backend/seed/accounts.json (a test checks).
 DEMO_ACCOUNTS = {
     "student@demo.test": ("student", True),
     "teacher@demo.test": ("teacher", True),
     "pending.teacher@demo.test": ("teacher", False),
     "admin@demo.test": ("admin", True),
 }
-# Not an argon2 hash, so real login never accepts it.
-STUB_PASSWORD_HASH = "stub:no-password"  # noqa: S105
 
 
 def _require_stub_auth() -> None:
@@ -62,7 +61,7 @@ def register(body: RegisterRequest, response: Response, db: Session = Depends(ge
     email = body.email.strip().lower()
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise Conflict("An account with this email already exists.", code="email_taken")
-    user = User(email=email, password_hash=STUB_PASSWORD_HASH,
+    user = User(email=email, password_hash=NO_PASSWORD,
                 role="teacher" if body.is_teacher else "student", approved=not body.is_teacher)
     db.add(user)
     db.flush()
@@ -77,7 +76,7 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
     user = db.scalar(select(User).where(User.email == email))
     if user is None and email in DEMO_ACCOUNTS:
         role, approved = DEMO_ACCOUNTS[email]
-        user = User(email=email, password_hash=STUB_PASSWORD_HASH, role=role, approved=approved)
+        user = User(email=email, password_hash=NO_PASSWORD, role=role, approved=approved)
         db.add(user)
         db.flush()
     if user is None:

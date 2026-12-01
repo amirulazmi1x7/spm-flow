@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,10 +38,20 @@ class Settings(BaseSettings):
     # Never enabled in production (checked at startup).
     stub_auth: bool = False
 
+    # Load the demo seed (backend/seed/) when the backend starts. Safe to leave
+    # on: it skips what is already loaded, and an admin can unpublish the demo paper.
+    load_demo_seed: bool = True
+    # Password for the demo accounts. Unset: they get no usable password, so a
+    # password from git can never sign anyone in. On the VM: long and random.
+    demo_password: SecretStr | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
     if settings.environment == "production" and settings.stub_auth:
         raise RuntimeError("STUB_AUTH must not be enabled in production")
+    if settings.environment == "production" and settings.demo_password is not None \
+            and 0 < len(settings.demo_password) < 16:
+        raise RuntimeError("DEMO_PASSWORD must be at least 16 characters in production")
     return settings

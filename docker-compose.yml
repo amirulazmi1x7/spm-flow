@@ -14,6 +14,8 @@ x-backend-env: &backend-env
   FILES_DIR: /data
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   STUB_AUTH: ${STUB_AUTH:-false}
+  LOAD_DEMO_SEED: ${LOAD_DEMO_SEED:-true}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-}
 
 x-backend: &backend
   build: ./backend
