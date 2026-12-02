@@ -1,0 +1,132 @@
+"""The extract_paper job: Section A, one question at a time (docs/plans/section-a-extraction.md).
+
+For each question 1–8, one request with its question pages and one with its
+scheme pages, in that order and one at a time. `extract(kind, number, pages)`
+makes a request; the app passes one bound to the model gateway, tests pass a
+fake. Each result is saved (committed) as soon as it finishes, and a saved
+result is reused while its pages still match the page map.
+"""
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.core.files import resolve
+from app.ingestion.assemble import assemble_question
+from app.ingestion.draft import delete_draft, write_draft
+from app.ingestion.extraction import QuestionExtract, SchemeExtract, extract_question
+from app.ingestion.page_map import PageMap
+from app.llm import LlmError, LlmGateway, LlmResult
+from app.models import ExtractionRun, Paper, PaperPage, Question
+
+QUESTIONS = range(1, 9)
+KINDS = ("question", "scheme")
+REUSABLE = ("done", "not_found")  # sending the same pages again would not change a not-found answer
+
+Extract = Callable[[str, int, list[int]], LlmResult]
+
+
+@dataclass
+class Outcome:
+    progress: str = ""  # "7 of 8 questions extracted"
+    failed: list[str] = field(default_factory=list)  # "Q6 scheme: timeout"
+    not_found: list[int] = field(default_factory=list)  # questions to check in the page map
+
+
+def run_extraction(db: Session, paper_id: int, extract: Extract, *, pause_seconds: float = 2.0,
+                   last_attempt: bool = True) -> Outcome:
+    """One attempt of the job. A failed request doesn't stop the others.
+
+    Afterwards the paper is `needs_check` (draft written) when all 16 results
+    are done; `needs_pages` when a question was not found and nothing failed;
+    `failed` when a request still fails on the last attempt; otherwise still
+    `extracting`, for the next attempt.
+    """
+    paper = db.get_one(Paper, paper_id)
+    page_map = load_page_map(db, paper)
+    if page_map.incomplete():
+        rows = ", ".join(map(str, page_map.incomplete()))
+        raise ValueError(f"the page map is incomplete: questions {rows}")
+    page_map = page_map.to_json()
+    paper.status = "extracting"
+    made: set[int] = set()  # questions with a request in this attempt (their draft is dropped)
+    runs = {(r.kind, r.question_number): r
+            for r in db.scalars(select(ExtractionRun).where(ExtractionRun.paper_id == paper_id))}
+    outcome = Outcome()
+    first_request = True
+    for number in QUESTIONS:
+        for kind in KINDS:
+            pages = page_map[str(number)][f"{kind}_pages"]
+            run = runs.get((kind, number))
+            if run is not None and run.pages == pages and run.status in REUSABLE:
+                continue
+            if not first_request:
+                time.sleep(pause_seconds)
+            first_request = False
+            if number not in made:
+                delete_draft(db, paper_id, [number])  # rebuilt once both results are in
+                made.add(number)
+            if run is None:
+                run = ExtractionRun(paper_id=paper_id, kind=kind, question_number=number)
+                runs[(kind, number)] = run
+                db.add(run)
+            run.pages = pages
+            try:
+                result = extract(kind, number, pages)
+            except LlmError as exc:
+                run.status, run.result, run.model, run.error = "failed", None, run.model or "", exc.code
+            else:
+                run.status = "done" if result.data.found else "not_found"
+                run.result, run.model, run.error = result.data.model_dump(), result.model, None
+            db.commit()
+    outcome.failed = [f"Q{n} {kind}: {runs[(kind, n)].error}" for n in QUESTIONS for kind in KINDS
+                      if runs[(kind, n)].status == "failed"]
+    outcome.not_found = [n for n in QUESTIONS if any(runs[(kind, n)].status == "not_found" for kind in KINDS)]
+    if outcome.failed:
+        paper.status = "failed" if last_attempt else "extracting"
+    elif outcome.not_found:
+        paper.status = "needs_pages"
+    else:
+        drafted = set(db.scalars(select(Question.number).where(Question.paper_id == paper_id)))
+        write_draft(db, paper, [
+            assemble_question(n, QuestionExtract.model_validate(runs[("question", n)].result),
+                              SchemeExtract.model_validate(runs[("scheme", n)].result), page_map[str(n)])
+            for n in QUESTIONS if n not in drafted])
+        paper.status = "needs_check"
+    db.commit()
+    extracted = sum(all(runs[(kind, n)].status == "done" for kind in KINDS) for n in QUESTIONS)
+    outcome.progress = f"{extracted} of {len(QUESTIONS)} questions extracted"
+    return outcome
+
+
+def request_reextract(db: Session, paper_id: int, numbers: list[int]) -> None:
+    """Forget the saved results of these questions, so the next run extracts them again.
+
+    Called once, when the admin confirms a re-extract (with creating the job),
+    so the job's own retries make only the requests still unfinished. The
+    questions' drafts, including corrections, are replaced when they are rebuilt.
+    """
+    db.execute(delete(ExtractionRun).where(ExtractionRun.paper_id == paper_id,
+                                           ExtractionRun.question_number.in_(numbers)))
+
+
+def load_page_map(db: Session, paper: Paper) -> PageMap:
+    """The paper's stored map, checked against its rendered pages."""
+    counts = dict(db.execute(select(PaperPage.kind, func.max(PaperPage.page_no))
+                             .where(PaperPage.paper_id == paper.id).group_by(PaperPage.kind)).all())
+    return PageMap.parse(paper.page_map or {}, question_pages=counts.get("question", 0),
+                         scheme_pages=counts.get("scheme", 0))
+
+
+def make_extract(llm: LlmGateway, db: Session, paper_id: int, *, model: str | None = None) -> Extract:
+    """The app's `extract`: loads the rendered page images in PDF order and asks the model."""
+    def extract(kind: str, number: int, pages: list[int]) -> LlmResult:
+        paths = dict(db.execute(select(PaperPage.page_no, PaperPage.image_path)
+                                .where(PaperPage.paper_id == paper_id, PaperPage.kind == kind,
+                                       PaperPage.page_no.in_(pages))).all())
+        return extract_question(llm, kind, number, [resolve(paths[n]).read_bytes() for n in sorted(pages)],
+                                model=model)
+    return extract

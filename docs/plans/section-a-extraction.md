@@ -126,9 +126,9 @@ One row per paper, kind and question:
 | `created_at`, `updated_at` | |
 
 A row is **current** when its `pages` equal the map's pages for that question and kind. A row
-is **reused** (no request) when it is current and its status is `done` or `not_found`, unless
-the admin forced that question. A `not_found` row is reused on purpose: sending the same pages
-again won't help, so the admin must change the selection or force a re-extract.
+is **reused** (no request) when it is current and its status is `done` or `not_found`. A
+`not_found` row is reused on purpose: sending the same pages again won't help, so the admin must
+change the selection or re-extract the question.
 
 ### Model requests
 
@@ -188,16 +188,25 @@ The sub-models for sub-questions, points, rules and notes are reused from
    - `exact` for a fixed value, a required term, or a fixed set of answers to choose from
 3. "Contoh jawapan / Sample answer" is an optional clue towards `sample`, not a rule on its own.
 
-### The job: `run_extraction(db, llm, paper_id, force_questions=())`
+### The job: `run_extraction(db, paper_id, extract, *, pause_seconds, last_attempt)`
 
-In `app/ingestion/` (job type `extract_paper`, payload
-`{"paper_id": 12, "force_questions": [6]}`).
+In `app/ingestion/extract_job.py` (job type `extract_paper`, payload `{"paper_id": 12}`).
+`extract(kind, number, pages)` makes one request; the app passes `make_extract(llm, db,
+paper_id)`, which loads the page images in PDF order and calls `extract_question`. Tests pass
+a fake.
+
+**Re-extracting a question** is `request_reextract(db, paper_id, [6])`, called once by the
+extract endpoint in the same transaction that creates the job. It deletes those questions'
+saved results, so they count as missing. Every job attempt then follows the normal skip rule,
+and a retry makes only the requests still unfinished. (A `force_questions` field in the job
+payload would re-extract the forced question on every retry of the job.)
 
 1. Load the paper and its map; refuse an incomplete map.
 2. For n = 1 … 8, for kind = question, then scheme:
-   - Skip the request if its row is current, its status is `done` or `not_found`, and n is not
-     forced.
-   - Otherwise load the page PNGs, call the model, and upsert the row in its own transaction:
+   - Skip the request if its row is current and its status is `done` or `not_found`.
+   - Otherwise, before the question's first request in this attempt, delete its draft rows: it
+     is rebuilt once both its results are in. Then call `extract` and upsert the row, committed
+     on its own:
      - `done` when `found` is true
      - `not_found` when `found` is false
      - `failed` with the error after the gateway's retry
@@ -210,7 +219,9 @@ In `app/ingestion/` (job type `extract_paper`, payload
      and `jobs.error` lists the failed items ("Q6 scheme: timeout").
    - **Else any `not_found` row:** the paper becomes `needs_pages`, and those questions are
      flagged "not found on the selected pages: check the page selection".
-   - **Else:** assemble, write the draft, and set the paper to `needs_check`.
+   - **Else:** assemble every question that has no draft rows, write those drafts, and set the
+     paper to `needs_check`. This also rebuilds a question that was re-extracted in an earlier
+     attempt of the same job.
 
 **Attempts.** Each request is at most 2 model calls: the call plus the gateway's single retry.
 A job attempt is one pass over the unfinished requests. `jobs.max_attempts` = 3 means **the
@@ -250,10 +261,13 @@ Per question:
 The draft goes into `questions`, `sub_questions` and `scheme_points`:
 
 - `questions.question_pages` and `scheme_pages` are copied from the map.
-- Sub-question refs follow the content-pack scheme (`<ref_prefix>-2a-iii`).
+- Sub-question refs follow the content-pack scheme (`<ref_prefix>-2a-iii`). The prefix comes
+  from the source and year: initials for several words, otherwise the first four letters, then
+  the two-digit year ("Kuala Lumpur" 2026 → `kl26`, "Kedah" 2025 → `keda25`, "MRSM" 2025 →
+  `mrsm25`). It stays the same on every run.
 - The first draft creates all eight questions.
-- A later run rewrites only the questions that had a request made in that run: their
-  sub-questions and points are deleted and recreated.
+- A later run rewrites only the questions that had a request made: their questions,
+  sub-questions and points are deleted when the request is made and recreated once complete.
 - `printed_text` is **not** copied into the tables. It stays in `extraction_runs.result`, and
   the review screen shows it beside the editable fields.
 
@@ -320,7 +334,7 @@ The draft goes into `questions`, `sub_questions` and `scheme_points`:
    - `sub_questions.marks` nullable
    - `extraction_runs` reshaped as above
 4. `run_extraction` with the skip rule, the pause, the saved rows and progress.
-5. `scripts/extract_section_a.py`:
+5. `scripts/extract_section_a.py` (not built yet):
    - reads `content/section-a-page-map.json`
    - creates or updates the five papers
    - renders their pages
