@@ -100,15 +100,40 @@ def run_extraction(db: Session, paper_id: int, extract: Extract, *, pause_second
         paper.status = "needs_pages"
     else:
         drafted = set(db.scalars(select(Question.number).where(Question.paper_id == paper_id)))
-        write_draft(db, paper, [
-            assemble_question(n, QuestionExtract.model_validate(runs[("question", n)].result),
-                              SchemeExtract.model_validate(runs[("scheme", n)].result), page_map[str(n)])
-            for n in QUESTIONS if n not in drafted])
+        write_draft(db, paper, [_assemble(runs, page_map, n) for n in QUESTIONS if n not in drafted])
         paper.status = "needs_check"
     db.commit()
     extracted = sum(all(runs[(kind, n)].status == "done" for kind in KINDS) for n in QUESTIONS)
     outcome.progress = f"{extracted} of {len(QUESTIONS)} questions extracted"
     return outcome
+
+
+def _assemble(runs: dict, page_map: dict, number: int) -> dict:
+    question = QuestionExtract.model_validate(runs[("question", number)].result)
+    scheme = SchemeExtract.model_validate(runs[("scheme", number)].result)
+    return assemble_question(number, question, scheme, page_map[str(number)])
+
+
+def reassemble(db: Session, paper_id: int) -> str:
+    """Rebuild the whole draft from the saved results, with no model requests.
+
+    For when the assembly rules change. Every question's draft is replaced,
+    corrections included. Refused unless all 16 results are done and still
+    match the page map.
+    """
+    paper = refuse_frozen(db, paper_id)
+    page_map = load_page_map(db, paper).to_json()
+    runs = {(r.kind, r.question_number): r
+            for r in db.scalars(select(ExtractionRun).where(ExtractionRun.paper_id == paper_id))}
+    missing = [f"Q{n} {kind}" for n in QUESTIONS for kind in KINDS
+               if (run := runs.get((kind, n))) is None or run.status != "done"
+               or run.pages != page_map[str(n)][f"{kind}_pages"]]
+    if missing:
+        raise ValueError(f"can't reassemble: not extracted yet: {', '.join(missing)}")
+    write_draft(db, paper, [_assemble(runs, page_map, n) for n in QUESTIONS])
+    paper.status = "needs_check"
+    db.commit()
+    return f"{len(QUESTIONS)} of {len(QUESTIONS)} questions reassembled from saved results"
 
 
 def request_reextract(db: Session, paper_id: int, numbers: list[int]) -> None:

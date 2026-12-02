@@ -7,10 +7,13 @@ the job tests, so no PDF and no model is needed.
 import json
 
 import pytest
+from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.ingestion.section_a_batch import MapFile, run_batch
-from tests.test_extraction_job import FakeExtract, full_map
+from app.llm import LlmError
+from app.models import SubQuestion
+from tests.test_extraction_job import FakeExtract, full_map, part, scheme_reply
 
 
 @pytest.fixture
@@ -87,3 +90,73 @@ def test_only_runs_the_named_paper(sessions, volume):
               volume / "out", extract_for=lambda db, paper_id: seen.append(paper_id) or FakeExtract(),
               renderer=FakeRenderer(), pause_seconds=0, only="Kedah 2026")
     assert len(seen) == 1
+
+
+def no_model(db, paper_id):
+    raise AssertionError("reassembly must not make a model request")
+
+
+def test_reassembly_rebuilds_the_draft_from_saved_results_and_keeps_the_old_review_file(sessions, volume):
+    papers = map_file(entry("Pahang", full_map()))
+    run_batch(sessions, papers, volume / "trials", volume / "out",
+              extract_for=lambda db, paper_id: FakeExtract(),
+              renderer=FakeRenderer(), pause_seconds=0)
+    before = (volume / "out" / "paha26.json").read_text()
+    with sessions() as db:  # a correction, which reassembly replaces
+        db.scalars(select(SubQuestion)).first().marks = 1
+        db.commit()
+
+    reports = run_batch(sessions, papers, volume / "trials", volume / "out", extract_for=no_model,
+                        renderer=FakeRenderer(), pause_seconds=0, reassemble=True)
+
+    report = reports[0]
+    assert report.status == "needs_check"
+    assert report.progress == "8 of 8 questions reassembled from saved results"
+    assert report.usage == {}
+    with sessions() as db:
+        assert {s.marks for s in db.scalars(select(SubQuestion))} == {2}
+    assert (volume / "out" / "paha26.json").read_text() == before
+    assert not (volume / "out" / "previous").exists()  # same draft again: nothing to compare
+
+
+def test_a_review_file_that_changes_is_kept_for_comparison(sessions, volume):
+    papers = map_file(entry("Pahang", full_map()))
+    run_batch(sessions, papers, volume / "trials", volume / "out",
+              extract_for=lambda db, paper_id: FakeExtract(),
+              renderer=FakeRenderer(), pause_seconds=0)
+    before = (volume / "out" / "paha26.json").read_text()
+    with sessions() as db:
+        db.scalars(select(SubQuestion)).first().marks = 1
+        db.commit()
+
+    again = FakeExtract()
+    run_batch(sessions, papers, volume / "trials", volume / "out", extract_for=lambda db, paper_id: again,
+              renderer=FakeRenderer(), pause_seconds=0)  # reuses every result; the corrected draft stays
+
+    assert again.calls == []
+    assert [p.read_text() for p in (volume / "out" / "previous").glob("paha26-*.json")] == [before]
+
+
+def test_reassembly_refuses_until_every_request_is_done(sessions, volume):
+    papers = map_file(entry("Pahang", full_map()))
+    run_batch(sessions, papers, volume / "trials", volume / "out",
+              extract_for=lambda db, paper_id: FakeExtract({("scheme", 6): LlmError("timeout")}),
+              renderer=FakeRenderer(), pause_seconds=0)
+
+    reports = run_batch(sessions, papers, volume / "trials", volume / "out", extract_for=no_model,
+                        renderer=FakeRenderer(), pause_seconds=0, reassemble=True)
+
+    assert reports[0].message == "can't reassemble: not extracted yet: Q6 scheme"
+    assert reports[0].status == "failed"
+
+
+def test_repair_candidates_are_reported_for_measuring(sessions, volume):
+    too_many = part("a", 2, n_points=3) | {"rule": {"type": "all", "n": None}}
+    fake = FakeExtract({("scheme", 7): scheme_reply(too_many)})
+
+    reports = run_batch(sessions, map_file(entry("Pahang", full_map())), volume / "trials", volume / "out",
+                        extract_for=lambda db, paper_id: fake, renderer=FakeRenderer(), pause_seconds=0)
+
+    expected = ["7a: rule 'all' with 3 points for 2 marks, and no pairs to group them"]
+    assert reports[0].repair_candidates == expected
+    assert json.loads((volume / "out" / "paha26.json").read_text())["repair_candidates"] == expected

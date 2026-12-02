@@ -3,9 +3,13 @@
 Reads `content/section-a-page-map.json` (docs/plans/section-a-extraction.md),
 and for each paper: creates or updates it with its page map, renders both
 PDFs once (PNG, 150 dpi), runs one attempt of the extraction job, and writes
-a review file (`<ref prefix>.json`: the draft, its problems and warnings, and
-the extraction results with each point's printed wording). Running it again
-is the next attempt: saved pages and results are reused.
+a review file (`<ref prefix>.json`: the draft, its problems and warnings, the
+parts that would benefit from a repair request, and the extraction results
+with each point's printed wording). Running it again is the next attempt:
+saved pages and results are reused. A review file that changes is first moved
+to `previous/<ref prefix>-<time>.json`, for comparison.
+With `reassemble`, the drafts are rebuilt from the saved results instead, with
+no model requests (after a change to the assembly rules).
 """
 
 import json
@@ -14,6 +18,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -22,8 +27,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.files import files_root, paper_page_path
+from app.ingestion.assemble import repair_candidates
 from app.ingestion.draft import draft_document, paper_warnings, publish_problems, ref_prefix
 from app.ingestion.extract_job import FROZEN, Extract, load_page_map, run_extraction
+from app.ingestion.extract_job import reassemble as _reassemble
 from app.models import ExtractionRun, LlmCall, Paper, PaperPage
 
 Renderer = Callable[[Path, Path, int], list[Path]]  # (pdf, empty folder, dpi) → page PNGs in page order
@@ -64,6 +71,7 @@ class PaperReport:
     not_found: list[int] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)  # what blocks publishing
     warnings: list[str] = field(default_factory=list)  # paper-level review warnings
+    repair_candidates: list[str] = field(default_factory=list)  # counted, not yet acted on
     usage: dict = field(default_factory=dict)  # this run's model calls
 
 
@@ -115,15 +123,26 @@ def write_review_file(db: Session, paper: Paper, path: Path, report: PaperReport
         extraction.setdefault(str(run.question_number), {})[run.kind] = (
             run.result if run.status == "done" else {"status": run.status, "error": run.error})
     review = {**doc, "status": paper.status, "problems": report.problems, "warnings": report.warnings,
+              "repair_candidates": report.repair_candidates,
               "extraction": dict(sorted(extraction.items(), key=lambda item: int(item[0])))}
+    text = json.dumps(review, indent=2, ensure_ascii=False) + "\n"
+    if path.exists() and path.read_text(encoding="utf-8") != text:
+        stamp = datetime.fromtimestamp(path.stat().st_mtime, UTC).strftime("%Y%m%d-%H%M%S")
+        (path.parent / "previous").mkdir(parents=True, exist_ok=True)
+        path.rename(path.parent / "previous" / f"{path.stem}-{stamp}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(review, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
 
 
 def run_batch(sessions: Callable[[], Session], map_file: MapFile, trials: Path, out: Path, *,
               extract_for: Callable[[Session, int], Extract], renderer: Renderer = pdftoppm,
-              pause_seconds: float = 2.0, only: str | None = None) -> list[PaperReport]:
-    """One attempt for each paper in the file (or only the one named, e.g. "Kedah 2025")."""
+              pause_seconds: float = 2.0, only: str | None = None,
+              reassemble: bool = False) -> list[PaperReport]:
+    """One attempt for each paper in the file (or only the one named, e.g. "Kedah 2025").
+
+    With `reassemble`, each paper's draft is rebuilt from its saved results
+    instead (no model requests; corrections to the draft are replaced).
+    """
     reports = []
     for entry in map_file.papers:
         if only and entry.label != only:
@@ -145,18 +164,29 @@ def run_batch(sessions: Callable[[], Session], map_file: MapFile, trials: Path, 
                 rows = ", ".join(map(str, page_map.incomplete()))
                 report.message = f"page map incomplete: questions {rows}"
                 continue
-            first_call = (db.scalar(select(func.max(LlmCall.id))) or 0) + 1
-            try:
-                outcome = run_extraction(db, paper.id, extract_for(db, paper.id), pause_seconds=pause_seconds)
-            except ValueError as exc:  # e.g. a ref prefix clash, refused before any model call
-                report.message = str(exc)
-                continue
-            report.status, report.progress = paper.status, outcome.progress
-            report.failed, report.not_found = outcome.failed, outcome.not_found
+            if reassemble:
+                try:
+                    report.progress = _reassemble(db, paper.id)
+                except ValueError as exc:  # results missing, failed or stale
+                    report.message = str(exc)
+                    continue
+            else:
+                first_call = (db.scalar(select(func.max(LlmCall.id))) or 0) + 1
+                try:
+                    outcome = run_extraction(db, paper.id, extract_for(db, paper.id),
+                                             pause_seconds=pause_seconds)
+                except ValueError as exc:  # e.g. a ref prefix clash, refused before any model call
+                    report.message = str(exc)
+                    continue
+                report.progress, report.failed, report.not_found = (outcome.progress, outcome.failed,
+                                                                    outcome.not_found)
+                calls = list(db.scalars(select(LlmCall).where(LlmCall.id >= first_call)))
+                report.usage = {"attempts": len(calls), "input_tokens": sum(c.input_tokens for c in calls),
+                                "output_tokens": sum(c.output_tokens for c in calls),
+                                "cost_usd_estimate": str(sum((c.cost_usd for c in calls), Decimal(0)))}
+            report.status = paper.status
             report.problems, report.warnings = publish_problems(db, paper.id), paper_warnings(db, paper.id)
-            calls = list(db.scalars(select(LlmCall).where(LlmCall.id >= first_call)))
-            report.usage = {"attempts": len(calls), "input_tokens": sum(c.input_tokens for c in calls),
-                            "output_tokens": sum(c.output_tokens for c in calls),
-                            "cost_usd_estimate": str(sum((c.cost_usd for c in calls), Decimal(0)))}
+            report.repair_candidates = [c for q in draft_document(db, paper)[0]["questions"]
+                                        for c in repair_candidates(q)]
             write_review_file(db, paper, out / f"{report.prefix}.json", report)
     return reports

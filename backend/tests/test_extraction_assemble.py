@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 
 from app.core.config import get_settings
-from app.ingestion.assemble import assemble_question, normalize_label
+from app.ingestion.assemble import assemble_question, normalize_label, repair_candidates
 from app.ingestion.extract_job import make_extract
 from app.ingestion.extraction import QuestionExtract, SchemeExtract
 from app.llm import LlmResult
@@ -86,6 +86,64 @@ def test_a_neighbouring_question_on_a_shared_scheme_page_is_flagged_not_matched(
     assert any("matches no sub-question" in w for w in found)
 
 
+def test_a_scheme_label_without_a_letter_takes_the_letter_printed_before_it():
+    # KL 2026 Q1: the scheme prints "(ii)" under "(b)(i)" and again under "(c)(i)".
+    q = assemble_question(1, question(sub("a", 1), sub("b(i)", 2), sub("b(ii)", 1), sub("c(i)", 1),
+                                      sub("c(ii)", 1)), scheme(
+        part("(a)", 1, [point("P1", "Mangrove")]),
+        part("(b)(i)", 2, [point("P1", "Prop roots"), point("P2", "Support")]),
+        part("(ii)", 1, [point("P1", "Water diffuses in by osmosis")]),
+        part("(c)(i)", 1, [point("P1", "Thorny")]),
+        part("(ii)", 1, [point("P1", "Xerophytes")]),
+    ), PAGES)
+    by_label = {s["label"]: s for s in q["sub_questions"]}
+    assert by_label["b(ii)"]["points"][0]["text"] == "Water diffuses in by osmosis"
+    assert by_label["c(ii)"]["points"][0]["text"] == "Xerophytes"
+    assert "scheme label '(ii)' has no letter; matched to b(ii), the part after b(i): check the scan" in (
+        by_label["b(ii)"]["extraction_warnings"])
+    every = [w for s in q["sub_questions"] for w in s["extraction_warnings"]]
+    assert not any("matches no sub-question" in w or "no scheme found" in w for w in every)
+
+
+@pytest.mark.parametrize("scheme_parts", [
+    [part("(ii)", 1, [point("P1", "X")])],  # nothing printed before it
+    [part("(a)", 1, [point("P1", "X")]), part("(ii)", 1, [point("P1", "Y")])],  # a(ii) isn't a question part
+    [part("(b)(i)", 1, [point("P1", "X")]), part("(ii)", 1, [point("P1", "Y")]),
+     part("(b)(ii)", 1, [point("P1", "Z")])],  # b(ii) is printed with its letter too
+])
+def test_a_letterless_label_without_one_clear_candidate_stays_unmatched(scheme_parts):
+    q = assemble_question(1, question(sub("a", 1), sub("b(i)", 1), sub("b(ii)", 1)), scheme(*scheme_parts),
+                          PAGES)
+    every = [w for s in q["sub_questions"] for w in s["extraction_warnings"]]
+    assert any("'(ii)' has no letter; check which part it belongs to" in w for w in every)
+    assert any("scheme (ii): matches no sub-question" in w for w in every)
+    assert not any("matched to" in w for w in every)
+
+
+@pytest.mark.parametrize("question_label,scheme_label", [("a", "3(a)(i)"), ("a(i)", "(a)")])
+def test_a_lone_part_matches_the_only_part_with_its_letter(question_label, scheme_label):
+    # KL 2026 3(a): one part "(a)" with answer lines (i) and (ii); the scheme prints "3(a) (i)".
+    q = assemble_question(3, question(sub(question_label, 2), sub("b", 2)), scheme(
+        part(scheme_label, 2, [point("P1", "Zinc"), point("P2", "Iron")]),
+        part("(b)", 2, [point("P1", "A"), point("P2", "B")]),
+    ), PAGES)
+    first = q["sub_questions"][0]
+    assert first["label"] == question_label and len(first["points"]) == 2
+    expected = "a(i)" if question_label == "a" else "a"
+    assert (f"scheme part {expected} matched to {question_label}, the only part (a) on either side: "
+            "check the scan") in first["extraction_warnings"]
+    assert not any("no scheme found" in w or "matches no sub-question" in w
+                   for w in first["extraction_warnings"])
+
+
+def test_a_lone_part_is_not_matched_when_its_letter_has_several_parts():
+    q = assemble_question(3, question(sub("a", 2)), scheme(
+        part("(a)(i)", 1, [point("P1", "Zinc")]), part("(a)(ii)", 1, [point("P1", "Iron")])), PAGES)
+    warnings = q["sub_questions"][0]["extraction_warnings"]
+    assert "no scheme found for this part" in warnings
+    assert not any("matched to" in w for w in warnings)
+
+
 def test_a_part_with_no_scheme_is_flagged():
     q = assemble_question(1, question(sub("a", 1), sub("b", 1)),
                           scheme(part("a", 1, [point("P1", "Yes")])), PAGES)
@@ -157,6 +215,50 @@ def test_f_plus_p_without_pairs_is_flagged():
     points = [point("F1", "Training"), point("P1", "More oxygen reaches the muscles")]
     q = assemble_question(7, question(sub("c", 2)), scheme(part("c", 2, points, kind="f_plus_p")), PAGES)
     assert "F + P scheme, but no explanation is paired with a fact" in warnings_of(q, "c")
+
+
+def candidates_for(number, sub_question, scheme_part):
+    return repair_candidates(assemble_question(number, question(sub_question), scheme(scheme_part), PAGES))
+
+
+def test_shared_printed_wording_with_different_answers_is_not_a_repair_candidate():
+    # KL 2026 8(a)(ii): one printed line, "1 + 1" marks, one point per sample. This is valid.
+    line = "Blood / hair / skin / saliva"
+    answers = ["Blood", "hair", "skin", "saliva"]
+    points = [point(f"P{i}", line, text=answer) for i, answer in enumerate(answers, 1)]
+    assert candidates_for(8, sub("a(ii)", 2), part("(a)(ii)", 2, points, kind="exact")) == []
+
+
+def test_identical_answers_with_identical_alternatives_are_a_repair_candidate():
+    line = "Blood / hair / skin / saliva"
+    points = [point(f"P{i}", line, text="Blood", alternatives=["hair", "skin"]) for i in (1, 2)]
+    points.append(point("P3", line, text="Blood", alternatives=["saliva"]))  # different alternatives: fine
+    assert candidates_for(8, sub("a(ii)", 2), part("(a)(ii)", 2, points)) == [
+        "8a(ii): identical answers in P1, P2 (same text and alternatives)"]
+
+
+def test_all_with_more_points_than_marks_is_a_candidate_unless_pairs_group_them():
+    # KL 2026 7(a)(iii): two sample food chains plus "1m arrowhead, 1m four organisms" read as 4 points.
+    four = [point("P1", "Paddy -> rat -> snake -> eagle"), point("P2", "Paddy -> dragonfly -> frog -> snake"),
+            point("P3", "arrowhead"), point("P4", "four organisms")]
+    all_rule = {"type": "all", "n": None}
+    assert candidates_for(7, sub("a(iii)", 2), part("(a)(iii)", 2, four, rule=all_rule)) == [
+        "7a(iii): rule 'all' with 4 points for 2 marks, and no pairs to group them"]
+    paired = [point("F1", "Fact"), point("P1", "Reason", pair="F1"), point("F2", "Fact 2"),
+              point("P2", "Reason 2", pair="F2")]
+    assert candidates_for(7, sub("c", 2), part("(c)", 2, paired, kind="f_plus_p",
+                                               rule={"type": "all", "n": None})) == []
+
+
+def test_any_n_with_fewer_than_n_points_is_a_repair_candidate():
+    assert candidates_for(5, sub("b", 3), part("(b)", 3, [point("P1", "A"), point("P2", "B")])) == [
+        "5b: rule 'any 3' with only 2 points"]
+
+
+def test_a_missing_scheme_is_for_the_reviewer_not_a_repair_candidate():
+    q = assemble_question(1, question(sub("a", 1), sub("b", 1)), scheme(part("a", 1, [point("P1", "Yes")])),
+                          PAGES)
+    assert repair_candidates(q) == []
 
 
 def test_extraction_schemas_are_strict():

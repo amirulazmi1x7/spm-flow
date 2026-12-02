@@ -237,7 +237,14 @@ and failed questions are not counted.
 Per question:
 
 - **Labels:** both sides are normalized (`3(a)(i)` → `a(i)`, `(b)` → `b`), and question parts
-  are joined to scheme parts by label.
+  are joined to scheme parts by label. Two printing habits are matched in Python, only when
+  there is one clear candidate, each with a "check the scan" warning on the sub-question:
+  - a scheme label with no letter ("(ii)" under "(b)(i)") takes the letter of the part printed
+    before it, if that gives a question part no scheme part names with its letter;
+  - a lone part matches the only part with its letter on the other side (question "a" with
+    answer lines i and ii, scheme "3(a)(i)"; or the reverse).
+
+  Anything else stays unmatched for the reviewer (KL 2026: 1(b)(ii), 1(c)(ii), 3(a), 8(b)).
 - **Point ids:** an id that isn't P1, F1, … is renamed in order (M → P1), keeping the original
   in the text; notes and pairs follow the rename.
 - **Warnings** on the sub-question (`extraction_warnings`), for:
@@ -255,6 +262,20 @@ Per question:
 - **Paper-level warning:** Section A marks don't add up to 60.
 - **Missing marks stay blank.** If neither the question paper nor the scheme gives a part's
   marks, `sub_questions.marks` is null, with a warning. It must be filled in before publishing.
+- **Repair candidates (counted, not acted on yet):** parts whose fix would mean re-reading the
+  scan and retyping points are listed in the review file and the batch report, to measure how
+  often a targeted repair request would help:
+  - identical answers with identical alternatives in one sub-question (shared printed wording
+    alone is valid: KL 2026 8(a)(ii) prints one list, "1 + 1", one point per sample);
+  - rule `all` with more points than marks and no pairs to group them;
+  - rule `any n` with fewer than n points.
+
+  A part with no scheme is not a candidate: the reviewer checks the page selection first. If
+  the first five papers show enough repeated retyping, one targeted repair request per question
+  (followed by human sign-off) is the next step; it is not built.
+- **Reassembly:** after a change to these rules, `extract_section_a.py --reassemble` rebuilds
+  the drafts from the saved results with no model requests (corrections are replaced). A review
+  file that changes keeps its earlier version in `review/previous/`.
 
 ### Writing the draft
 
