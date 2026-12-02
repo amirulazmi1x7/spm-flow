@@ -130,10 +130,29 @@ def test_a_lone_part_matches_the_only_part_with_its_letter(question_label, schem
     first = q["sub_questions"][0]
     assert first["label"] == question_label and len(first["points"]) == 2
     expected = "a(i)" if question_label == "a" else "a"
-    assert (f"scheme part {expected} matched to {question_label}, the only part (a) on either side: "
-            "check the scan") in first["extraction_warnings"]
+    assert (f"scheme part {expected} matched to {question_label}, the only unmatched part (a) "
+            "on either side: check the scan") in first["extraction_warnings"]
     assert not any("no scheme found" in w or "matches no sub-question" in w
                    for w in first["extraction_warnings"])
+
+
+def test_a_bare_letter_matches_the_one_part_left_unmatched_with_that_letter():
+    # MRSM 2025 7(a)(i): the scheme prints "(a)" above "(a)(ii)" and "(a)(iii)".
+    q = assemble_question(7, question(sub("a(i)", 1), sub("a(ii)", 1), sub("a(iii)", 1)), scheme(
+        part("(a)", 1, [point("P1", "Recombinant plasmid")]),
+        part("(a)(ii)", 1, [point("P1", "Contains human insulin gene")]),
+        part("(a)(iii)", 1, [point("P1", "DNA ligase")]),
+    ), PAGES)
+    first = q["sub_questions"][0]
+    assert first["points"][0]["text"] == "Recombinant plasmid"
+    assert ("scheme part a matched to a(i), the only unmatched part (a) on either side: check the scan"
+            in first["extraction_warnings"])
+
+
+def test_a_bare_letter_is_not_matched_when_two_parts_with_its_letter_are_left():
+    q = assemble_question(7, question(sub("a(i)", 1), sub("a(ii)", 1)), scheme(
+        part("(a)", 1, [point("P1", "Recombinant plasmid")])), PAGES)
+    assert all(s["points"] == [] for s in q["sub_questions"])
 
 
 def test_a_lone_part_is_not_matched_when_its_letter_has_several_parts():
@@ -227,6 +246,13 @@ def test_shared_printed_wording_with_different_answers_is_not_a_repair_candidate
     answers = ["Blood", "hair", "skin", "saliva"]
     points = [point(f"P{i}", line, text=answer) for i, answer in enumerate(answers, 1)]
     assert candidates_for(8, sub("a(ii)", 2), part("(a)(ii)", 2, points, kind="exact")) == []
+
+
+def test_answers_that_differ_only_in_letter_case_are_different():
+    # NS 2026 8(a)(i): gamete genotypes "TB" and "tb".
+    points = [point("P1", "TB", text="TB"), point("P2", "tb", text="tb")]
+    assert candidates_for(8, sub("a(i)", 2), part("(a)(i)", 2, points, kind="exact",
+                                                  rule={"type": "all", "n": None})) == []
 
 
 def test_identical_answers_with_identical_alternatives_are_a_repair_candidate():

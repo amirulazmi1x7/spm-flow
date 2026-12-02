@@ -202,26 +202,28 @@ def _scheme_parts(number: int, scheme: SchemeExtract, question_labels: list[str]
     return parts, placed, general
 
 
-def _lone_match(label: str, question_labels: list[str], parts: dict[str, SchemePart]) -> str | None:
-    """The scheme label to use for question part `label` when its letter has one part on each side.
+def _lone_match(label: str, question_labels: list[str], scheme_labels: set[str],
+                parts: dict[str, SchemePart]) -> str | None:
+    """The scheme label for question part `label` when, after exact matches, its letter has one
+    unmatched part on each side, one of them the bare letter.
 
-    E.g. question "a" (answer lines i and ii) and scheme "a(i)": one clear
-    candidate, so they are matched. Several parts with the letter on either
-    side means no match.
+    E.g. question "a" (answer lines i and ii) and scheme "a(i)"; or question
+    a(i)–a(iii) and scheme "a", a(ii), a(iii) (a(i) printed as "(a)"). Two or
+    more unmatched parts with the letter on either side means no match.
     """
     letter = label[:1]
-    if not LABEL.match(label) or [q for q in question_labels if q[:1] == letter] != [label]:
+    left_q = [q for q in question_labels if q[:1] == letter and q not in scheme_labels]
+    left_s = [s for s in parts if s[:1] == letter and LABEL.match(s) and s not in question_labels]
+    if not LABEL.match(label) or left_q != [label] or len(left_s) != 1:
         return None
-    same = [s for s in parts if s[:1] == letter and LABEL.match(s)]
-    if len(same) != 1 or same[0] == label or ("(" in same[0]) == ("(" in label):
-        return None
-    return same[0]
+    return left_s[0] if ("(" in left_s[0]) != ("(" in label) else None
 
 
 def assemble_question(number: int, question: QuestionExtract, scheme: SchemeExtract, pages: dict) -> dict:
     """One question in the trial-paper format; `pages` is its page-map row."""
     question_labels = [normalize_label(sub.label, number)[0] for sub in question.sub_questions]
     parts, placed, general = _scheme_parts(number, scheme, question_labels)
+    scheme_labels = set(parts)
 
     sub_questions = []
     for sub in question.sub_questions:
@@ -238,11 +240,11 @@ def assemble_question(number: int, question: QuestionExtract, scheme: SchemeExtr
         part = parts.pop(label, None)
         if part is not None and label in placed:
             entry["extraction_warnings"].append(placed[label])
-        if part is None and (lone := _lone_match(label, question_labels, parts)):
+        if part is None and (lone := _lone_match(label, question_labels, scheme_labels, parts)):
             part = parts.pop(lone)
             entry["extraction_warnings"].append(
-                f"scheme part {lone} matched to {label}, the only part ({label[0]}) on either side: "
-                "check the scan")
+                f"scheme part {lone} matched to {label}, the only unmatched part ({label[0]}) "
+                "on either side: check the scan")
         if part is None:
             entry["extraction_warnings"].append("no scheme found for this part")
             if entry["marks"] is None:
@@ -271,7 +273,8 @@ def assemble_question(number: int, question: QuestionExtract, scheme: SchemeExtr
 # --- repair candidates (reported only; see docs/plans/section-a-extraction.md) ----------------------
 
 def _same(text: str) -> str:
-    return " ".join(WORD.findall(text.lower()))
+    """Words and symbols in order, case kept: "TB" and "tb" are different genotypes."""
+    return " ".join(re.findall(r"[A-Za-z0-9]+", text))
 
 
 def repair_candidates(question: dict) -> list[str]:

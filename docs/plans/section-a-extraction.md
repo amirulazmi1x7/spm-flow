@@ -241,10 +241,12 @@ Per question:
   there is one clear candidate, each with a "check the scan" warning on the sub-question:
   - a scheme label with no letter ("(ii)" under "(b)(i)") takes the letter of the part printed
     before it, if that gives a question part no scheme part names with its letter;
-  - a lone part matches the only part with its letter on the other side (question "a" with
-    answer lines i and ii, scheme "3(a)(i)"; or the reverse).
+  - after exact matches, when a letter has one unmatched part on each side and one of them is
+    the bare letter, they are matched (question "a" with answer lines i and ii, scheme
+    "3(a)(i)"; or scheme "(a)" printed for a(i) above "(a)(ii)" and "(a)(iii)").
 
-  Anything else stays unmatched for the reviewer (KL 2026: 1(b)(ii), 1(c)(ii), 3(a), 8(b)).
+  Anything else stays unmatched for the reviewer (KL 2026: 1(b)(ii), 1(c)(ii), 3(a), 8(b);
+  MRSM 2025: 7(a)(i)).
 - **Point ids:** an id that isn't P1, F1, … is renamed in order (M → P1), keeping the original
   in the text; notes and pairs follow the rename.
 - **Warnings** on the sub-question (`extraction_warnings`), for:
@@ -265,8 +267,9 @@ Per question:
 - **Repair candidates (counted, not acted on yet):** parts whose fix would mean re-reading the
   scan and retyping points are listed in the review file and the batch report, to measure how
   often a targeted repair request would help:
-  - identical answers with identical alternatives in one sub-question (shared printed wording
-    alone is valid: KL 2026 8(a)(ii) prints one list, "1 + 1", one point per sample);
+  - identical answers with identical alternatives in one sub-question, compared with letter
+    case kept (shared printed wording alone is valid: KL 2026 8(a)(ii) prints one list,
+    "1 + 1", one point per sample; NS 2026 8(a)(i)'s "TB" and "tb" are different genotypes);
   - rule `all` with more points than marks and no pairs to group them;
   - rule `any n` with fewer than n points.
 
