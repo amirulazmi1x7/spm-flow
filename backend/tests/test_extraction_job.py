@@ -12,11 +12,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.core.db import Base, make_engine
-from app.ingestion.draft import publish_problems
+from app.ingestion.draft import paper_warnings, publish_problems
 from app.ingestion.extract_job import request_reextract, run_extraction
 from app.ingestion.extraction import QuestionExtract, SchemeExtract
 from app.llm import LlmError, LlmResult
-from app.models import Paper, PaperPage, Question, SchemePoint, SubQuestion
+from app.models import ExtractionRun, Paper, PaperPage, Question, SchemePoint, SubQuestion
 
 
 def question_reply(number: int, *subs: dict, found: bool = True) -> dict:
@@ -77,9 +77,9 @@ def sessions(tmp_path):
     engine.dispose()
 
 
-def add_paper(sessions, page_map: dict) -> int:
+def add_paper(sessions, page_map: dict, *, source: str = "Test", total_marks: int = 60) -> int:
     with sessions() as db:
-        paper = Paper(source="Test", year=2026, paper_code="4551/2", section="A", total_marks=60,
+        paper = Paper(source=source, year=2026, paper_code="4551/2", section="A", total_marks=total_marks,
                       question_pdf="q.pdf", scheme_pdf="s.pdf", status="needs_pages", page_map=page_map)
         db.add(paper)
         db.flush()
@@ -246,6 +246,90 @@ def test_an_incomplete_page_map_is_refused_before_any_request(sessions):
     with pytest.raises(ValueError, match="questions 5"):
         run(sessions, paper_id, extract)
     assert extract.calls == []
+
+
+def test_the_real_gateway_can_log_usage_to_the_same_sqlite_file_during_a_run(sessions):
+    """Regression: the job must not hold a write transaction while the gateway logs its call."""
+    from app.core.config import Settings
+    from app.ingestion.extraction import extract_question
+    from app.llm import LlmGateway
+    from app.models import LlmCall
+
+    paper_id = add_paper(sessions, full_map())
+    run(sessions, paper_id, FakeExtract())  # a draft exists, so the next run deletes rows first
+    with sessions() as db:
+        request_reextract(db, paper_id, [1, 2])
+        db.commit()
+    gateway = LlmGateway(Settings(model_provider="mock"), sessions)
+
+    def extract(kind, number, pages):
+        reply = question_reply(number) if kind == "question" else scheme_reply()
+        return extract_question(gateway, kind, number, [b"png"] * len(pages), mock_response=reply)
+
+    outcome = run(sessions, paper_id, extract)
+    assert outcome.failed == [] and outcome.progress == "8 of 8 questions extracted"
+    with sessions() as db:
+        assert db.scalar(select(func.count()).select_from(LlmCall)) == 4
+
+
+def test_a_scheme_with_repeated_point_ids_fails_alone_and_is_asked_again(sessions):
+    paper_id = add_paper(sessions, full_map())
+    twice = {**part("a", 2), "points": [part("a", 2)["points"][0]] * 2}  # two P1s
+
+    outcome = run(sessions, paper_id, FakeExtract({("scheme", 4): scheme_reply(twice)}))
+    assert outcome.failed == ["Q4 scheme: duplicate point ids in a: P1"]
+    assert outcome.progress == "7 of 8 questions extracted"  # the other 15 results are kept
+
+    retry = FakeExtract()
+    outcome = run(sessions, paper_id, retry)
+    assert retry.calls == [("scheme", 4, [4])]
+    assert paper_status(sessions, paper_id) == "needs_check"
+
+
+@pytest.mark.parametrize("status", ["published", "unpublished"])
+def test_published_and_unpublished_papers_are_never_extracted_again(sessions, status):
+    paper_id = add_paper(sessions, full_map())
+    run(sessions, paper_id, FakeExtract())
+    with sessions() as db:
+        db.get_one(Paper, paper_id).status = status
+        db.commit()
+    before = draft(sessions, paper_id)
+
+    extract = FakeExtract()
+    with pytest.raises(ValueError, match=status):
+        run(sessions, paper_id, extract)
+    with sessions() as db, pytest.raises(ValueError, match=status):
+        request_reextract(db, paper_id, [2])
+
+    assert extract.calls == []
+    assert paper_status(sessions, paper_id) == status
+    assert draft(sessions, paper_id) == before
+    with sessions() as db:
+        assert db.scalar(select(func.count()).select_from(ExtractionRun)) == 16
+
+
+def test_two_papers_deriving_the_same_ref_prefix_are_refused_before_any_request(sessions):
+    first = add_paper(sessions, full_map(), source="Kuala Lumpur")
+    run(sessions, first, FakeExtract())
+    second = add_paper(sessions, full_map(), source="Kuala Langat")  # also "kl26"
+
+    extract = FakeExtract()
+    with pytest.raises(ValueError, match="kl26"):
+        run(sessions, second, extract)
+    assert extract.calls == []
+
+
+def test_section_a_marks_that_differ_from_the_paper_total_are_a_review_warning(sessions):
+    paper_id = add_paper(sessions, full_map(), total_marks=60)
+    run(sessions, paper_id, FakeExtract())  # eight questions of 2 marks each
+
+    with sessions() as db:
+        assert paper_warnings(db, paper_id) == [
+            "Section A marks add up to 16, not 60: check for missing or extra parts"]
+        assert publish_problems(db, paper_id) == []  # a warning, not a block
+        db.get_one(Paper, paper_id).total_marks = 16
+        db.commit()
+        assert paper_warnings(db, paper_id) == []
 
 
 # --- publishing the draft ------------------------------------------------------------------------

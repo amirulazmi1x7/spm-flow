@@ -126,6 +126,19 @@ def _gaps(points: list[dict], where: str) -> list[str]:
     return warnings
 
 
+def duplicate_point_ids(scheme: SchemeExtract) -> str | None:
+    """'duplicate point ids in a: P1' when a part repeats a printed id; None when there are none.
+
+    Ids that are not P1, F1, … are renamed in order, so only printed codes can clash.
+    """
+    for part in scheme.sub_questions:
+        codes = [p.id for p in part.points if re.match(POINT_CODE, p.id)]
+        repeated = sorted({c for c in codes if codes.count(c) > 1})
+        if repeated:
+            return f"duplicate point ids in {part.label}: {', '.join(repeated)}"
+    return None
+
+
 # --- assembly -------------------------------------------------------------------------------------
 
 def _checks(entry: dict, scheme_marks: int | None, rule_type: str, n: int | None, kind: str) -> list[str]:

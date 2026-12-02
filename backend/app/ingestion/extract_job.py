@@ -15,8 +15,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.files import resolve
-from app.ingestion.assemble import assemble_question
-from app.ingestion.draft import delete_draft, write_draft
+from app.ingestion.assemble import assemble_question, duplicate_point_ids
+from app.ingestion.draft import check_ref_prefix, delete_draft, write_draft
 from app.ingestion.extraction import QuestionExtract, SchemeExtract, extract_question
 from app.ingestion.page_map import PageMap
 from app.llm import LlmError, LlmGateway, LlmResult
@@ -24,6 +24,7 @@ from app.models import ExtractionRun, Paper, PaperPage, Question
 
 QUESTIONS = range(1, 9)
 KINDS = ("question", "scheme")
+FROZEN = ("published", "unpublished")  # students' attempts point at these rows
 REUSABLE = ("done", "not_found")  # sending the same pages again would not change a not-found answer
 
 Extract = Callable[[str, int, list[int]], LlmResult]
@@ -45,13 +46,15 @@ def run_extraction(db: Session, paper_id: int, extract: Extract, *, pause_second
     `failed` when a request still fails on the last attempt; otherwise still
     `extracting`, for the next attempt.
     """
-    paper = db.get_one(Paper, paper_id)
+    paper = refuse_frozen(db, paper_id)
     page_map = load_page_map(db, paper)
     if page_map.incomplete():
         rows = ", ".join(map(str, page_map.incomplete()))
         raise ValueError(f"the page map is incomplete: questions {rows}")
     page_map = page_map.to_json()
+    check_ref_prefix(db, paper)
     paper.status = "extracting"
+    db.commit()  # nothing may be pending during a model call: the gateway logs it in its own transaction
     made: set[int] = set()  # questions with a request in this attempt (their draft is dropped)
     runs = {(r.kind, r.question_number): r
             for r in db.scalars(select(ExtractionRun).where(ExtractionRun.paper_id == paper_id))}
@@ -66,21 +69,27 @@ def run_extraction(db: Session, paper_id: int, extract: Extract, *, pause_second
             if not first_request:
                 time.sleep(pause_seconds)
             first_request = False
+            try:
+                result = extract(kind, number, pages)
+            except LlmError as exc:
+                status, data, model, error = "failed", None, None, exc.code
+            else:
+                data, model = result.data.model_dump(), result.model
+                problem = duplicate_point_ids(result.data) if kind == "scheme" else None
+                if problem:  # saved as failed, so the next attempt asks again instead of reusing it
+                    status, error = "failed", problem
+                else:
+                    status, error = ("done" if result.data.found else "not_found"), None
+            # One short write transaction per result.
             if number not in made:
                 delete_draft(db, paper_id, [number])  # rebuilt once both results are in
                 made.add(number)
             if run is None:
-                run = ExtractionRun(paper_id=paper_id, kind=kind, question_number=number)
+                run = ExtractionRun(paper_id=paper_id, kind=kind, question_number=number, model="")
                 runs[(kind, number)] = run
                 db.add(run)
-            run.pages = pages
-            try:
-                result = extract(kind, number, pages)
-            except LlmError as exc:
-                run.status, run.result, run.model, run.error = "failed", None, run.model or "", exc.code
-            else:
-                run.status = "done" if result.data.found else "not_found"
-                run.result, run.model, run.error = result.data.model_dump(), result.model, None
+            run.pages, run.status, run.result, run.error = pages, status, data, error
+            run.model = model or run.model
             db.commit()
     outcome.failed = [f"Q{n} {kind}: {runs[(kind, n)].error}" for n in QUESTIONS for kind in KINDS
                       if runs[(kind, n)].status == "failed"]
@@ -109,8 +118,17 @@ def request_reextract(db: Session, paper_id: int, numbers: list[int]) -> None:
     so the job's own retries make only the requests still unfinished. The
     questions' drafts, including corrections, are replaced when they are rebuilt.
     """
+    refuse_frozen(db, paper_id)
     db.execute(delete(ExtractionRun).where(ExtractionRun.paper_id == paper_id,
                                            ExtractionRun.question_number.in_(numbers)))
+
+
+def refuse_frozen(db: Session, paper_id: int) -> Paper:
+    """A published or unpublished paper keeps its rows, status and students' history."""
+    paper = db.get_one(Paper, paper_id)
+    if paper.status in FROZEN:
+        raise ValueError(f"paper {paper_id} is {paper.status}; it can't be extracted again")
+    return paper
 
 
 def load_page_map(db: Session, paper: Paper) -> PageMap:

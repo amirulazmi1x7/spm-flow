@@ -6,7 +6,7 @@ docs/plans/section-a-extraction.md ("Writing the draft", "Review and publishing"
 import re
 
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.ingestion.trial_paper import TrialPaper, sub_question_ref
@@ -18,6 +18,35 @@ def ref_prefix(source: str, year: int) -> str:
     words = re.findall(r"[a-z]+", source.lower())
     letters = "".join(w[0] for w in words) if len(words) > 1 else "".join(words)[:4]
     return f"{letters[:6]}{year % 100:02d}"
+
+
+SECTION_A_TOTAL = 60
+
+
+def check_ref_prefix(db: Session, paper: Paper) -> None:
+    """Refuse a paper whose derived ref prefix another paper already uses (e.g. two "kl26")."""
+    prefix = ref_prefix(paper.source, paper.year)
+    for other in db.scalars(select(Paper).where(Paper.id != paper.id)):
+        if ref_prefix(other.source, other.year) == prefix:
+            raise ValueError(f"ref prefix {prefix!r} is also derived for paper {other.id} "
+                             f"({other.source} {other.year}); rename one source before extracting")
+    clash = db.scalar(select(SubQuestion.ref).join(Question, Question.id == SubQuestion.question_id)
+                      .where(Question.paper_id != paper.id, SubQuestion.ref.startswith(f"{prefix}-"))
+                      .limit(1))
+    if clash:
+        raise ValueError(f"ref prefix {prefix!r} is already used by another paper ({clash})")
+
+
+def paper_warnings(db: Session, paper_id: int) -> list[str]:
+    """Review warnings about the paper as a whole; they don't block publishing."""
+    paper = db.get_one(Paper, paper_id)
+    expected = paper.total_marks or SECTION_A_TOTAL
+    total = db.scalar(select(func.sum(SubQuestion.marks))
+                      .join(Question, Question.id == SubQuestion.question_id)
+                      .where(Question.paper_id == paper_id)) or 0
+    if total != expected:
+        return [f"Section A marks add up to {total}, not {expected}: check for missing or extra parts"]
+    return []
 
 
 def delete_draft(db: Session, paper_id: int, numbers: list[int]) -> None:
