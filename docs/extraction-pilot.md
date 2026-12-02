@@ -100,10 +100,49 @@ prices, before retries. Extracting Section A only, or using the Batch API, would
    300-page batch needs pacing, or job-level retries (`jobs.max_attempts`) on top of the
    gateway's one retry.
 
+## Run 2 (Dec 2): the new prompt and schemas
+
+Same 10 pages, same model and location, with the prompt and schemas in
+`app/ingestion/extraction.py` (outputs in `content/pilot/v2/`). Checked against the scans
+for the mark-changing items.
+
+| | v1 | v2 |
+|---|---|---|
+| Pages extracted | 10/10 | **9/10**: Negeri Sembilan scheme p9 got a 429, then its retry timed out at 120 s |
+| `scheme_kind` where the scan prints a cue | wrong on 2 of 3 | **right on 3 of 3** (Kedah 4(b) and KL 3(b) "Contoh jawapan" → sample; KL 3(a)(i) list → exact) |
+| Mandatory terms | 7 terms on 3 parts (same 4 pages), none marked on the scan | **0**, which matches the scans |
+| Invented alternatives | "Iron" for "Besi / Ferum" | **none**; the assembler's printed-text check removed nothing |
+| Point ids | M and N | still M and N on MRSM; the assembler renames them P1 and P2, and the reject note follows |
+| Caps and marks | right | right on all 8 parts (any 2, any 2P, all) |
+| Diagrams and tables | captions only | **contents**: NS graph axes and the 40 °C peak; KL and Kedah table rows; empty answer cells named |
+| Corrections flagged | no | still no (KL correction box, Kedah red P6 and Pahang's handwritten "38ATP / 2ATP" were all used correctly, without a warning) |
+| Translation problems flagged | KL swap | KL swap, plus "no English printed for Molibdenum" and the Malay-only MRSM reject note |
+
+**Usage (from `llm_calls`, 11 attempts):** 20,391 input and 21,751 output tokens, about $0.226
+(estimate) for 9 pages.
+
+| Per page, avg | v1 input | v2 input | v1 output | v2 output | v2 cost (estimate) |
+|---|---|---|---|---|---|
+| Question pages (5) | 1,891 | 2,023 (+7%) | 1,088 | 1,456 (+34%) | $0.0161 |
+| Scheme pages (same 4) | 2,191 | 2,570 (+17%) | 2,997 | 3,618 (+21%) | $0.0364 |
+
+The longer prompt explains the extra input; fuller diagram descriptions and `printed_text`
+explain the extra output.
+
+**Still open:**
+- **The timeout.** The same page took 10 s in v1. The 120 s attempt logged no tokens, but
+  Vertex may still bill a request the client abandoned. A batch needs pacing after 429s and
+  job-level retries.
+- **`scheme_kind` where no cue is printed.** MRSM 4(b) and Pahang 3(c) are explanations under
+  "Jawapan / Answers"; the model said `sample`, while the definition says `exact`. `sample` is
+  the fairer way to mark an explanation, so the definition should probably change.
+- **Alternatives are inconsistent in form:** whole re-composed rows (Kedah comparison table),
+  single words (MRSM 4(b) "mold", "more active"), or left inside `text` (Pahang "2898 kJ / More
+  / 38ATP"). Nothing was lost on these pages, but the draft drops `printed_text`, which is the
+  most faithful field; the marker should probably see it.
+
 ## Next
 
-- Fix 2–6 in the extraction schema and prompt (`ingestion/`), then rerun these 10 pages and
-  compare.
 - Decide on Section A only vs. whole papers before the full batch.
 - Record thinking tokens separately in `llm_calls` if thinking turns out to be most of the
   output cost; test thinking off vs. low.
