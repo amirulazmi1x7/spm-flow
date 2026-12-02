@@ -66,8 +66,14 @@ def _words(text: str) -> set[str]:
 
 
 def _printed(term: str, printed_words: set[str]) -> bool:
-    """Every word of 3+ letters in `term` appears in the point's printed text."""
-    return all(w in printed_words for w in _words(term) if len(w) >= 3)
+    """Every word of 3+ letters in `term` is in the point's printed text.
+
+    Short words ("of", "a") are ignored, unless the term has nothing longer
+    (symbols such as "Fe", "O2", "pH"), when all of its words must be printed.
+    """
+    words = _words(term)
+    long_words = {w for w in words if len(w) >= 3}
+    return bool(words) and (long_words or words) <= printed_words
 
 
 def _points(raw_points: list[SchemePagePoint], where: str) -> tuple[list[dict], dict[str, str], list[str]]:

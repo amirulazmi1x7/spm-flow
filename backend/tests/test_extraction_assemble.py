@@ -107,6 +107,13 @@ def test_invented_alternative_is_removed_and_printed_one_kept():
     assert any("removed alternative 'Iron'" in w for w in warnings_of(draft, 3, "a"))
 
 
+def test_short_symbols_are_checked_too():
+    draft = assemble(PAPER, [(3, qpage(question(3, sub("b", 1))))], [(2, spage(part(3, "b", 1, [
+        point("P1", "Iron / Ferum", alternatives=["Fe", "Ferum"], mandatory=["Fe"])])))])
+    p1 = draft.doc["questions"][0]["sub_questions"][0]["points"][0]
+    assert (p1["alternatives"], p1["mandatory_terms"]) == (["Ferum"], [])
+
+
 def test_mandatory_terms_must_be_printed_and_are_flagged_for_review():
     draft = assemble(PAPER, [(3, qpage(question(4, sub("b", 1))))], [(2, spage(part(4, "b", 1, [
         point("P1", "Cholesterol increases as LDL", mandatory=["LDL", "lipoprotein"])])))])
