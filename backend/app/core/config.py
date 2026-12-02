@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     # "mock" = the fake model (CI and machines without credentials);
     # "vertex" = Gemini on Vertex AI.
     model_provider: Literal["mock", "vertex"] = "mock"
+    google_cloud_project: str = ""
+    google_cloud_location: str = "global"
+    llm_marking_model: str = "gemini-3.5-flash-lite"
+    llm_ask_model: str = "gemini-3.5-flash-lite"
+    llm_explanation_model: str = "gemini-3.5-flash-lite"
+    llm_extraction_paper_model: str = "gemini-3.5-flash"
+    llm_extraction_textbook_model: str = "gemini-3.5-flash"
 
     # Page images, uploaded PDFs and the content pack. A Docker volume in
     # docker-compose (/data), which deploys never delete.
