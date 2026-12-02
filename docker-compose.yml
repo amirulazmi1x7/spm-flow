@@ -1,0 +1,111 @@
+# SPM Flow: `docker compose up` starts the whole application.
+#   http://localhost:8080        frontend (serves the app and proxies /api)
+#   http://localhost:8080/api/health
+#
+# Five containers: frontend, backend, worker-marking, worker-ingestion, mysql.
+# Defaults work on a fresh clone with the fake model; real values (passwords,
+# MODEL_PROVIDER=vertex, GCP project) come from a `.env` file next to this one
+# (see .env.template). Owner: Abdul Khayyum; ask before changing.
+
+x-backend-env: &backend-env
+  ENVIRONMENT: ${ENVIRONMENT:-dev}
+  DATABASE_URL: mysql+pymysql://${MYSQL_USER:-spm}:${MYSQL_PASSWORD:-spm_dev}@mysql:3306/${MYSQL_DATABASE:-spm_flow}?charset=utf8mb4
+  MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+  FILES_DIR: /data
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  STUB_AUTH: ${STUB_AUTH:-false}
+
+x-backend: &backend
+  build: ./backend
+  image: spm-flow-backend
+  environment: *backend-env
+  volumes:
+    - files_data:/data
+  restart: unless-stopped
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-spm_flow}
+      MYSQL_USER: ${MYSQL_USER:-spm}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-spm_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-spm_dev_root}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  backend:
+    <<: *backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  worker-marking:
+    <<: *backend
+    command: ["python", "-m", "app.jobs.worker", "--types", "mark_answer"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  worker-ingestion:
+    <<: *backend
+    command: ["python", "-m", "app.jobs.worker", "--types", "extract_paper,embed_textbook"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Placeholder until frontend/ has its own Dockerfile (Amirul): then replace
+  # `image` and `configs` with `build: ./frontend`, keeping the /api proxy.
+  frontend:
+    image: nginx:1.27-alpine
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    configs:
+      - source: frontend_nginx
+        target: /etc/nginx/conf.d/default.conf
+      - source: frontend_placeholder
+        target: /usr/share/nginx/html/index.html
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+configs:
+  frontend_nginx:
+    content: |
+      server {
+        listen 80;
+        client_max_body_size 100m;   # scanned trial papers can be 30+ MB
+        location /api/ {
+          proxy_pass http://backend:8000;
+          proxy_set_header Host $$host;
+          proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $$scheme;
+        }
+        location / {
+          root /usr/share/nginx/html;
+          try_files $$uri /index.html;
+        }
+      }
+  frontend_placeholder:
+    content: |
+      <!doctype html><meta charset="utf-8"><title>SPM Flow</title>
+      <p>SPM Flow: frontend coming soon. API health: <a href="/api/health">/api/health</a></p>
+
+volumes:
+  mysql_data:
+  files_data:   # page images, uploads, content pack; deploys never delete it
