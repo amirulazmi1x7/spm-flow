@@ -85,18 +85,10 @@ def write_draft(db: Session, paper: Paper, questions: list[dict]) -> None:
     db.flush()
 
 
-def publish_problems(db: Session, paper_id: int) -> list[str]:
-    """What still stops the draft from being published, e.g. "2a: marks: ..."; empty when it can be.
-
-    The paper's rows are checked against the trial-paper format, which needs
-    every mark filled in, at least one point per sub-question, valid point ids
-    and caps that fit, plus all eight Section A questions.
-    """
-    paper = db.get_one(Paper, paper_id)
-    questions = list(db.scalars(select(Question).where(Question.paper_id == paper_id)
+def draft_document(db: Session, paper: Paper) -> tuple[dict, dict[tuple[int, int], str]]:
+    """The paper's draft rows in the trial-paper format, and where each sub-question is ("2a")."""
+    questions = list(db.scalars(select(Question).where(Question.paper_id == paper.id)
                                 .order_by(Question.number)))
-    missing = sorted(set(range(1, 9)) - {q.number for q in questions})
-    problems = [f"question {n}: not extracted" for n in missing]
     doc_questions, where = [], {}
     for qi, question in enumerate(questions):
         subs = list(db.scalars(select(SubQuestion).where(SubQuestion.question_id == question.id)
@@ -112,15 +104,30 @@ def publish_problems(db: Session, paper_id: int) -> list[str]:
                 "rule": {"type": sub.rule_type, **({"n": sub.rule_n} if sub.rule_type == "any_n" else {})},
                 "points": [{"id": p.code, "text": p.text, "alternatives": p.alternatives,
                             "mandatory_terms": p.mandatory_terms, "pair": p.pair} for p in points],
-                "notes": sub.notes})
+                "notes": sub.notes, "extraction_warnings": sub.extraction_warnings})
         doc_questions.append({"number": question.number, "stem": question.stem,
+                              "diagram_description": question.diagram_description,
                               "pages": {"question": question.question_pages, "scheme": question.scheme_pages},
                               "sub_questions": doc_subs})
     doc = {"paper": {"source": paper.source, "year": paper.year, "paper_code": paper.paper_code,
-                     "section": paper.section, "question_pdf": paper.question_pdf,
-                     "scheme_pdf": paper.scheme_pdf,
+                     "section": paper.section, "total_marks": paper.total_marks,
+                     "question_pdf": paper.question_pdf, "scheme_pdf": paper.scheme_pdf,
                      "ref_prefix": ref_prefix(paper.source, paper.year)},
            "questions": doc_questions}
+    return doc, where
+
+
+def publish_problems(db: Session, paper_id: int) -> list[str]:
+    """What still stops the draft from being published, e.g. "2a: marks: ..."; empty when it can be.
+
+    The paper's rows are checked against the trial-paper format, which needs
+    every mark filled in, at least one point per sub-question, valid point ids
+    and caps that fit, plus all eight Section A questions.
+    """
+    paper = db.get_one(Paper, paper_id)
+    doc, where = draft_document(db, paper)
+    numbers = [q["number"] for q in doc["questions"]]
+    problems = [f"question {n}: not extracted" for n in range(1, 9) if n not in numbers]
     try:
         TrialPaper.model_validate(doc)
     except ValidationError as exc:
@@ -129,7 +136,7 @@ def publish_problems(db: Session, paper_id: int) -> list[str]:
             if loc[:1] == ("questions",) and len(loc) >= 4 and loc[2] == "sub_questions":
                 place, field = where.get((loc[1], loc[3]), "?"), ".".join(str(x) for x in loc[4:]) or "scheme"
             elif loc[:1] == ("questions",) and len(loc) >= 2:
-                place, field = f"question {questions[loc[1]].number}", ".".join(str(x) for x in loc[2:])
+                place, field = f"question {numbers[loc[1]]}", ".".join(str(x) for x in loc[2:])
             else:
                 place, field = "paper", ".".join(str(x) for x in loc)
             problems.append(f"{place}: {field}: {error['msg']}")

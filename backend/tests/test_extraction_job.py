@@ -9,9 +9,7 @@ from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy.orm import sessionmaker
 
-from app.core.db import Base, make_engine
 from app.ingestion.draft import paper_warnings, publish_problems
 from app.ingestion.extract_job import request_reextract, run_extraction
 from app.ingestion.extraction import QuestionExtract, SchemeExtract
@@ -66,15 +64,6 @@ def full_map(**rows: dict) -> dict:
     for key, row in rows.items():
         page_map[key.removeprefix("q")] = row
     return page_map
-
-
-@pytest.fixture
-def sessions(tmp_path):
-    """A file database, so a retry can run in a fresh session like a real second job attempt."""
-    engine = make_engine(f"sqlite:///{tmp_path / 'jobs.db'}")
-    Base.metadata.create_all(engine)
-    yield sessionmaker(bind=engine, expire_on_commit=False)
-    engine.dispose()
 
 
 def add_paper(sessions, page_map: dict, *, source: str = "Test", total_marks: int = 60) -> int:

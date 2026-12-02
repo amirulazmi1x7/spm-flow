@@ -47,21 +47,6 @@ DIAGRAMS = (
 )
 
 
-class PageQuestion(Strict):
-    number: int
-    continues_from_previous_page: bool
-    stem: str = Field(description="The question's English introductory text on this page, copied exactly")
-    diagrams: list[str] = Field(description=DIAGRAMS)
-    sub_questions: list[PageSubQuestion]
-
-
-class QuestionPage(Strict):
-    page_kind: Literal["questions", "cover", "instructions", "blank", "other"]
-    section: str | None = Field(description='"A", "B" or "C" if the page shows its section; else null')
-    questions: list[PageQuestion]
-    warnings: list[str] = Field(description="Anything unreadable, cut off or uncertain")
-
-
 # --- scheme pages -------------------------------------------------------------------------------
 
 class SchemeRule(Strict):
@@ -92,29 +77,6 @@ class SchemePageNote(Strict):
     kind: Literal["accept", "reject"] = Field(description="accept: Accept / Terima; reject: Reject / Tolak")
     text: str
     point_id: str | None = Field(description="The point the note is about, or null for the whole part")
-
-
-class SchemePageSubQuestion(Strict):
-    question_number: int
-    label: str = Field(description='Letter and optional roman numeral as printed, e.g. "b", "(a)(i)"')
-    continues_from_previous_page: bool
-    marks: int | None = Field(description="Total marks for this part as printed (Jumlah markah); "
-                                          "null if absent")
-    scheme_kind: Literal["exact", "sample", "any_relevant", "f_plus_p"] = Field(description=(
-        'sample: the scheme says "Contoh jawapan" / "Sample answer" (same idea in other words is accepted). '
-        "f_plus_p: points are labelled F and P (fact and explanation). any_relevant: the scheme says to "
-        'accept any suitable or relevant answer ("Terima mana-mana jawapan yang sesuai"). exact: a fixed '
-        "answer or a fixed list to choose from."
-    ))
-    rule: SchemeRule
-    points: list[SchemePagePoint]
-    notes: list[SchemePageNote]
-
-
-class SchemePage(Strict):
-    page_kind: Literal["scheme", "cover", "other"]
-    sub_questions: list[SchemePageSubQuestion]
-    warnings: list[str] = Field(description="Anything unreadable, cut off or uncertain")
 
 
 # --- one Section A question at a time (docs/plans/section-a-extraction.md) ------------------------
@@ -158,23 +120,6 @@ If a page has both Malay and English, extract only the English. If there is no E
 Malay and add a warning. Where something was crossed out and replaced (for example a pasted
 correction), extract the replacement. Report unreadable, cut-off or uncertain parts in `warnings`
 instead of guessing."""
-
-PROMPTS: dict[PageKind, str] = {
-    "question": "This is one page of the question paper. Extract every question and sub-question on it.",
-    "scheme": ("This is one page of the answer scheme. For every sub-question on it, extract each marking "
-               "point exactly as printed, the total marks, the rule ('any 3' / 'Mana-mana 3' = any_n 3), "
-               "F + P pairs, and examiner notes."),
-}
-SCHEMAS: dict[PageKind, type[QuestionPage] | type[SchemePage]] = {"question": QuestionPage,
-                                                                  "scheme": SchemePage}
-
-
-def extract_page(llm: LlmGateway, kind: PageKind, png: bytes, *, model: str | None = None,
-                 mock_response: dict | str | None = None) -> LlmResult:
-    """Extract one rendered page (PNG). Raises llm.LlmError on failure."""
-    return llm.generate("extraction_paper", PROMPTS[kind], SCHEMAS[kind], system_instruction=SYSTEM,
-                        image_pngs=[png], model=model, mock_response=mock_response)
-
 
 QUESTION_PROMPT = (
     "These are the question-paper pages selected for Question {n}, in page order. Extract Question {n} "

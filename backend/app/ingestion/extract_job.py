@@ -139,12 +139,16 @@ def load_page_map(db: Session, paper: Paper) -> PageMap:
                          scheme_pages=counts.get("scheme", 0))
 
 
-def make_extract(llm: LlmGateway, db: Session, paper_id: int, *, model: str | None = None) -> Extract:
-    """The app's `extract`: loads the rendered page images in PDF order and asks the model."""
+def make_extract(llm: LlmGateway, db: Session, paper_id: int, *, model: str | None = None,
+                 mock_reply: Callable[[str, int], dict] | None = None) -> Extract:
+    """The app's `extract`: loads the rendered page images in PDF order and asks the model.
+
+    `mock_reply(kind, number)` supplies the canned answer when the gateway is in mock mode.
+    """
     def extract(kind: str, number: int, pages: list[int]) -> LlmResult:
         paths = dict(db.execute(select(PaperPage.page_no, PaperPage.image_path)
                                 .where(PaperPage.paper_id == paper_id, PaperPage.kind == kind,
                                        PaperPage.page_no.in_(pages))).all())
         return extract_question(llm, kind, number, [resolve(paths[n]).read_bytes() for n in sorted(pages)],
-                                model=model)
+                                model=model, mock_response=mock_reply(kind, number) if mock_reply else None)
     return extract

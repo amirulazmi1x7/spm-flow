@@ -334,7 +334,7 @@ The draft goes into `questions`, `sub_questions` and `scheme_points`:
    - `sub_questions.marks` nullable
    - `extraction_runs` reshaped as above
 4. `run_extraction` with the skip rule, the pause, the saved rows and progress.
-5. `scripts/extract_section_a.py` (not built yet):
+5. `scripts/extract_section_a.py` (logic in `app/ingestion/section_a_batch.py`; `--mock` or live):
    - reads `content/section-a-page-map.json`
    - creates or updates the five papers
    - renders their pages

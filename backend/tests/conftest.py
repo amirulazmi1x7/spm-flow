@@ -45,3 +45,18 @@ def client() -> Iterator[TestClient]:
 
     with TestClient(create_app()) as c:
         yield c
+
+
+@pytest.fixture
+def sessions(tmp_path):
+    """A session factory on a file database: each job attempt can use a fresh session, and
+    another connection (the model gateway's usage log) can write to it, as in production."""
+    from sqlalchemy.orm import sessionmaker
+
+    import app.models  # noqa: F401
+    from app.core.db import Base, make_engine
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'jobs.db'}")
+    Base.metadata.create_all(engine)
+    yield sessionmaker(bind=engine, expire_on_commit=False)
+    engine.dispose()
