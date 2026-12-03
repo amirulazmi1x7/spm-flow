@@ -45,3 +45,57 @@ def client() -> Iterator[TestClient]:
 
     with TestClient(create_app()) as c:
         yield c
+
+
+@pytest.fixture
+def seeded(tmp_path, monkeypatch):
+    """The demo seed in a fresh in-memory SQLite database, with stub sign-in on.
+
+    Returns the sessionmaker, so the app (one session per request), the worker and the test
+    each use their own session, as in production.
+    """
+    from sqlalchemy.orm import sessionmaker
+
+    import app.models  # noqa: F401
+    from app.core.config import get_settings
+    from app.core.db import Base, make_engine
+    from app.ingestion.load_content import SEED_DIR, load_content
+
+    monkeypatch.setenv("FILES_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("STUB_AUTH", "true")
+    get_settings.cache_clear()
+    engine = make_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    with sessions() as db:
+        load_content(db, SEED_DIR)
+    yield sessions
+    engine.dispose()
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def sign_in(seeded):
+    """`sign_in("student@demo.test")` → a TestClient with that user's session cookie.
+
+    An email that isn't a demo account is registered as a new student first.
+    """
+    from app.core.db import get_db
+    from app.main import create_app
+
+    def get_test_db():
+        with seeded() as session:
+            yield session
+
+    app = create_app()
+    app.dependency_overrides[get_db] = get_test_db
+
+    def make(email: str = "student@demo.test") -> TestClient:
+        client = TestClient(app)
+        response = client.post("/api/auth/login", json={"email": email, "password": "x"})
+        if response.status_code == 401:
+            response = client.post("/api/auth/register", json={"email": email, "password": "long enough"})
+        assert response.status_code in (200, 201), response.text
+        return client
+
+    return make

@@ -6,9 +6,11 @@ ownership checks (another student's record → 404) come with the real routes.
 """
 
 from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
 
+from app.core.db import get_db
 from app.core.deps import CurrentUser, require_role
-from app.models.base import utcnow
+from app.practice import service
 from app.practice.schemas import (
     AnswerOut,
     AnswerResult,
@@ -29,29 +31,28 @@ student = require_role("student")
 
 
 @router.post("/attempts", status_code=status.HTTP_201_CREATED, response_model=AttemptDetail)
-def start_attempt(body: StartAttemptRequest, user: CurrentUser = Depends(student)):
+def start_attempt(body: StartAttemptRequest, user: CurrentUser = Depends(student),
+                  db: Session = Depends(get_db)):
     """Continue the active attempt on a paper, or start one; `start_fresh` closes the active one first."""
-    return fixture("attempt_detail")
+    return service.start_attempt(db, user.id, body.paper_id, start_fresh=body.start_fresh)
 
 
 @router.get("/attempts", response_model=list[AttemptOut])
-def list_attempts(user: CurrentUser = Depends(student)):
+def list_attempts(user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
     """My attempts, newest first (for the library's "Continue" and "Review" cards)."""
-    return fixture("attempts")
+    return service.list_attempts(db, user.id)
 
 
 @router.get("/attempts/{attempt_id}", response_model=AttemptDetail)
-def get_attempt(attempt_id: int, user: CurrentUser = Depends(student)):
-    return fixture("attempt_detail", id=attempt_id)
+def get_attempt(attempt_id: int, user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
+    return service.get_attempt(db, user.id, attempt_id)
 
 
 @router.put("/attempts/{attempt_id}/answers/{sub_question_id}", response_model=AnswerOut)
 def save_answer(attempt_id: int, sub_question_id: int, body: SaveAnswerRequest,
-                user: CurrentUser = Depends(student)):
+                user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
     """Autosave. Updates the draft; after marking, creates version n + 1. 409 while it is being marked."""
-    return AnswerOut(answer_id=1000 + sub_question_id, sub_question_id=sub_question_id, version=1,
-                     body=body.body, marking_status="draft", marks_awarded=None, updated_at=utcnow(),
-                     marked_at=None, earlier_versions=[])
+    return service.save_answer(db, user.id, attempt_id, sub_question_id, body.body)
 
 
 @router.post("/attempts/{attempt_id}/sub-questions/{sub_question_id}/mark",
