@@ -49,7 +49,8 @@ first (and the save gets 409 `being_marked`).
 
 ## Marking requests
 
-One service function, `queue_marking(db, attempt, sub_question)`, serves both buttons:
+One service function, `practice/service._queue_marking(db, attempt, sub_question)`, serves both
+buttons:
 
 1. Not a `text` sub-question → 422 `not_markable`.
 2. No answer, or a blank one → 422 `empty_answer`.
@@ -139,8 +140,17 @@ Seams: the practice HTTP routes (`TestClient`, demo seed, stub sign-in), `jobs/q
 - MySQL (`@pytest.mark.mysql`, `TEST_MYSQL_URL`): two workers claiming at once never get the same
   job; an expired claim, reclaimed by a second worker, can't commit; two concurrent Mark requests
   create one job and both return its ID; autosave racing Mark ends in one of the two valid orders.
-- Smoke: demo seed → sign in → start → save → reload → Mark → worker → poll → result → Mark all
-  written.
+- Smoke (`tests/test_smoke_practice.py`): demo seed → sign in → start → save → reload → Mark →
+  worker → poll → result → Mark all written.
+- Running the MySQL tests locally (CI needs a MySQL service for them):
+
+  ```
+  docker run -d --name spmflow-test-mysql -p 127.0.0.1:3307:3306 -e MYSQL_DATABASE=spm_test \
+    -e MYSQL_USER=spm -e MYSQL_PASSWORD=spm_test -e MYSQL_ROOT_PASSWORD=root_test mysql:8.4
+  TEST_MYSQL_URL='mysql+pymysql://spm:spm_test@127.0.0.1:3307/spm_test?charset=utf8mb4' pytest
+  ```
+
+  The tests create and drop their tables, so the database must be empty and used only by tests.
 
 ## Alternatives
 

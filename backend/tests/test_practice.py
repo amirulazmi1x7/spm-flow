@@ -326,3 +326,40 @@ def test_result_is_for_its_student_or_a_teacher_reviewing_it(sign_in, ids, seede
     badge = reviewed.json()["points"][0]["review"]
     assert (badge["status"], badge["teacher_comment"]) == ("awarded", "Fine")
     assert client.get(url).json()["points"][0]["counted"] is True
+
+
+# --- rewrites ------------------------------------------------------------------------------------
+
+def test_rewriting_a_marked_answer_starts_version_2_and_keeps_version_1(sign_in, ids, seeded):
+    client = sign_in()
+    attempt = start(client, ids)
+    url = f"/api/attempts/{attempt}/answers/{ids['1a']}"
+    client.put(url, json={"body": "Photosynthesis"})
+    v1 = mark(client, attempt, ids["1a"]).json()["answer_id"]
+    run_worker(seeded)
+    assert mark(client, attempt, ids["1a"]).json()["error"]["code"] == "already_marked"
+
+    v2 = client.put(url, json={"body": "Lactic acid fermentation"}).json()
+    assert (v2["version"], v2["marking_status"], v2["answer_id"] != v1) == (2, "draft", True)
+    assert v2["earlier_versions"] == [{"answer_id": v1, "version": 1, "marks_awarded": 0,
+                                       "marked_at": v2["earlier_versions"][0]["marked_at"]}]
+    assert client.put(url, json={"body": "Lactic acid fermentation!"}).json()["version"] == 2  # still a draft
+
+    assert mark(client, attempt, ids["1a"]).json()["answer_id"] == v2["answer_id"]
+    run_worker(seeded)
+    assert client.get(f"/api/answers/{v1}/result").json()["points"][0]["verdict"] == "miss"  # kept
+    assert client.get(f"/api/answers/{v2['answer_id']}/result").json()["marks_awarded"] == 1
+
+
+def test_editing_an_answer_that_could_not_be_marked_starts_a_new_version(sign_in, ids, seeded):
+    client = sign_in()
+    attempt = start(client, ids)
+    url = f"/api/attempts/{attempt}/answers/{ids['1a']}"
+    client.put(url, json={"body": "Lactic acid"})
+    mark(client, attempt, ids["1a"])
+
+    def broken(db, sub_question_id, answer_text, **_):
+        raise TimeoutError("no reply")
+
+    run_worker(seeded, broken)
+    assert client.put(url, json={"body": "Lactic acid fermentation"}).json()["version"] == 2
