@@ -97,8 +97,6 @@ def test_pending_teacher_is_refused_with_its_own_code(make_client):
 STUDENT_GETS = [
     "/api/papers",
     "/api/papers/1",
-    "/api/attempts/101/status",
-    "/api/answers/1023/result",
     "/api/verdicts/5001/scheme-point",
     "/api/verdicts/5004/explanation",
     "/api/sub-questions/23/study-pages",
@@ -124,7 +122,6 @@ def test_student_write_stubs_answer(make_client, method, path, body, status):
 def test_requested_ids_are_used(make_client):
     client = signed_in(make_client)
     assert client.get("/api/papers/4").json()["id"] == 4
-    assert client.get("/api/attempts/77/status").json()["attempt_id"] == 77
 
 
 def test_page_images_are_images(make_client):

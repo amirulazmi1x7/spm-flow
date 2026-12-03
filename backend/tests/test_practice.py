@@ -209,3 +209,120 @@ def test_mark_written_queues_answered_unmarked_text_answers_only(sign_in, ids):
     assert [q["sub_question_id"] for q in queued] == [ids["1a"]]  # not blank 1b, queued 1c, graph 1d
     assert queued[0]["job_id"] != already["job_id"]
     assert client.post(f"/api/attempts/{attempt}/mark-written").json() == {"queued": []}
+
+
+# --- status and results ----------------------------------------------------------------------------
+
+def run_worker(seeded, marker=None) -> None:
+    from app.jobs.worker import run_once
+    from app.marking.handler import mark_answer_handler
+
+    handler = mark_answer_handler() if marker is None else mark_answer_handler(marker=marker)
+    while run_once(seeded, "test-worker", {"mark_answer": handler}) is not None:
+        pass
+
+
+def test_status_lists_every_sub_question_and_stops_when_marking_ends(sign_in, ids, seeded):
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "Lactic acid fermentation"})
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1b']}", json={"body": "Oxygen debt"})
+    queued = client.post(f"/api/attempts/{attempt}/mark-written").json()["queued"]
+
+    status = client.get(f"/api/attempts/{attempt}/status").json()
+    assert status["attempt_id"] == attempt and status["still_marking"] is True
+    assert [(s["sub_question_id"], s["marking_status"]) for s in status["sub_questions"]] == [
+        (ids["1a"], "queued"), (ids["1b"], "queued"), (ids["1c"], None), (ids["1d"], None)]
+
+    run_worker(seeded)
+    status = client.get(f"/api/attempts/{attempt}/status").json()
+    assert status["still_marking"] is False
+    first = status["sub_questions"][0]
+    assert first == {"sub_question_id": ids["1a"], "answer_id": queued[0]["answer_id"], "version": 1,
+                     "marking_status": "marked", "marks_awarded": 1, "failure_message": None}
+    assert status["sub_questions"][2] == {"sub_question_id": ids["1c"], "answer_id": None, "version": None,
+                                          "marking_status": None, "marks_awarded": None,
+                                          "failure_message": None}
+    progress = client.get(f"/api/attempts/{attempt}").json()["progress"]
+    assert progress == {"answered": 2, "marked": 2, "markable": 3,
+                        "marks_awarded": 4, "marks_marked": 4, "marks_markable": 6}
+
+
+def test_status_explains_an_answer_that_could_not_be_marked(sign_in, ids, seeded):
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "Lactic acid"})
+    mark(client, attempt, ids["1a"])
+
+    def broken(db, sub_question_id, answer_text, **_):
+        raise TimeoutError("no reply")
+
+    run_worker(seeded, broken)
+    status = client.get(f"/api/attempts/{attempt}/status").json()
+    assert status["still_marking"] is False
+    failed = status["sub_questions"][0]
+    assert failed["marking_status"] == "failed"
+    assert failed["failure_message"] == ("Marking is unavailable right now. Your answer is saved; "
+                                         "try again in a few minutes.")
+
+
+def test_result_shows_each_point_with_the_quote_and_a_hint_for_a_miss(sign_in, ids, seeded):
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1b']}", json={"body": "Oxygen debt"})
+    answer_id = mark(client, attempt, ids["1b"]).json()["answer_id"]
+    run_worker(seeded)
+
+    result = client.get(f"/api/answers/{answer_id}/result").json()
+    assert {k: result[k] for k in ("answer_id", "attempt_id", "sub_question_id", "version", "body",
+                                   "marking_status", "marks", "marks_awarded", "scheme_kind",
+                                   "rule_type", "rule_n")} == {
+        "answer_id": answer_id, "attempt_id": attempt, "sub_question_id": ids["1b"], "version": 1,
+        "body": "Oxygen debt", "marking_status": "marked", "marks": 3, "marks_awarded": 3,
+        "scheme_kind": "sample", "rule_type": "any_n", "rule_n": 3}
+    points = {p["code"]: p for p in result["points"]}
+    assert list(points) == ["P1", "P2", "P3", "P4"]
+    hit, miss = points["P1"], points["P2"]
+    assert (hit["verdict"], hit["quote"], hit["awarded"], hit["counted"], hit["hint"]) == (
+        "hit", "Oxygen", True, True, None)
+    assert hit["expected"] == "During the race the muscles use oxygen faster than it is supplied"
+    assert (miss["verdict"], miss["expected"], miss["awarded"], miss["counted"]) == (
+        "miss", None, False, False)
+    assert miss["hint"].startswith("What builds up in the muscles")
+    assert (hit["textbook_pages"], hit["review"]) == ([], None)
+
+
+def test_result_before_marking_has_no_points(sign_in, ids):
+    client = sign_in()
+    attempt = start(client, ids)
+    saved = client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "x"}).json()
+    answer_id = saved["answer_id"]
+    result = client.get(f"/api/answers/{answer_id}/result").json()
+    assert (result["marking_status"], result["marks_awarded"], result["points"]) == ("draft", None, [])
+
+
+def test_result_is_for_its_student_or_a_teacher_reviewing_it(sign_in, ids, seeded):
+    from app.models import PointVerdict, ReviewRequest, User
+
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "Lactic acid fermentation"})
+    answer_id = mark(client, attempt, ids["1a"]).json()["answer_id"]
+    run_worker(seeded)
+    url = f"/api/answers/{answer_id}/result"
+
+    assert sign_in("other.student@example.test").get(url).status_code == 404
+    teacher = sign_in("teacher@demo.test")
+    assert teacher.get(url).status_code == 404  # no review requested
+
+    with seeded() as db:  # the student asks for a review of P1; the teacher awards it
+        verdict = db.scalar(select(PointVerdict).where(PointVerdict.answer_id == answer_id))
+        student_id = db.scalar(select(User.id).where(User.email == "student@demo.test"))
+        db.add(ReviewRequest(point_verdict_id=verdict.id, student_id=student_id, reason="Same idea",
+                             status="awarded", teacher_comment="Fine"))
+        db.commit()
+    reviewed = teacher.get(url)
+    assert reviewed.status_code == 200
+    badge = reviewed.json()["points"][0]["review"]
+    assert (badge["status"], badge["teacher_comment"]) == ("awarded", "Fine")
+    assert client.get(url).json()["points"][0]["counted"] is True

@@ -17,14 +17,20 @@ from app.models.base import utcnow
 from app.practice import repository as repo
 from app.practice.schemas import (
     AnswerOut,
+    AnswerResult,
     AnswerVersionRef,
     AttemptDetail,
     AttemptOut,
     AttemptProgress,
+    AttemptStatus,
     MarkQueued,
     MarkWrittenResponse,
+    PointResult,
+    ReviewBadge,
+    SubQuestionStatus,
 )
 
+FAILURE_MESSAGE = "Marking is unavailable right now. Your answer is saved; try again in a few minutes."
 MARK_JOB = "mark_answer"
 MARK_PRIORITY = 10  # marking outranks extraction
 
@@ -146,6 +152,54 @@ def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[Mar
         created = True
     return MarkQueued(job_id=job.id, answer_id=answer.id, sub_question_id=sub.id,
                       marking_status="queued"), created
+
+
+# --- status and results ---------------------------------------------------------------------------
+
+def attempt_status(db: Session, student_id: int, attempt_id: int) -> AttemptStatus:
+    """Every sub-question of the paper with its latest version, for polling while marking."""
+    attempt = repo.owned_attempt(db, attempt_id, student_id)
+    versions = repo.answer_versions(db, attempt.id)
+    rows = []
+    for sub in repo.paper_sub_questions(db, attempt.paper_id):
+        latest = versions[sub.id][-1] if sub.id in versions else None
+        rows.append(SubQuestionStatus(
+            sub_question_id=sub.id,
+            answer_id=latest.id if latest else None,
+            version=latest.version if latest else None,
+            marking_status=latest.marking_status if latest else None,
+            marks_awarded=latest.marks_awarded if latest else None,
+            failure_message=FAILURE_MESSAGE if latest and latest.marking_status == "failed" else None,
+        ))
+    return AttemptStatus(attempt_id=attempt.id, sub_questions=rows,
+                         still_marking=any(r.marking_status in ("queued", "marking") for r in rows))
+
+
+def answer_result(db: Session, user_id: int, role: str, answer_id: int) -> AnswerResult:
+    """Verdicts per scheme point. The scheme wording is shown for hit and close; a miss gets its hint."""
+    answer, attempt = repo.readable_answer(db, answer_id, user_id, role)
+    sub = db.get_one(SubQuestion, answer.sub_question_id)
+    points = []
+    for verdict, point, review in repo.verdicts_with_points(db, answer.id):
+        shown = verdict.verdict in ("hit", "close")
+        points.append(PointResult(
+            verdict_id=verdict.id, code=point.code, verdict=verdict.verdict, issue=verdict.issue,
+            quote=verdict.quote, reason=verdict.reason, intended_term=verdict.intended_term,
+            note=verdict.note, awarded=verdict.awarded,
+            counted=verdict.awarded or (review is not None and review.status == "awarded"),
+            expected=point.text if shown else None,
+            hint=None if shown else point.hint,
+            textbook_pages=[],  # from scheme_point_pages, once the textbook is loaded (Dec 4)
+            review=None if review is None else ReviewBadge(
+                review_request_id=review.id, status=review.status, teacher_comment=review.teacher_comment,
+                decided_at=review.decided_at),
+        ))
+    return AnswerResult(
+        answer_id=answer.id, attempt_id=attempt.id, sub_question_id=sub.id, version=answer.version,
+        body=answer.body, marking_status=answer.marking_status, marks=sub.marks or 0,
+        marks_awarded=answer.marks_awarded, scheme_kind=sub.scheme_kind, rule_type=sub.rule_type,
+        rule_n=sub.rule_n, points=points,
+    )
 
 
 # --- the student's view -----------------------------------------------------------------------

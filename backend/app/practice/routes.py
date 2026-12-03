@@ -1,8 +1,8 @@
-"""Attempts, answers, marking and results. STUB: fixture data (real version: Khayyum, Dec 2).
+"""Attempts, answers, marking and results (HTTP only; the logic is in practice/service.py).
 
-The stubs keep no state: saving echoes the answer back, marking returns a
-made-up job, and status and results always come from the fixtures. Real
-ownership checks (another student's record → 404) come with the real routes.
+Real: attempts, autosave, Mark, Mark all written, status and results. Marking is fake
+until Dec 3 (marking/service.py). Another student's record → 404.
+STUB (fixture data, Dec 3): the scheme-point reveal and the explanation.
 """
 
 from fastapi import APIRouter, Depends, status
@@ -74,14 +74,16 @@ def mark_written(attempt_id: int, user: CurrentUser = Depends(student), db: Sess
 
 
 @router.get("/attempts/{attempt_id}/status", response_model=AttemptStatus)
-def get_attempt_status(attempt_id: int, user: CurrentUser = Depends(student)):
-    return fixture("attempt_status", attempt_id=attempt_id)
+def get_attempt_status(attempt_id: int, user: CurrentUser = Depends(student),
+                       db: Session = Depends(get_db)):
+    return service.attempt_status(db, user.id, attempt_id)
 
 
 @router.get("/answers/{answer_id}/result", response_model=AnswerResult)
-def get_answer_result(answer_id: int, user: CurrentUser = Depends(require_role("student", "teacher"))):
+def get_answer_result(answer_id: int, user: CurrentUser = Depends(require_role("student", "teacher")),
+                      db: Session = Depends(get_db)):
     """Verdicts per scheme point. Students: their own answers. Teachers: answers under review."""
-    return fixture("answer_result", answer_id=answer_id)
+    return service.answer_result(db, user.id, user.role, answer_id)
 
 
 @router.get("/verdicts/{verdict_id}/scheme-point", response_model=SchemePointReveal)

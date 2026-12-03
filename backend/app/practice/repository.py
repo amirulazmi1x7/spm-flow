@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFound
-from app.models import Answer, Attempt, Paper, Question, SubQuestion
+from app.models import Answer, Attempt, Paper, PointVerdict, Question, ReviewRequest, SchemePoint, SubQuestion
 
 
 def published_paper(db: Session, paper_id: int) -> Paper:
@@ -67,3 +67,27 @@ def latest_answer(db: Session, attempt_id: int, sub_question_id: int) -> Answer 
     return db.scalar(select(Answer).where(Answer.attempt_id == attempt_id,
                                           Answer.sub_question_id == sub_question_id)
                      .order_by(Answer.version.desc()).limit(1))
+
+
+def readable_answer(db: Session, answer_id: int, user_id: int, role: str) -> tuple[Answer, Attempt]:
+    """The answer, for its student, or for a teacher when one of its verdicts is under review."""
+    found = db.execute(select(Answer, Attempt).join(Attempt, Answer.attempt_id == Attempt.id)
+                       .where(Answer.id == answer_id)).first()
+    if found is not None:
+        answer, attempt = found
+        if role == "student" and attempt.student_id == user_id:
+            return answer, attempt
+        if role == "teacher" and db.scalar(select(ReviewRequest.id).join(PointVerdict)
+                                           .where(PointVerdict.answer_id == answer_id).limit(1)):
+            return answer, attempt
+    raise NotFound("Answer not found.")
+
+
+def verdicts_with_points(db: Session, answer_id: int) -> list[tuple[PointVerdict, SchemePoint,
+                                                                    ReviewRequest | None]]:
+    """The answer's verdicts in scheme order, each with its scheme point and review request."""
+    rows = db.execute(select(PointVerdict, SchemePoint, ReviewRequest)
+                      .join(SchemePoint, PointVerdict.scheme_point_id == SchemePoint.id)
+                      .outerjoin(ReviewRequest, ReviewRequest.point_verdict_id == PointVerdict.id)
+                      .where(PointVerdict.answer_id == answer_id).order_by(SchemePoint.position))
+    return [(v, p, r) for v, p, r in rows]
