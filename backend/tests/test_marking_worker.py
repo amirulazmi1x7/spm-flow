@@ -1,0 +1,188 @@
+"""Fake marking and the worker: a queued answer is marked through the queue, and failures and
+expired leases end in a state the student sees.
+
+Uses the demo seed (demo26-1a: "Lactic acid fermentation", alternative "anaerobic respiration",
+1 mark). Failures and crashes are injected through `mark_answer_handler(marker=…)`.
+"""
+
+import pytest
+from sqlalchemy import select
+
+from app.jobs import queue
+from app.jobs.worker import run_once
+from app.marking.handler import mark_answer_handler
+from app.marking.rules import count_marks
+from app.marking.service import MarkingResult, PointMark, mark_sub_question
+from app.models import Job, Paper, SubQuestion
+
+
+@pytest.fixture
+def ids(seeded) -> dict[str, int]:
+    with seeded() as db:
+        found = {"paper": db.scalar(select(Paper.id))}
+        for sub in db.scalars(select(SubQuestion)):
+            found[sub.ref.removeprefix("demo26-")] = sub.id
+    return found
+
+
+@pytest.fixture
+def queued(sign_in, ids):
+    """Answer 1a saved and Mark clicked: returns (client, attempt id, the Mark response)."""
+    client = sign_in()
+    attempt = client.post("/api/attempts", json={"paper_id": ids["paper"]}).json()["id"]
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "Lactic acid fermentation"})
+    marked = client.post(f"/api/attempts/{attempt}/sub-questions/{ids['1a']}/mark").json()
+    return client, attempt, marked
+
+
+def answer_1a(client, attempt: int, ids) -> dict:
+    answers = client.get(f"/api/attempts/{attempt}").json()["answers"]
+    return next(a for a in answers if a["sub_question_id"] == ids["1a"])
+
+
+def job_status(seeded, job_id: int) -> str:
+    with seeded() as db:
+        return db.get_one(Job, job_id).status
+
+
+def broken_marker(db, sub_question_id, answer_text, **_):
+    raise TimeoutError("the marking model did not reply")
+
+
+class Crash(BaseException):
+    """A worker dying mid-job: not an Exception, so the worker can't catch and record it."""
+
+
+def crashing_marker(db, sub_question_id, answer_text, **_):
+    raise Crash
+
+
+# --- fake marking ---------------------------------------------------------------------------------
+
+def test_fake_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
+    with seeded() as db:
+        hit = mark_sub_question(db, ids["1a"], "It is LACTIC acid fermentation.")
+        miss = mark_sub_question(db, ids["1a"], "Photosynthesis")
+        alternative = mark_sub_question(db, ids["1a"], "anaerobic respiration")
+    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "fake", "fake-0")
+    (point,) = hit.points
+    assert (point.code, point.verdict, point.issue, point.quote, point.quote_found, point.awarded) == (
+        "P1", "hit", "none", "LACTIC", True, True)
+    (point,) = miss.points
+    assert (point.verdict, point.issue, point.quote, point.awarded, miss.marks_awarded) == (
+        "miss", "absent", None, False, 0)
+    assert alternative.marks_awarded == 1
+
+
+def test_fake_marking_is_capped_by_the_rule_and_the_marks(seeded, ids):
+    answer = ("During the race the muscles use oxygen faster than it is supplied. Lactic acid accumulates "
+              "and the athlete has an oxygen debt. Extra oxygen is needed to oxidise the lactic acid.")
+    with seeded() as db:
+        result = mark_sub_question(db, ids["1b"], answer)  # any 3 of 4 points, 3 marks
+    assert [p.awarded for p in result.points] == [True, True, True, True]
+    assert result.marks_awarded == 3
+
+
+@pytest.mark.parametrize("awarded,rule_type,rule_n,marks,expected", [
+    ([True, True, True, True], "any_n", 3, 3, 3),
+    ([True, False, True], "all", None, 3, 2),
+    ([True, True, True], "all", None, 2, 2),
+    ([False, False], "any_n", 1, 1, 0),
+])
+def test_count_marks(awarded, rule_type, rule_n, marks, expected):
+    assert count_marks(awarded, rule_type=rule_type, rule_n=rule_n, marks=marks) == expected
+
+
+# --- the worker -----------------------------------------------------------------------------------
+
+def test_worker_marks_a_queued_answer(seeded, ids, queued):
+    client, attempt, marked = queued
+    assert run_once(seeded, "w1", {"mark_answer": mark_answer_handler()}) == marked["job_id"]
+
+    answer = answer_1a(client, attempt, ids)
+    assert (answer["marking_status"], answer["marks_awarded"]) == ("marked", 1)
+    assert answer["marked_at"] is not None
+    assert job_status(seeded, marked["job_id"]) == "done"
+    assert run_once(seeded, "w1", {"mark_answer": mark_answer_handler()}) is None  # queue empty
+
+
+def test_marking_twice_replaces_the_verdicts(seeded, ids, queued):
+    from app.models import PointVerdict
+
+    _, _, marked = queued
+    handler = mark_answer_handler()
+    with seeded() as db:  # a job that runs twice (e.g. after a lost lease) must not add verdicts
+        apply = handler.run(db, {"answer_id": marked["answer_id"]})
+        apply(db)
+        apply(db)
+        db.commit()
+        verdicts = db.scalars(select(PointVerdict).where(PointVerdict.answer_id == marked["answer_id"])).all()
+    assert [(v.verdict, v.awarded) for v in verdicts] == [("hit", True)]
+
+
+def test_a_failing_marker_is_retried_then_the_answer_cannot_be_marked(seeded, ids, queued):
+    client, attempt, marked = queued
+    handlers = {"mark_answer": mark_answer_handler(marker=broken_marker)}
+
+    run_once(seeded, "w1", handlers)
+    assert answer_1a(client, attempt, ids)["marking_status"] in ("queued", "marking")  # retried
+    assert job_status(seeded, marked["job_id"]) == "queued"
+    run_once(seeded, "w1", handlers)
+    run_once(seeded, "w1", handlers)
+
+    assert answer_1a(client, attempt, ids)["marking_status"] == "failed"
+    assert job_status(seeded, marked["job_id"]) == "failed"
+    with seeded() as db:
+        assert db.get_one(Job, marked["job_id"]).error == "TimeoutError: the marking model did not reply"
+
+    # "Try again": Mark re-queues the same version with a new job, and it can now succeed.
+    again = client.post(f"/api/attempts/{attempt}/sub-questions/{ids['1a']}/mark").json()
+    assert (again["answer_id"], again["job_id"] != marked["job_id"]) == (marked["answer_id"], True)
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler()})
+    assert answer_1a(client, attempt, ids)["marking_status"] == "marked"
+
+
+def test_an_expired_claim_cannot_commit_a_late_result(seeded, ids, queued):
+    client, attempt, marked = queued
+    taken_over = {}
+
+    def slow_marker(db, sub_question_id, answer_text, **kw):
+        # While this worker is still marking, its lease runs out and worker w2 claims the job
+        # (and is still running it when w1 tries to finish).
+        with seeded() as other:
+            queue.reclaim_expired(other, {"mark_answer": lambda db, payload: None})
+            taken_over["claim"] = queue.claim(other, "w2", {"mark_answer": -1})
+        return MarkingResult(marks_awarded=0, model="late", prompt_version="late", points=[
+            PointMark(code="P1", verdict="miss", issue="absent", quote=None, quote_found=False,
+                      intended_term=None, awarded=False, note=None, reason="late result")])
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=slow_marker, lease_seconds=-1)})
+
+    assert taken_over["claim"].job_id == marked["job_id"]
+    answer = answer_1a(client, attempt, ids)
+    assert (answer["marking_status"], answer["marks_awarded"]) == ("marking", None)  # w1's result dropped
+    assert job_status(seeded, marked["job_id"]) == "running"  # still w2's
+
+    # w2's lease runs out too; a healthy worker takes the job over and marks it.
+    assert run_once(seeded, "w3", {"mark_answer": mark_answer_handler()}) == marked["job_id"]
+    answer = answer_1a(client, attempt, ids)
+    assert (answer["marking_status"], answer["marks_awarded"]) == ("marked", 1)
+    with seeded() as db:
+        job = db.get_one(Job, marked["job_id"])
+        assert (job.status, job.attempts) == ("done", 3)
+
+
+def test_expiry_on_the_final_attempt_marks_the_answer_failed(seeded, ids, queued):
+    client, attempt, marked = queued
+    crashing = {"mark_answer": mark_answer_handler(marker=crashing_marker, lease_seconds=-1)}
+    for _ in range(3):  # each run reclaims the previous crash, claims again and crashes
+        with pytest.raises(Crash):
+            run_once(seeded, "w1", crashing)
+        assert answer_1a(client, attempt, ids)["marking_status"] == "marking"
+
+    # The next round reclaims the last crash: no attempts left, so the job and the answer fail.
+    assert run_once(seeded, "w2", {"mark_answer": mark_answer_handler()}) is None
+    assert answer_1a(client, attempt, ids)["marking_status"] == "failed"
+    assert job_status(seeded, marked["job_id"]) == "failed"
+    with seeded() as db:
+        assert queue.open_job(db, "mark_answer", "answer_id", marked["answer_id"]) is None
