@@ -29,7 +29,10 @@ def make_engine(url: str) -> Engine:
         if ":memory:" in url or url == "sqlite://":
             kwargs["poolclass"] = StaticPool  # one shared in-memory database
         return create_engine(url, **kwargs)
-    return create_engine(url, pool_pre_ping=True, pool_recycle=3600)
+    # READ COMMITTED: every statement sees the latest committed rows. A request that waits for a
+    # row lock (practice locks the attempt; the queue locks jobs) then reads what the winner
+    # committed, not a snapshot taken earlier in its transaction (e.g. while loading the user).
+    return create_engine(url, pool_pre_ping=True, pool_recycle=3600, isolation_level="READ COMMITTED")
 
 
 @lru_cache
