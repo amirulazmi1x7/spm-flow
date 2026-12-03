@@ -8,9 +8,10 @@
   then oldest) without waiting for jobs other workers are claiming. The claim sets a lease
   (`locked_until`) and a new token in `locked_by`.
 - **Fencing:** `finish` and `fail` change the job only while it is still `running` under the
-  claim's token. A worker whose lease ran out and whose job was reclaimed changes nothing, and
-  because `finish` runs in the same transaction as the job's result, its late result is
-  rolled back with it.
+  claim's token and its lease hasn't run out (by the database clock). A worker whose lease ran
+  out changes nothing, whether or not the job was reclaimed yet, and because `finish` runs in
+  the same transaction as the job's result, its late result is rolled back with it. The
+  expired job stays `running` until `reclaim_expired` requeues or fails it.
 - **Clock:** leases use the database clock, so workers in different containers agree.
 
 Enqueueing and finishing join the caller's transaction (the caller commits).
@@ -97,7 +98,9 @@ def claim(db: Session, worker_id: str, leases: Mapping[str, int]) -> Claim | Non
 
 
 def _still_mine(claim: Claim):
-    return (Job.id == claim.job_id) & (Job.locked_by == claim.token) & (Job.status == "running")
+    """The job is still running under this claim's token, and its lease hasn't run out."""
+    return ((Job.id == claim.job_id) & (Job.locked_by == claim.token) & (Job.status == "running")
+            & (Job.locked_until > seconds_from_now(0)))
 
 
 def finish(db: Session, claim: Claim) -> bool:

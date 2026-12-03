@@ -56,7 +56,8 @@ buttons:
 2. No answer, or a blank one → 422 `empty_answer`.
 3. Latest version `marked` → 409 `already_marked`.
 4. Latest version `queued` or `marking` → the existing open `mark_answer` job for that answer is
-   returned (202, same `job_id`); no new job.
+   returned (202, same `job_id`); no new job. If no open job is found, the worker finished
+   between the two reads: the answer is re-read and steps 3 and 5 apply to its current state.
 5. Latest version `draft` or `failed` → the answer becomes `queued` and a `mark_answer` job
    (`payload {"answer_id": …}`, priority 10) is inserted **in the same transaction**.
 
@@ -76,10 +77,10 @@ answers. It runs in one transaction and returns only the jobs it created.
   (`<worker_id>:<random>`). Commits. `leases` maps each job type the worker runs to its lease in
   seconds (`mark_answer`: 120 s; the slowest real marking is two 30 s calls).
 - `finish(db, claim)`: `UPDATE jobs SET status='done' … WHERE id=? AND locked_by=<token> AND
-  status='running'`. Returns whether a row changed. It runs **first** in the transaction that writes
+  status='running' AND locked_until > <database now>`. Returns whether a row changed. It runs **first** in the transaction that writes
   the result, so the result and the job's completion commit together; if it returns false the
   worker rolls back and the late result is discarded.
-- `fail(db, claim, error, on_failed)`: under the same token check, returns the job to `queued`, or
+- `fail(db, claim, error, on_failed)`: under the same token and lease check, returns the job to `queued`, or
   sets it `failed` once `attempts >= max_attempts` (3) and calls `on_failed` in the same
   transaction.
 - `reclaim_expired(db, types, on_failed)`: running jobs with `locked_until < now` (`FOR UPDATE
@@ -93,7 +94,8 @@ answers. It runs in one transaction and returns only the jobs it created.
 - Only `mark_answer` is wired. `extract_paper` needs a heartbeat (it runs longer than a lease and
   saves progress as it goes) and is added later.
 
-`error` holds the exception class and message, never student text.
+`error` holds only the exception class name (or "lease expired …"): an exception's message can
+quote the student's answer, so it is never stored.
 
 ## Fake marking (the interface for Reece)
 
@@ -138,7 +140,7 @@ Seams: the practice HTTP routes (`TestClient`, demo seed, stub sign-in), `jobs/q
   an answer and the result shows; an injected failure retries and then ends `failed`; an expired
   claim can't commit a late result; expiry on the final attempt marks the answer `failed`.
 - MySQL (`@pytest.mark.mysql`, `TEST_MYSQL_URL`): two workers claiming at once never get the same
-  job; an expired claim, reclaimed by a second worker, can't commit; two concurrent Mark requests
+  job; an expired claim can't finish or fail, before or after a second worker reclaims it; two concurrent Mark requests
   create one job and both return its ID; autosave racing Mark ends in one of the two valid orders.
 - Smoke (`tests/test_smoke_practice.py`): demo seed → sign in → start → save → reload → Mark →
   worker → poll → result → Mark all written.

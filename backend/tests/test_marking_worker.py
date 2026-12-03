@@ -46,7 +46,7 @@ def job_status(seeded, job_id: int) -> str:
 
 
 def broken_marker(db, sub_question_id, answer_text, **_):
-    raise TimeoutError("the marking model did not reply")
+    raise TimeoutError(f"no reply for: {answer_text}")  # a message that carries student text
 
 
 class Crash(BaseException):
@@ -133,7 +133,7 @@ def test_a_failing_marker_is_retried_then_the_answer_cannot_be_marked(seeded, id
     assert answer_1a(client, attempt, ids)["marking_status"] == "failed"
     assert job_status(seeded, marked["job_id"]) == "failed"
     with seeded() as db:
-        assert db.get_one(Job, marked["job_id"]).error == "TimeoutError: the marking model did not reply"
+        assert db.get_one(Job, marked["job_id"]).error == "TimeoutError"  # never the message
 
     # "Try again": Mark re-queues the same version with a new job, and it can now succeed.
     again = client.post(f"/api/attempts/{attempt}/sub-questions/{ids['1a']}/mark").json()

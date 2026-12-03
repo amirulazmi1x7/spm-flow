@@ -154,6 +154,27 @@ def test_mark_queues_one_job_and_a_repeated_click_returns_the_same_job(sign_in, 
     assert latest(client, attempt, ids["1b"])["marking_status"] == "queued"
 
 
+def test_a_repeated_click_after_the_worker_finishes_reports_the_answer_as_it_is_now(
+        sign_in, ids, seeded, monkeypatch):
+    from app.jobs import queue
+    from app.practice import service
+
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "Lactic acid fermentation"})
+    assert mark(client, attempt, ids["1a"]).status_code == 202
+    real_open_job = queue.open_job
+
+    def worker_finishes_first(db, *args):
+        # The second click has read the answer as "queued"; the worker marks it before the
+        # click looks up the job.
+        run_worker(seeded)
+        return real_open_job(db, *args)
+
+    monkeypatch.setattr(service.queue, "open_job", worker_finishes_first)
+    again = mark(client, attempt, ids["1a"])
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "already_marked")
+
 def test_saving_while_queued_is_refused(sign_in, ids):
     client = sign_in()
     attempt = start(client, ids)

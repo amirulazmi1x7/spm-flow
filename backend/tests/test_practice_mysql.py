@@ -105,3 +105,23 @@ def test_autosave_racing_mark_ends_in_one_valid_order(seeded, setup, run):
     else:  # Mark went first: the save was refused and the queued text is unchanged
         assert save.status_code == 409 and save.json()["error"]["code"] == "being_marked"
         assert answer.body == "Glucose releases energy"
+
+
+def test_a_repeated_click_sees_the_worker_finish_between_its_two_reads(seeded, setup, monkeypatch):
+    from app.jobs import queue
+    from app.jobs.worker import run_once
+    from app.marking.handler import mark_answer_handler
+    from app.practice import service
+
+    client = setup["sign_in"]()
+    assert client.post(setup["mark_url"]).status_code == 202
+    real_open_job = queue.open_job
+
+    def worker_finishes_first(db, *args):
+        # The click has read the answer as "queued"; a worker on another connection marks it.
+        assert run_once(seeded, "w1", {"mark_answer": mark_answer_handler()}) is not None
+        return real_open_job(db, *args)
+
+    monkeypatch.setattr(service.queue, "open_job", worker_finishes_first)
+    again = client.post(setup["mark_url"])
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "already_marked")

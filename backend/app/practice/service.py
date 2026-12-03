@@ -138,20 +138,24 @@ def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[Mar
     answer = repo.latest_answer(db, attempt.id, sub.id)
     if answer is None or not answer.body.strip():
         raise Unprocessable("Write an answer before marking it.", code="empty_answer")
+    if answer.marking_status in ("queued", "marking"):
+        job = queue.open_job(db, MARK_JOB, "answer_id", answer.id)
+        if job is not None:
+            return MarkQueued(job_id=job.id, answer_id=answer.id, sub_question_id=sub.id,
+                              marking_status="queued"), False
+        # The worker finished (marked or failed) between reading the answer and looking up its
+        # job: decide on the answer as it is now.
+        db.refresh(answer)
     if answer.marking_status == "marked":
         raise Conflict("This answer is already marked. Edit it to write a new version.",
                        code="already_marked")
-    if answer.marking_status in ("queued", "marking"):
-        job = queue.open_job(db, MARK_JOB, "answer_id", answer.id)
-        if job is None:  # only if the job vanished; the next status poll shows the real state
-            raise Conflict("This answer is being marked.", code="being_marked")
-        created = False
-    else:  # draft, or failed: mark this version (again)
-        answer.marking_status = "queued"
-        job = queue.enqueue(db, MARK_JOB, {"answer_id": answer.id}, priority=MARK_PRIORITY)
-        created = True
+    if answer.marking_status in ("queued", "marking"):  # no open job: shouldn't happen
+        raise Conflict("This answer is being marked.", code="being_marked")
+    # draft, or failed: mark this version (again)
+    answer.marking_status = "queued"
+    job = queue.enqueue(db, MARK_JOB, {"answer_id": answer.id}, priority=MARK_PRIORITY)
     return MarkQueued(job_id=job.id, answer_id=answer.id, sub_question_id=sub.id,
-                      marking_status="queued"), created
+                      marking_status="queued"), True
 
 
 # --- status and results ---------------------------------------------------------------------------

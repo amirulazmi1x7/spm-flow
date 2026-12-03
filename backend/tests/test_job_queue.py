@@ -108,6 +108,15 @@ def test_an_expired_claim_cannot_finish_after_another_worker_reclaims_it(session
     assert job(sessions, late.job_id).status == "done"
 
 
+def test_an_expired_claim_cannot_finish_or_fail_even_before_it_is_reclaimed(sessions):
+    (job_id,) = add_jobs(sessions, {"n": 1})
+    with sessions() as db:
+        late = queue.claim(db, "w1", EXPIRED)
+        assert not queue.finish(db, late)
+        assert queue.fail(db, late, "TimeoutError", never_called) is None
+        db.commit()
+    assert job(sessions, job_id).status == "running"  # left for reclaim_expired
+
 def test_a_live_lease_is_not_reclaimed(sessions):
     add_jobs(sessions, {"n": 1})
     with sessions() as db:

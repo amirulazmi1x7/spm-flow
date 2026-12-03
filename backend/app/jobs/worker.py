@@ -53,8 +53,9 @@ def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[
             log.info("job %s (%s) done", claim.job_id, claim.type)
         except Exception as exc:
             db.rollback()
-            error = f"{type(exc).__name__}: {exc}"  # IDs and errors only, never student text
-            status = queue.fail(db, claim, error, handler.on_failed)
+            # Only the exception class: a message (from the marker or the database) can quote
+            # the student's answer.
+            status = queue.fail(db, claim, type(exc).__name__, handler.on_failed)
             db.commit()
             log.warning("job %s (%s) attempt %s failed (%s): %s", claim.job_id, claim.type,
                         claim.attempt, status or "lease lost", type(exc).__name__)
