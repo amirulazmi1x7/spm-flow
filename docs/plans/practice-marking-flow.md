@@ -144,15 +144,19 @@ Seams: the practice HTTP routes (`TestClient`, demo seed, stub sign-in), `jobs/q
   create one job and both return its ID; autosave racing Mark ends in one of the two valid orders.
 - Smoke (`tests/test_smoke_practice.py`): demo seed → sign in → start → save → reload → Mark →
   worker → poll → result → Mark all written.
-- Running the MySQL tests locally (CI needs a MySQL service for them):
+- Running the MySQL tests locally (CI needs a MySQL service for them): start a throwaway MySQL,
+  then put its URL in `backend/.env.test` (gitignored; the tests read it) rather than in the
+  command, because the session log records commands in `ai_log/`:
 
   ```
   docker run -d --name spmflow-test-mysql -p 127.0.0.1:3307:3306 -e MYSQL_DATABASE=spm_test \
-    -e MYSQL_USER=spm -e MYSQL_PASSWORD=spm_test -e MYSQL_ROOT_PASSWORD=root_test mysql:8.4
-  TEST_MYSQL_URL='mysql+pymysql://spm:spm_test@127.0.0.1:3307/spm_test?charset=utf8mb4' pytest
+    -e MYSQL_USER=spm -e MYSQL_PASSWORD=<pick one> -e MYSQL_ROOT_PASSWORD=<pick another> mysql:8.4
+  # backend/.env.test:
+  TEST_MYSQL_URL=mysql+pymysql://spm:<password>@127.0.0.1:3307/spm_test?charset=utf8mb4
   ```
 
-  The tests create and drop their tables, so the database must be empty and used only by tests.
+  Then `pytest` runs the MySQL tests too. The tests create and drop their tables, so the database
+  must be empty and used only by tests.
 
 ## Alternatives
 

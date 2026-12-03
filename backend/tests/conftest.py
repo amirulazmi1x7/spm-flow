@@ -1,15 +1,32 @@
 """Shared fixtures. Tests use in-memory SQLite and the fake model by default.
 
 Tests marked `@pytest.mark.mysql` run only when TEST_MYSQL_URL is set
-(the MySQL CI job); everywhere else they are skipped.
+(the MySQL CI job, or locally in backend/.env.test); everywhere else they are skipped.
 """
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+
+def load_env_test(path: Path = Path(__file__).resolve().parents[1] / ".env.test") -> None:
+    """Read KEY=value lines from backend/.env.test (gitignored) without overriding the environment.
+
+    Local test settings such as TEST_MYSQL_URL live there rather than on the command line,
+    because the session log records commands (and their passwords) in ai_log/.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() and not key.lstrip().startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+load_env_test()
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("MODEL_PROVIDER", "mock")
