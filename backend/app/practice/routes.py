@@ -1,0 +1,92 @@
+"""Attempts, answers, marking and results. STUB: fixture data (real version: Khayyum, Dec 2).
+
+The stubs keep no state: saving echoes the answer back, marking returns a
+made-up job, and status and results always come from the fixtures. Real
+ownership checks (another student's record → 404) come with the real routes.
+"""
+
+from fastapi import APIRouter, Depends, status
+
+from app.core.deps import CurrentUser, require_role
+from app.models.base import utcnow
+from app.practice.schemas import (
+    AnswerOut,
+    AnswerResult,
+    AttemptDetail,
+    AttemptOut,
+    AttemptStatus,
+    MarkQueued,
+    MarkWrittenResponse,
+    PointExplanation,
+    SaveAnswerRequest,
+    SchemePointReveal,
+    StartAttemptRequest,
+)
+from app.stubs import fixture
+
+router = APIRouter(tags=["practice"])
+student = require_role("student")
+
+
+@router.post("/attempts", status_code=status.HTTP_201_CREATED, response_model=AttemptDetail)
+def start_attempt(body: StartAttemptRequest, user: CurrentUser = Depends(student)):
+    """Continue the active attempt on a paper, or start one; `start_fresh` closes the active one first."""
+    return fixture("attempt_detail")
+
+
+@router.get("/attempts", response_model=list[AttemptOut])
+def list_attempts(user: CurrentUser = Depends(student)):
+    """My attempts, newest first (for the library's "Continue" and "Review" cards)."""
+    return fixture("attempts")
+
+
+@router.get("/attempts/{attempt_id}", response_model=AttemptDetail)
+def get_attempt(attempt_id: int, user: CurrentUser = Depends(student)):
+    return fixture("attempt_detail", id=attempt_id)
+
+
+@router.put("/attempts/{attempt_id}/answers/{sub_question_id}", response_model=AnswerOut)
+def save_answer(attempt_id: int, sub_question_id: int, body: SaveAnswerRequest,
+                user: CurrentUser = Depends(student)):
+    """Autosave. Updates the draft; after marking, creates version n + 1. 409 while it is being marked."""
+    return AnswerOut(answer_id=1000 + sub_question_id, sub_question_id=sub_question_id, version=1,
+                     body=body.body, marking_status="draft", marks_awarded=None, updated_at=utcnow(),
+                     marked_at=None, earlier_versions=[])
+
+
+@router.post("/attempts/{attempt_id}/sub-questions/{sub_question_id}/mark",
+             status_code=status.HTTP_202_ACCEPTED, response_model=MarkQueued)
+def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = Depends(student)):
+    """Queue marking for the latest version. 429 `daily_limit_reached` when the student's limit is used up."""
+    return MarkQueued(job_id=7000 + sub_question_id, answer_id=1000 + sub_question_id,
+                      sub_question_id=sub_question_id, marking_status="queued")
+
+
+@router.post("/attempts/{attempt_id}/mark-written", status_code=status.HTTP_202_ACCEPTED,
+             response_model=MarkWrittenResponse)
+def mark_written(attempt_id: int, user: CurrentUser = Depends(student)):
+    """Queue marking for every answered, unmarked text sub-question (one job each)."""
+    return fixture("mark_written")
+
+
+@router.get("/attempts/{attempt_id}/status", response_model=AttemptStatus)
+def get_attempt_status(attempt_id: int, user: CurrentUser = Depends(student)):
+    return fixture("attempt_status", attempt_id=attempt_id)
+
+
+@router.get("/answers/{answer_id}/result", response_model=AnswerResult)
+def get_answer_result(answer_id: int, user: CurrentUser = Depends(require_role("student", "teacher"))):
+    """Verdicts per scheme point. Students: their own answers. Teachers: answers under review."""
+    return fixture("answer_result", answer_id=answer_id)
+
+
+@router.get("/verdicts/{verdict_id}/scheme-point", response_model=SchemePointReveal)
+def reveal_scheme_point(verdict_id: int, user: CurrentUser = Depends(student)):
+    """The full scheme point, after the student has seen the hint."""
+    return fixture("scheme_point", verdict_id=verdict_id)
+
+
+@router.get("/verdicts/{verdict_id}/explanation", response_model=PointExplanation)
+def get_point_explanation(verdict_id: int, user: CurrentUser = Depends(student)):
+    """The prepared explanation and textbook passages for a point (no model call)."""
+    return fixture("explanation", verdict_id=verdict_id)
