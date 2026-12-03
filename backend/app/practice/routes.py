@@ -57,17 +57,20 @@ def save_answer(attempt_id: int, sub_question_id: int, body: SaveAnswerRequest,
 
 @router.post("/attempts/{attempt_id}/sub-questions/{sub_question_id}/mark",
              status_code=status.HTTP_202_ACCEPTED, response_model=MarkQueued)
-def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = Depends(student)):
+def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = Depends(student),
+                    db: Session = Depends(get_db)):
     """Queue marking for the latest version. 429 `daily_limit_reached` when the student's limit is used up."""
-    return MarkQueued(job_id=7000 + sub_question_id, answer_id=1000 + sub_question_id,
-                      sub_question_id=sub_question_id, marking_status="queued")
+    # Repeated while queued or marking: the same job. 422 empty_answer / not_markable;
+    # 409 already_marked / attempt_closed. The daily limit comes with real marking.
+    return service.request_marking(db, user.id, attempt_id, sub_question_id)
 
 
 @router.post("/attempts/{attempt_id}/mark-written", status_code=status.HTTP_202_ACCEPTED,
              response_model=MarkWrittenResponse)
-def mark_written(attempt_id: int, user: CurrentUser = Depends(student)):
+def mark_written(attempt_id: int, user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
     """Queue marking for every answered, unmarked text sub-question (one job each)."""
-    return fixture("mark_written")
+    # Skips blank, non-text, marked and already queued answers; returns only the jobs it created.
+    return service.mark_written(db, user.id, attempt_id)
 
 
 @router.get("/attempts/{attempt_id}/status", response_model=AttemptStatus)

@@ -114,8 +114,6 @@ def test_student_get_stubs_answer(make_client, path):
 
 
 @pytest.mark.parametrize("method,path,body,status", [
-    ("POST", "/api/attempts/101/sub-questions/23/mark", None, 202),
-    ("POST", "/api/attempts/101/mark-written", None, 202),
     ("POST", "/api/verdicts/5004/review-requests", {"reason": "Same idea."}, 201),
     ("POST", "/api/sub-questions/23/ask", {"question": "Why is it called oxygen debt?"}, 200),
 ])

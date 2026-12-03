@@ -9,8 +9,9 @@ request then sees what the first committed. See docs/plans/practice-marking-flow
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import Conflict
+from app.core.errors import AppError, Conflict, Unprocessable
 from app.core.schemas import PaperRef
+from app.jobs import queue
 from app.models import Answer, Attempt, Paper, SubQuestion
 from app.models.base import utcnow
 from app.practice import repository as repo
@@ -20,7 +21,12 @@ from app.practice.schemas import (
     AttemptDetail,
     AttemptOut,
     AttemptProgress,
+    MarkQueued,
+    MarkWrittenResponse,
 )
+
+MARK_JOB = "mark_answer"
+MARK_PRIORITY = 10  # marking outranks extraction
 
 # --- attempts ---------------------------------------------------------------------------------
 
@@ -91,6 +97,55 @@ def writable_attempt(db: Session, student_id: int, attempt_id: int) -> Attempt:
     if attempt.status != "active":
         raise Conflict("This attempt was closed when you started the paper again.", code="attempt_closed")
     return attempt
+
+
+# --- marking requests ---------------------------------------------------------------------------
+
+def request_marking(db: Session, student_id: int, attempt_id: int, sub_question_id: int) -> MarkQueued:
+    """Queue the latest version for marking; while it is queued or marking, return its job."""
+    attempt = writable_attempt(db, student_id, attempt_id)
+    sub = repo.sub_question_in_paper(db, attempt.paper_id, sub_question_id)
+    queued, _ = _queue_marking(db, attempt, sub)
+    db.commit()
+    return queued
+
+
+def mark_written(db: Session, student_id: int, attempt_id: int) -> MarkWrittenResponse:
+    """Queue every answered, unmarked text sub-question; skip the rest. Returns the new jobs only."""
+    attempt = writable_attempt(db, student_id, attempt_id)
+    created = []
+    for sub in repo.paper_sub_questions(db, attempt.paper_id):
+        try:
+            queued, new = _queue_marking(db, attempt, sub)
+        except AppError:  # blank, not text, or already marked
+            continue
+        if new:
+            created.append(queued)
+    db.commit()
+    return MarkWrittenResponse(queued=created)
+
+
+def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[MarkQueued, bool]:
+    """The answer and its job change in the caller's transaction. Returns (job, created now)."""
+    if sub.answer_type != "text":
+        raise Unprocessable("Only written answers are marked by the app.", code="not_markable")
+    answer = repo.latest_answer(db, attempt.id, sub.id)
+    if answer is None or not answer.body.strip():
+        raise Unprocessable("Write an answer before marking it.", code="empty_answer")
+    if answer.marking_status == "marked":
+        raise Conflict("This answer is already marked. Edit it to write a new version.",
+                       code="already_marked")
+    if answer.marking_status in ("queued", "marking"):
+        job = queue.open_job(db, MARK_JOB, "answer_id", answer.id)
+        if job is None:  # only if the job vanished; the next status poll shows the real state
+            raise Conflict("This answer is being marked.", code="being_marked")
+        created = False
+    else:  # draft, or failed: mark this version (again)
+        answer.marking_status = "queued"
+        job = queue.enqueue(db, MARK_JOB, {"answer_id": answer.id}, priority=MARK_PRIORITY)
+        created = True
+    return MarkQueued(job_id=job.id, answer_id=answer.id, sub_question_id=sub.id,
+                      marking_status="queued"), created
 
 
 # --- the student's view -----------------------------------------------------------------------

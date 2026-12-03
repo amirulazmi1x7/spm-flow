@@ -38,6 +38,13 @@ class NotFound(AppError):
     code = "not_found"
 
 
+class Unprocessable(AppError):
+    """The request is well formed but can't be done in this state (e.g. marking a blank answer)."""
+
+    status_code = 422
+    code = "invalid_request"
+
+
 class Conflict(AppError):
     status_code = 409
     code = "conflict"

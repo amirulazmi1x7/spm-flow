@@ -127,3 +127,85 @@ def test_a_closed_attempt_is_read_only(sign_in, ids):
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "attempt_closed"
     assert client.get(f"/api/attempts/{old}").status_code == 200
+
+
+# --- marking requests ---------------------------------------------------------------------------
+
+def mark(client, attempt: int, sub_id: int):
+    return client.post(f"/api/attempts/{attempt}/sub-questions/{sub_id}/mark")
+
+
+def latest(client, attempt: int, sub_id: int) -> dict:
+    answers = client.get(f"/api/attempts/{attempt}").json()["answers"]
+    return next(a for a in answers if a["sub_question_id"] == sub_id)
+
+
+def test_mark_queues_one_job_and_a_repeated_click_returns_the_same_job(sign_in, ids):
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1b']}", json={"body": "Glucose releases energy"})
+
+    first = mark(client, attempt, ids["1b"])
+    assert first.status_code == 202
+    queued = first.json()
+    assert (queued["sub_question_id"], queued["marking_status"]) == (ids["1b"], "queued")
+    again = mark(client, attempt, ids["1b"])
+    assert (again.status_code, again.json()) == (202, queued)
+    assert latest(client, attempt, ids["1b"])["marking_status"] == "queued"
+
+
+def test_saving_while_queued_is_refused(sign_in, ids):
+    client = sign_in()
+    attempt = start(client, ids)
+    url = f"/api/attempts/{attempt}/answers/{ids['1b']}"
+    client.put(url, json={"body": "Glucose releases energy"})
+    mark(client, attempt, ids["1b"])
+
+    response = client.put(url, json={"body": "Changed my mind"})
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "being_marked"
+    assert latest(client, attempt, ids["1b"])["body"] == "Glucose releases energy"
+    assert client.put(url, json={"body": "Glucose releases energy"}).status_code == 200  # same text
+
+
+@pytest.mark.parametrize("ref,body,code", [
+    ("1a", None, "empty_answer"),
+    ("1a", "   ", "empty_answer"),
+    ("1d", "I drew the graph on paper", "not_markable"),
+])
+def test_blank_and_non_text_answers_cannot_be_marked(sign_in, ids, ref, body, code):
+    client = sign_in()
+    attempt = start(client, ids)
+    if body is not None:
+        client.put(f"/api/attempts/{attempt}/answers/{ids[ref]}", json={"body": body})
+    response = mark(client, attempt, ids[ref])
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == code
+
+
+def test_marking_needs_the_students_open_attempt(sign_in, ids):
+    client = sign_in()
+    attempt = start(client, ids)
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1a']}", json={"body": "Mitochondrion"})
+    other = sign_in("other.student@example.test")
+    assert mark(other, attempt, ids["1a"]).status_code == 404
+    assert other.post(f"/api/attempts/{attempt}/mark-written").status_code == 404
+
+    client.post("/api/attempts", json={"paper_id": ids["paper"], "start_fresh": True})
+    assert mark(client, attempt, ids["1a"]).json()["error"]["code"] == "attempt_closed"
+
+
+def test_mark_written_queues_answered_unmarked_text_answers_only(sign_in, ids):
+    client = sign_in()
+    attempt = start(client, ids)
+    for ref, body in [("1a", "Mitochondrion"), ("1b", "  "), ("1c", "Lactic acid builds up"),
+                      ("1d", "graph drawn")]:
+        client.put(f"/api/attempts/{attempt}/answers/{ids[ref]}", json={"body": body})
+    already = mark(client, attempt, ids["1c"]).json()
+
+    response = client.post(f"/api/attempts/{attempt}/mark-written")
+    assert response.status_code == 202
+    queued = response.json()["queued"]
+    assert [q["sub_question_id"] for q in queued] == [ids["1a"]]  # not blank 1b, queued 1c, graph 1d
+    assert queued[0]["job_id"] != already["job_id"]
+    assert client.post(f"/api/attempts/{attempt}/mark-written").json() == {"queued": []}
