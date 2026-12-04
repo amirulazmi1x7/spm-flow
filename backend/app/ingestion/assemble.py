@@ -1,40 +1,33 @@
-"""Merge extracted pages into one trial-paper document, and flag what could change a mark.
+"""Join one Section A question's extracted text and scheme, and flag what could change a mark.
 
-Pure code, no model calls. Input: the paper's details and the extracted
-question and scheme pages (in page order). Output: a draft in the
-trial-paper format plus warnings for the admin, who reviews the draft page
-by page before publishing.
+Pure code, no model calls (docs/plans/section-a-extraction.md, "Assembly").
+Input: the question request's result, the scheme request's result, and the
+question's row of the page map. Output: one question in the trial-paper
+format, with `extraction_warnings` on its sub-questions for the reviewer.
 
 The checks target errors that change a student's mark:
-- a scheme that matches no sub-question, or a sub-question with no scheme;
-- marks that differ between the question paper and the scheme;
+- a scheme part that matches no sub-question (including a label that names
+  another question, e.g. from a shared scheme page), or a sub-question with
+  no scheme;
+- marks that differ between the question paper and the scheme, or that are
+  missing (left blank: publishing requires them);
 - a cap ("any n") that doesn't fit the marks or the number of points;
 - gaps in point numbers (a point may be missing);
 - alternatives or mandatory terms that are not in the point's printed text
   (removed, with a warning: an invented alternative could award a mark);
 - every mandatory term, because a wrong one takes marks away (kept, to be
   confirmed on the scan).
-Captions, corrections and wording problems are left to the reviewer.
+Warnings about the question as a whole go on its first sub-question.
 """
 
 import re
-from dataclasses import dataclass, field
 
-from pydantic import ValidationError
-
-from app.ingestion.extraction import QuestionPage, SchemePage, SchemePagePoint, SchemePageSubQuestion
-from app.ingestion.trial_paper import POINT_CODE, TrialPaper
+from app.ingestion.extraction import QuestionExtract, SchemeExtract, SchemePagePoint, SchemePart
+from app.ingestion.trial_paper import POINT_CODE
 
 LABEL = re.compile(r"^\(?([a-h])\)?\s*(?:\(?([ivx]+)\)?)?$")
 ROMAN_ONLY = re.compile(r"^\(?[ivx]+\)?$")
 WORD = re.compile(r"[a-z0-9]+")
-
-
-@dataclass
-class Draft:
-    doc: dict  # the trial-paper format; may still fail validation (see `errors`)
-    warnings: list[str] = field(default_factory=list)  # paper-level, for the review screen
-    errors: list[str] = field(default_factory=list)  # trial-paper validation errors still to fix
 
 
 # --- small helpers ------------------------------------------------------------------------------
@@ -133,127 +126,185 @@ def _gaps(points: list[dict], where: str) -> list[str]:
     return warnings
 
 
+def duplicate_point_ids(scheme: SchemeExtract) -> str | None:
+    """'duplicate point ids in a: P1' when a part repeats a printed id; None when there are none.
+
+    Ids that are not P1, F1, … are renamed in order, so only printed codes can clash.
+    """
+    for part in scheme.sub_questions:
+        codes = [p.id for p in part.points if re.match(POINT_CODE, p.id)]
+        repeated = sorted({c for c in codes if codes.count(c) > 1})
+        if repeated:
+            return f"duplicate point ids in {part.label}: {', '.join(repeated)}"
+    return None
+
+
 # --- assembly -------------------------------------------------------------------------------------
 
-def _merge_schemes(scheme_pages: list[tuple[int, SchemePage]], warnings: list[str]) -> tuple[dict, dict]:
-    """Scheme parts keyed by (question, label); a part continued on the next page is joined up."""
-    parts: dict[tuple[int, str], dict] = {}
-    pages_by_question: dict[int, list[int]] = {}
-    for page_no, page in scheme_pages:
-        for part in page.sub_questions:
-            label, problem = normalize_label(part.label, part.question_number)
-            where = f"scheme p{page_no} {part.question_number}{label}"
-            if problem:
-                warnings.append(f"{where}: {problem}")
-            pages_by_question.setdefault(part.question_number, [])
-            if page_no not in pages_by_question[part.question_number]:
-                pages_by_question[part.question_number].append(page_no)
-            key = (part.question_number, label)
-            if key in parts:
-                if not part.continues_from_previous_page:
-                    warnings.append(f"{where}: appears twice in the scheme; parts were joined")
-                _join(parts[key], part)
-            else:
-                parts[key] = {"raw": part, "points": list(part.points), "notes": list(part.notes),
-                              "marks": part.marks, "where": where}
-    return parts, pages_by_question
+def _checks(entry: dict, scheme_marks: int | None, rule_type: str, n: int | None, kind: str) -> list[str]:
+    own = []
+    marks, points = entry["marks"], entry["points"]
+    if marks is None:
+        marks = entry["marks"] = scheme_marks
+    elif scheme_marks is not None and scheme_marks != marks:
+        own.append(f"marks differ: question paper {marks}, scheme {scheme_marks}")
+    if marks is None:
+        own.append("marks not found on the question paper or the scheme")
+    if rule_type == "any_n":
+        if n is None:
+            own.append("'any n' without n")
+        elif n > len(points):
+            own.append(f"any {n} of only {len(points)} points: a point may be missing")
+        elif marks is not None and n != marks:
+            own.append(f"cap is any {n}, but the part is worth {marks} marks")
+    elif marks is not None and len(points) > marks and kind != "f_plus_p":
+        own.append(f"{len(points)} points for {marks} marks with no cap: is it 'any {marks}'?")
+    if kind == "f_plus_p" and not any(p["pair"] for p in points):
+        own.append("F + P scheme, but no explanation is paired with a fact")
+    return own
 
 
-def _join(existing: dict, more: SchemePageSubQuestion) -> None:
-    existing["points"].extend(more.points)
-    existing["notes"].extend(more.notes)
-    if existing["marks"] is None:
-        existing["marks"] = more.marks
+def _scheme_parts(number: int, scheme: SchemeExtract, question_labels: list[str]
+                  ) -> tuple[dict[str, SchemePart], dict[str, str], list[str]]:
+    """The scheme's parts by normalized label, with warnings for the question and for labels placed by rule.
 
-
-def assemble(paper: dict, question_pages: list[tuple[int, QuestionPage]],
-             scheme_pages: list[tuple[int, SchemePage]]) -> Draft:
-    """Build the draft. `paper` holds the trial-paper `paper` fields (source, year, ref_prefix, …)."""
-    warnings: list[str] = []
-    questions: dict[int, dict] = {}
-    for page_no, page in question_pages:
-        for q in page.questions:
-            question = questions.get(q.number)
-            if question is None:
-                if q.continues_from_previous_page:
-                    warnings.append(f"question p{page_no}: question {q.number} continues a page that "
-                                    "was not extracted")
-                question = questions[q.number] = {"number": q.number, "pages": {"question": [], "scheme": []},
-                                                  "stem": "", "diagrams": [], "parts": {}}
-            if page_no not in question["pages"]["question"]:
-                question["pages"]["question"].append(page_no)
-            if q.stem and q.stem not in question["stem"]:
-                question["stem"] = f"{question['stem']}\n\n{q.stem}".strip()
-            question["diagrams"].extend(q.diagrams)
-            for sub in q.sub_questions:
-                label, problem = normalize_label(sub.label, q.number)
-                if problem:
-                    warnings.append(f"question p{page_no} {q.number}{label}: {problem}")
-                if label in question["parts"]:
-                    warnings.append(f"question p{page_no} {q.number}{label}: appears twice; "
-                                    "the first was kept")
-                    continue
-                question["parts"][label] = sub
-
-    schemes, scheme_page_numbers = _merge_schemes(scheme_pages, warnings)
-    matched: set[tuple[int, str]] = set()
-    out_questions = []
-    for number in sorted(questions):
-        question = questions[number]
-        question["pages"]["scheme"] = scheme_page_numbers.get(number, [])
-        sub_questions = []
-        for label, sub in question["parts"].items():
-            where = f"{number}{label}"
-            scheme = schemes.get((number, label))
-            entry = {"label": label, "prompt": sub.prompt, "marks": sub.marks, "task": sub.task,
-                     "answer_type": sub.answer_type, "topic": None, "scheme_kind": "exact",
-                     "rule": {"type": "all"}, "points": [], "notes": [], "extraction_warnings": []}
-            own = entry["extraction_warnings"]
-            if scheme is None:
-                own.append("no scheme found for this part")
-                warnings.append(f"{where}: no scheme found")
-                sub_questions.append(entry)
+    A label printed without a letter ("(ii)" under "(b)(i)") takes the letter of
+    the part printed before it, only if that gives a question part that no
+    scheme part names with its letter. Otherwise it stays unmatched.
+    Returns (parts, warning per placed label, general warnings).
+    """
+    labelled = [(part, *normalize_label(part.label, number)) for part in scheme.sub_questions]
+    explicit = {label for _, label, problem in labelled if problem is None}
+    parts: dict[str, SchemePart] = {}
+    placed: dict[str, str] = {}
+    general: list[str] = []
+    before = None  # the label of the part printed before, once it has a letter
+    for part, label, problem in labelled:
+        if problem and ROMAN_ONLY.match(label):
+            guess = f"{before[0]}({re.sub(r'[()]', '', label).lower()})" if before else None
+            if guess in question_labels and guess not in explicit and guess not in parts:
+                parts[guess] = part
+                placed[guess] = (f"scheme label {part.label!r} has no letter; matched to {guess}, "
+                                 f"the part after {before}: check the scan")
+                before = guess
                 continue
-            matched.add((number, label))
-            raw = scheme["raw"]
-            points, renamed, point_warnings = _points(scheme["points"], where)
-            own.extend(point_warnings)
-            own.extend(_gaps(points, where))
-            marks = sub.marks
-            if marks is None:
-                marks = scheme["marks"]
-            elif scheme["marks"] is not None and scheme["marks"] != sub.marks:
-                own.append(f"marks differ: question paper {sub.marks}, scheme {scheme['marks']}")
-            if marks is None:
-                own.append("marks not found on the question paper or the scheme")
-            rule = {"type": raw.rule.type}
-            if raw.rule.type == "any_n":
-                rule["n"] = raw.rule.n
-                if raw.rule.n is None:
-                    own.append("'any n' without n")
-                elif raw.rule.n > len(points):
-                    own.append(f"any {raw.rule.n} of only {len(points)} points: a point may be missing")
-                elif marks is not None and raw.rule.n != marks:
-                    own.append(f"cap is any {raw.rule.n}, but the part is worth {marks} marks")
-            elif marks is not None and len(points) > marks and raw.scheme_kind != "f_plus_p":
-                own.append(f"{len(points)} points for {marks} marks with no cap: is it 'any {marks}'?")
-            if raw.scheme_kind == "f_plus_p" and not any(p["pair"] for p in points):
-                own.append("F + P scheme, but no explanation is paired with a fact")
-            entry.update(marks=marks, scheme_kind=raw.scheme_kind, rule=rule, points=points,
-                         notes=[{"kind": n.kind, "text": n.text,
-                                 "point_id": renamed.get(n.point_id, n.point_id)} for n in scheme["notes"]])
-            sub_questions.append(entry)
-        out_questions.append({"number": number, "pages": question["pages"], "stem": question["stem"],
-                              "diagram_description": "\n".join(question["diagrams"]) or None,
-                              "sub_questions": sub_questions})
+        if problem:
+            general.append(f"scheme {part.label}: {problem}")
+        if problem and "names question" in problem:
+            general.append(f"scheme {part.label}: matches no sub-question of question {number}")
+            continue
+        if label in parts:
+            general.append(f"scheme {label}: appears twice; the first was kept")
+            continue
+        parts[label] = part
+        if LABEL.match(label):
+            before = label
+    return parts, placed, general
 
-    for key in schemes.keys() - matched:
-        warnings.append(f"{schemes[key]['where']}: matches no sub-question on the question paper")
 
-    doc = {"paper": paper, "questions": out_questions}
-    errors = []
-    try:
-        TrialPaper.model_validate(doc)
-    except ValidationError as exc:
-        errors = [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()]
-    return Draft(doc=doc, warnings=warnings, errors=errors)
+def _lone_match(label: str, question_labels: list[str], scheme_labels: set[str],
+                parts: dict[str, SchemePart]) -> str | None:
+    """The scheme label for question part `label` when, after exact matches, its letter has one
+    unmatched part on each side, one of them the bare letter.
+
+    E.g. question "a" (answer lines i and ii) and scheme "a(i)"; or question
+    a(i)–a(iii) and scheme "a", a(ii), a(iii) (a(i) printed as "(a)"). Two or
+    more unmatched parts with the letter on either side means no match.
+    """
+    letter = label[:1]
+    left_q = [q for q in question_labels if q[:1] == letter and q not in scheme_labels]
+    left_s = [s for s in parts if s[:1] == letter and LABEL.match(s) and s not in question_labels]
+    if not LABEL.match(label) or left_q != [label] or len(left_s) != 1:
+        return None
+    return left_s[0] if ("(" in left_s[0]) != ("(" in label) else None
+
+
+def assemble_question(number: int, question: QuestionExtract, scheme: SchemeExtract, pages: dict) -> dict:
+    """One question in the trial-paper format; `pages` is its page-map row."""
+    question_labels = [normalize_label(sub.label, number)[0] for sub in question.sub_questions]
+    parts, placed, general = _scheme_parts(number, scheme, question_labels)
+    scheme_labels = set(parts)
+
+    sub_questions = []
+    for sub in question.sub_questions:
+        label, problem = normalize_label(sub.label, number)
+        if problem:
+            general.append(f"question {sub.label}: {problem}")
+        if any(s["label"] == label for s in sub_questions):
+            general.append(f"question {label}: appears twice; the first was kept")
+            continue
+        entry = {"label": label, "prompt": sub.prompt, "marks": sub.marks, "task": sub.task,
+                 "answer_type": sub.answer_type, "topic": None, "scheme_kind": "exact",
+                 "rule": {"type": "all"}, "points": [], "notes": [], "extraction_warnings": []}
+        sub_questions.append(entry)
+        part = parts.pop(label, None)
+        if part is not None and label in placed:
+            entry["extraction_warnings"].append(placed[label])
+        if part is None and (lone := _lone_match(label, question_labels, scheme_labels, parts)):
+            part = parts.pop(lone)
+            entry["extraction_warnings"].append(
+                f"scheme part {lone} matched to {label}, the only unmatched part ({label[0]}) "
+                "on either side: check the scan")
+        if part is None:
+            entry["extraction_warnings"].append("no scheme found for this part")
+            if entry["marks"] is None:
+                entry["extraction_warnings"].append("marks not found on the question paper or the scheme")
+            continue
+        points, renamed, point_warnings = _points(part.points, label)
+        entry.update(points=points, scheme_kind=part.scheme_kind,
+                     rule={"type": part.rule.type,
+                           **({"n": part.rule.n} if part.rule.type == "any_n" else {})},
+                     notes=[{"kind": n.kind, "text": n.text, "point_id": renamed.get(n.point_id, n.point_id)}
+                            for n in part.notes])
+        entry["extraction_warnings"] += point_warnings + _gaps(points, label)
+        entry["extraction_warnings"] += _checks(entry, part.marks, part.rule.type, part.rule.n,
+                                                part.scheme_kind)
+
+    for label in parts:
+        general.append(f"scheme {label}: matches no sub-question of question {number}")
+    general += [f"question paper: {w}" for w in question.warnings] + [f"scheme: {w}" for w in scheme.warnings]
+    if sub_questions:
+        sub_questions[0]["extraction_warnings"][:0] = general
+    return {"number": number, "pages": {"question": pages["question_pages"], "scheme": pages["scheme_pages"]},
+            "stem": question.stem, "diagram_description": "\n".join(question.diagrams) or None,
+            "sub_questions": sub_questions}
+
+
+# --- repair candidates (reported only; see docs/plans/section-a-extraction.md) ----------------------
+
+def _same(text: str) -> str:
+    """Words and symbols in order, case kept: "TB" and "tb" are different genotypes."""
+    return " ".join(re.findall(r"[A-Za-z0-9]+", text))
+
+
+def repair_candidates(question: dict) -> list[str]:
+    """Parts whose fix would mean re-reading the scan and retyping points, e.g. "7a(iii): ...".
+
+    Counted to decide whether a targeted repair request is worth building:
+    - identical answers with identical alternatives in one sub-question (shared
+      printed wording alone is fine: one printed list can give one point per answer);
+    - rule 'all' with more points than marks, and no pairs to group them;
+    - rule 'any n' with fewer than n points.
+    A part with no scheme is not one: the reviewer checks the page selection first.
+    `question` is in the trial-paper format (assembled, or read back from the draft).
+    """
+    found = []
+    for sub in question["sub_questions"]:
+        where = f"{question['number']}{sub['label']}"
+        points, rule, marks = sub["points"], sub["rule"], sub["marks"]
+        if not points:
+            continue
+        seen: dict[tuple, list[str]] = {}
+        for p in points:
+            key = (_same(p["text"]), tuple(sorted(_same(a) for a in p["alternatives"])))
+            seen.setdefault(key, []).append(p["id"])
+        for ids in seen.values():
+            if len(ids) > 1:
+                found.append(f"{where}: identical answers in {', '.join(ids)} (same text and alternatives)")
+        grouped = any(p["pair"] for p in points)
+        if rule["type"] == "all" and marks is not None and len(points) > marks and not grouped:
+            found.append(f"{where}: rule 'all' with {len(points)} points for {marks} marks, "
+                         "and no pairs to group them")
+        if rule["type"] == "any_n" and rule.get("n") and rule["n"] > len(points):
+            found.append(f"{where}: rule 'any {rule['n']}' with only {len(points)} points")
+    return found

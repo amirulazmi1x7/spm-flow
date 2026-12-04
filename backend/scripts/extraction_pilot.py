@@ -2,16 +2,16 @@
 
 Run from the repository root, with Application Default Credentials:
 
-    backend/.venv/bin/python backend/scripts/extraction_pilot.py --project <id> --location global
+    backend/.venv/bin/python backend/scripts/extraction_pilot.py --live [--location global]
     backend/.venv/bin/python backend/scripts/extraction_pilot.py --dry-run   # render only
 
 Pages are rendered locally with poppler's `pdftoppm`. Outputs go to
 content/pilot/ (gitignored: the page text is copyrighted): one PNG and one
 JSON per page and a summary.json in content/pilot/<run>/, and llm_calls.db
 (a migrated SQLite database the gateway logs to, one row per attempt).
-The prompt and schemas are the real ones, from app/ingestion/extraction.py. The project ID is a required
-argument, never read from the environment, so it is not committed and
-cannot be picked up by accident.
+The prompt and schemas are the real ones, from app/ingestion/extraction.py. The project is
+GOOGLE_CLOUD_PROJECT or your gcloud default, never typed into the command (the session log
+records commands); --live is required, so it cannot be picked up by accident.
 
 This is a pilot of page-level extraction, not the real `extract_paper` job.
 """
@@ -23,10 +23,82 @@ import sys
 import time
 from pathlib import Path
 
+from gcp_project import live_project
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.ingestion.extraction import extract_page  # noqa: E402
+from typing import Literal  # noqa: E402
+
+from pydantic import Field  # noqa: E402
+
+from app.ingestion.extraction import (  # noqa: E402
+    DIAGRAMS,
+    SYSTEM,
+    PageKind,
+    PageSubQuestion,
+    SchemePageNote,
+    SchemePagePoint,
+    SchemeRule,
+    Strict,
+)
+from app.llm import LlmGateway, LlmResult  # noqa: E402
+
+# --- the pilot's page-level schemas and prompt (the app now extracts one question at a time) ---
+
+class PageQuestion(Strict):
+    number: int
+    continues_from_previous_page: bool
+    stem: str = Field(description="The question's English introductory text on this page, copied exactly")
+    diagrams: list[str] = Field(description=DIAGRAMS)
+    sub_questions: list[PageSubQuestion]
+
+
+class QuestionPage(Strict):
+    page_kind: Literal["questions", "cover", "instructions", "blank", "other"]
+    section: str | None = Field(description='"A", "B" or "C" if the page shows its section; else null')
+    questions: list[PageQuestion]
+    warnings: list[str] = Field(description="Anything unreadable, cut off or uncertain")
+
+
+class SchemePageSubQuestion(Strict):
+    question_number: int
+    label: str = Field(description='Letter and optional roman numeral as printed, e.g. "b", "(a)(i)"')
+    continues_from_previous_page: bool
+    marks: int | None = Field(description="Total marks for this part as printed (Jumlah markah); "
+                                          "null if absent")
+    scheme_kind: Literal["exact", "sample", "any_relevant", "f_plus_p"] = Field(description=(
+        'sample: the scheme says "Contoh jawapan" / "Sample answer" (same idea in other words is accepted). '
+        "f_plus_p: points are labelled F and P (fact and explanation). any_relevant: the scheme says to "
+        'accept any suitable or relevant answer ("Terima mana-mana jawapan yang sesuai"). exact: a fixed '
+        "answer or a fixed list to choose from."
+    ))
+    rule: SchemeRule
+    points: list[SchemePagePoint]
+    notes: list[SchemePageNote]
+
+
+class SchemePage(Strict):
+    page_kind: Literal["scheme", "cover", "other"]
+    sub_questions: list[SchemePageSubQuestion]
+    warnings: list[str] = Field(description="Anything unreadable, cut off or uncertain")
+
+
+PROMPTS: dict[PageKind, str] = {
+    "question": "This is one page of the question paper. Extract every question and sub-question on it.",
+    "scheme": ("This is one page of the answer scheme. For every sub-question on it, extract each marking "
+               "point exactly as printed, the total marks, the rule ('any 3' / 'Mana-mana 3' = any_n 3), "
+               "F + P pairs, and examiner notes."),
+}
+SCHEMAS: dict[PageKind, type[QuestionPage] | type[SchemePage]] = {"question": QuestionPage,
+                                                                  "scheme": SchemePage}
+
+
+def extract_page(llm: LlmGateway, kind: PageKind, png: bytes, *, model: str | None = None,
+                 mock_response: dict | str | None = None) -> LlmResult:
+    """Extract one rendered page (PNG). Raises llm.LlmError on failure."""
+    return llm.generate("extraction_paper", PROMPTS[kind], SCHEMAS[kind], system_instruction=SYSTEM,
+                        image_pngs=[png], model=model, mock_response=mock_response)
 
 TRIALS = ROOT / "papers" / "trials"
 OUT = ROOT / "content" / "pilot"
@@ -59,15 +131,16 @@ def render(pdf: Path, page: int, dpi: int, target: Path) -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--project", help="GCP project ID (required unless --dry-run)")
-    parser.add_argument("--location", help="Vertex AI location, e.g. global (required unless --dry-run)")
+    parser.add_argument("--live", action="store_true",
+                        help="call Vertex AI in GOOGLE_CLOUD_PROJECT or the gcloud default project")
+    parser.add_argument("--location", default="global", help="Vertex AI location")
     parser.add_argument("--model", help="override LLM_EXTRACTION_PAPER_MODEL")
     parser.add_argument("--dpi", type=int, default=150)
     parser.add_argument("--run", default="v2", help="output subfolder, so runs can be compared")
     parser.add_argument("--dry-run", action="store_true", help="render the pages; make no model calls")
     args = parser.parse_args()
-    if not args.dry_run and not (args.project and args.location):
-        parser.error("--project and --location are required for live calls")
+    if args.dry_run == args.live:
+        parser.error("one of --live or --dry-run is required")
 
     OUT.mkdir(parents=True, exist_ok=True)
     images = {}
@@ -99,7 +172,7 @@ def main() -> int:
     with calls() as db:
         first_new_id = (db.scalar(select(LlmCall.id).order_by(LlmCall.id.desc()).limit(1)) or 0) + 1
 
-    settings = Settings(model_provider="vertex", google_cloud_project=args.project,
+    settings = Settings(model_provider="vertex", google_cloud_project=live_project(),
                         google_cloud_location=args.location)
     llm = LlmGateway(settings, calls)
     results = []
