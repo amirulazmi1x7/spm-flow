@@ -1468,7 +1468,7 @@
           "reviews"
         ],
         "summary": "Request Review",
-        "description": "Ask a teacher to review one point. 409 `already_requested` if this point already has a request.",
+        "description": "Ask a teacher to review one point. 409 `already_requested` if this point already has a request,\n409 `already_awarded` if the point was already given.",
         "operationId": "request_review",
         "parameters": [
           {
