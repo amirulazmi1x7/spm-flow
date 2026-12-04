@@ -41,6 +41,30 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(skip)
 
 
+# Fake password for the seeded demo accounts in tests (not used anywhere else).
+DEMO_TEST_PASSWORD = "demo password for tests"  # noqa: S105
+
+
+@pytest.fixture
+def demo_test_password() -> str:
+    return DEMO_TEST_PASSWORD
+
+
+@pytest.fixture(autouse=True)
+def _fast_passwords_and_fresh_rate_limit(monkeypatch):
+    """Cheap argon2 settings (production defaults take ~50 ms a hash) and no login counters
+    carried over from another test."""
+    from argon2 import PasswordHasher
+
+    from app.auth import passwords
+    from app.auth.rate_limit import login_limiter
+
+    monkeypatch.setattr(passwords, "_hasher", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))
+    login_limiter.reset()
+    yield
+    login_limiter.reset()
+
+
 @pytest.fixture
 def db_session():
     """A fresh in-memory SQLite database with every table, rolled back after the test."""
@@ -66,7 +90,7 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 def seeded(tmp_path, monkeypatch):
-    """The demo seed in a fresh in-memory SQLite database, with stub sign-in on.
+    """The demo seed in a fresh in-memory SQLite database; demo accounts use DEMO_TEST_PASSWORD.
 
     Returns the sessionmaker, so the app (one session per request), the worker and the test
     each use their own session, as in production.
@@ -79,13 +103,12 @@ def seeded(tmp_path, monkeypatch):
     from app.ingestion.load_content import SEED_DIR, load_content
 
     monkeypatch.setenv("FILES_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("STUB_AUTH", "true")
     get_settings.cache_clear()
     engine = make_engine("sqlite://")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with sessions() as db:
-        load_content(db, SEED_DIR)
+        load_content(db, SEED_DIR, demo_password=DEMO_TEST_PASSWORD)
     yield sessions
     engine.dispose()
     get_settings.cache_clear()
@@ -109,7 +132,7 @@ def sign_in(seeded):
 
     def make(email: str = "student@demo.test") -> TestClient:
         client = TestClient(app)
-        response = client.post("/api/auth/login", json={"email": email, "password": "x"})
+        response = client.post("/api/auth/login", json={"email": email, "password": DEMO_TEST_PASSWORD})
         if response.status_code == 401:
             response = client.post("/api/auth/register", json={"email": email, "password": "long enough"})
         assert response.status_code in (200, 201), response.text
