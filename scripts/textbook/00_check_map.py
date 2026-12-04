@@ -3,10 +3,10 @@
     scripts/textbook/.venv/Scripts/python scripts/textbook/00_check_map.py --book 4
 
 Checks (docs/plans/textbook-ingestion.md, "00_check_map.py"):
-  1. the first opener page shows "Chapter" and the chapter number;
+  1. the first opener page shows "Chapter <n>", or the chapter title and the number <n>;
   2. each section's start page shows its code and its title;
-  3. the top third of `end_matter_start` shows "Summary" (F4) / "Memory Flashback" (F5);
-  4. every kept page has its printed number in its first or last 3 non-empty lines.
+  3. the top third of `end_matter_start` shows one of the book's end-matter headings;
+  4. every kept page has its printed number in its top or bottom margin (by position).
 A "loose" (garble-tolerant) match passes but is listed for a look at the page image, and so is
 every check a chapter exempts with `check_exempt`. Exit code 1 on any failure.
 """
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from bookmap import END_MATTER, BookMap, Chapter, kept_pages, load, section_pages
-from textlayer import edge_lines, find_phrase, has_word, open_pdf, page_text, top_text
+from textlayer import find_phrase, has_word, margin_text, open_pdf, page_text, top_text
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -54,8 +54,12 @@ def check_chapter(doc, book: BookMap, chapter: Chapter, report: Report) -> None:
     else:
         opener = chapter.opener_pages[0]
         pdf = book.pdf_page(opener)
-        if not shows_chapter(page_text(doc, pdf), chapter.chapter):
-            report.fail(f"{where}: opener p.{opener} (PDF {pdf}) does not show 'Chapter {chapter.chapter}'")
+        text = page_text(doc, pdf)
+        # F5 openers often draw the word "Chapter" as artwork; the title and number are text.
+        titled = find_phrase(text, chapter.title) == "exact" and has_word(text, str(chapter.chapter))
+        if not (shows_chapter(text, chapter.chapter) or titled):
+            report.fail(f"{where}: opener p.{opener} (PDF {pdf}) shows neither 'Chapter "
+                        f"{chapter.chapter}' nor its title and number")
 
     for section in chapter.sections:
         pdf = book.pdf_page(section.start)
@@ -103,9 +107,8 @@ def check_book(book: BookMap) -> tuple[Report, dict[int, list[str]]]:
         if not 1 <= pdf <= doc.page_count:
             report.fail(f"p.{printed}: PDF page {pdf} is outside the file (1..{doc.page_count})")
             continue
-        edges = "\n".join(edge_lines(page_text(doc, pdf)))
-        if not has_word(edges, str(printed)):
-            report.fail(f"p.{printed} (PDF {pdf}): printed number not in the first or last lines")
+        if not has_word(margin_text(doc, pdf), str(printed)):
+            report.fail(f"p.{printed} (PDF {pdf}): printed number not in the top or bottom margin")
     return report, kept
 
 

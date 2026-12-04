@@ -30,6 +30,18 @@ def top_text(doc: pymupdf.Document, pdf_page: int, fraction: float = 1 / 3) -> s
     return "\n".join(b[4] for b in blocks if b[6] == 0 and b[1] < limit)
 
 
+def margin_text(doc: pymupdf.Document, pdf_page: int, fraction: float = 0.12) -> str:
+    """Text of the blocks in the top or bottom `fraction` of the page (running heads, footers,
+    page numbers), by position: line order in the text layer is not reliable."""
+    page = doc[pdf_page - 1]
+    height = page.rect.height
+    blocks = page.get_text("blocks")
+    return "\n".join(
+        b[4] for b in blocks
+        if b[6] == 0 and (b[1] < height * fraction or b[3] > height * (1 - fraction))
+    )
+
+
 def edge_lines(text: str, n: int = 3) -> list[str]:
     """The first and last `n` non-empty lines, stripped."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]

@@ -223,8 +223,9 @@ verified. Every other value comes from the contents page images.
 
 **`00_check_map.py`** fails, naming the chapter, if:
 - a section `start` is outside the chapter, or starts are not in increasing order;
-- the first opener page's text does not contain the chapter number next to "Chapter", in
-  either order, with or without a space (the F4 text layer has "CHAPTER10");
+- the first opener page's text contains neither the chapter number next to "Chapter" (either
+  order, with or without a space: the F4 text layer has "CHAPTER10") nor the chapter's full
+  title together with its number as a whole word (F5 openers often draw "Chapter" as artwork);
 - a section's `start` page does not contain its code and its title, with a garble-tolerant
   match (letters of the phrase appear in order, case-insensitive, other characters allowed
   between them, within 40 characters more than the phrase's length). This catches a start page
@@ -238,8 +239,9 @@ verified. Every other value comes from the contents page images.
   `check_exempt: [end_matter]` skips this test for that chapter and lists it in the output for
   a check by eye;
 - for any kept page, the expected printed number (PDF page − offset) is not a whole word in the
-  page's first 3 or last 3 non-empty lines (F4 pages also carry an InDesign line
-  "….indd NN"; it counts).
+  text blocks of the page's top or bottom 12%, by position (F4 pages also carry an InDesign
+  line "….indd NN"; it counts). Line order is not used: PyMuPDF put F5 p.114's number in the
+  middle of the page text.
 
 It prints kept pages per chapter and the total. The first version of this test found the
 expected number on every body page of both books.
