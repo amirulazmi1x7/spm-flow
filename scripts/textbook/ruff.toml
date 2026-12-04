@@ -2,7 +2,7 @@
 extend = "../../backend/pyproject.toml"
 
 [lint.isort]
-known-first-party = ["bookmap", "labels", "pageblocks", "paths", "textlayer"]
+known-first-party = ["bookmap", "extraction", "labels", "pageblocks", "paths", "textlayer", "vertex"]
 
 [lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
