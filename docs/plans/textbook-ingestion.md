@@ -223,16 +223,20 @@ verified. Every other value comes from the contents page images.
 
 **`00_check_map.py`** fails, naming the chapter, if:
 - a section `start` is outside the chapter, or starts are not in increasing order;
-- the first opener page's text does not contain the chapter number next to "CHAPTER" (F4) or
-  "Chapter" (F5);
+- the first opener page's text does not contain the chapter number next to "Chapter", in
+  either order, with or without a space (the F4 text layer has "CHAPTER10");
 - a section's `start` page does not contain its code and its title, with a garble-tolerant
   match (letters of the phrase appear in order, case-insensitive, other characters allowed
   between them, within 40 characters more than the phrase's length). This catches a start page
   misread from the contents, whose page-number column is shifted in places in both books;
 - the text in the top third of `end_matter_start`'s page (by position, not line order: PyMuPDF
-  and `pdftotext` order lines differently) does not contain "Summary" (F4) or "Memory
-  Flashback" (F5), with the same garble-tolerant match. `check_exempt: [end_matter]` skips
-  this test for that chapter and lists it in the output for a check by eye;
+  and `pdftotext` order lines differently) contains none of the book's end-matter headings:
+  F4 "Summary", "Self Reflection", "Summative Practice"; F5 "Memory Flashback",
+  "Self-reflection", "Summative Practice" (an exact match passes; a loose one is listed for a
+  check by eye). F4's Summary often starts lower on a page under main text (chapters 2 and 4);
+  that page is kept and `end_matter_start` is the next page, which opens with Self Reflection.
+  `check_exempt: [end_matter]` skips this test for that chapter and lists it in the output for
+  a check by eye;
 - for any kept page, the expected printed number (PDF page − offset) is not a whole word in the
   page's first 3 or last 3 non-empty lines (F4 pages also carry an InDesign line
   "….indd NN"; it counts).

@@ -12,6 +12,7 @@ every check a chapter exempts with `check_exempt`. Exit code 1 on any failure.
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -20,7 +21,17 @@ from textlayer import edge_lines, find_phrase, has_word, open_pdf, page_text, to
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-END_MATTER_HEADING = {4: "Summary", 5: "Memory Flashback"}
+# Any of these at the top of a page starts the end matter. Summary often begins lower on a page
+# under main text; then the page is kept and the next page opens with Self Reflection.
+END_MATTER_HEADINGS = {
+    4: ("Summary", "Self Reflection", "Summative Practice"),
+    5: ("Memory Flashback", "Self-reflection", "Summative Practice"),
+}
+
+
+def shows_chapter(text: str, number: int) -> bool:
+    """'CHAPTER 10', 'CHAPTER10', '10 Chapter' (the number may sit on its own line)."""
+    return re.search(rf"chapter\s*{number}(?!\d)|(?<!\d){number}\s*chapter", text, re.I) is not None
 
 
 class Report:
@@ -43,8 +54,7 @@ def check_chapter(doc, book: BookMap, chapter: Chapter, report: Report) -> None:
     else:
         opener = chapter.opener_pages[0]
         pdf = book.pdf_page(opener)
-        if not (find_phrase(page_text(doc, pdf), "Chapter")
-                and has_word(top_text(doc, pdf, 1 / 2), str(chapter.chapter))):
+        if not shows_chapter(page_text(doc, pdf), chapter.chapter):
             report.fail(f"{where}: opener p.{opener} (PDF {pdf}) does not show 'Chapter {chapter.chapter}'")
 
     for section in chapter.sections:
@@ -64,15 +74,17 @@ def check_chapter(doc, book: BookMap, chapter: Chapter, report: Report) -> None:
 
     pdf = book.pdf_page(chapter.end_matter_start)
     label = f"{where}: end_matter_start p.{chapter.end_matter_start} (PDF {pdf})"
-    heading = END_MATTER_HEADING[book.form]
+    headings = END_MATTER_HEADINGS[book.form]
     if chapter.exempt(END_MATTER):
         report.loose(f"{label}: exempt, check by eye")
     else:
-        match = find_phrase(top_text(doc, pdf), heading)
-        if match is None:
-            report.fail(f"{label}: {heading!r} not in the top third of the page")
-        elif match == "loose":
-            report.loose(f"{label}: {heading!r} matched loosely")
+        top = top_text(doc, pdf)
+        matches = {find_phrase(top, heading) for heading in headings}
+        if "exact" not in matches:
+            if "loose" in matches:
+                report.loose(f"{label}: end-matter heading matched loosely")
+            else:
+                report.fail(f"{label}: none of {', '.join(headings)} in the top third of the page")
 
 
 def check_book(book: BookMap) -> tuple[Report, dict[int, list[str]]]:
