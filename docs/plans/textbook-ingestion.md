@@ -204,7 +204,7 @@ chapters:
       - {code: "13.1", title: Homeostasis, start: 246}
       - {code: "13.2", title: The Urinary System, start: 252}
       - {code: "13.3", title: Health Issues Related to the Urinary System, start: 259}
-    check_exempt: []         # e.g. [end_matter] when the heading is garbled; checked by eye instead
+    check_exempt: []         # [end_matter] and/or [section:13.2] when a heading is garbled; checked by eye
 skip_pages: []               # printed; any other wholly excluded page found while checking
 ```
 
@@ -225,10 +225,14 @@ verified. Every other value comes from the contents page images.
 - a section `start` is outside the chapter, or starts are not in increasing order;
 - the first opener page's text does not contain the chapter number next to "CHAPTER" (F4) or
   "Chapter" (F5);
-- `end_matter_start`'s page does not contain "Summary" (F4) or "Memory Flashback" (F5)
-  anywhere on the page, with a garble-tolerant match (letters of the heading appear in order,
-  other letters allowed between them, within 40 characters). `check_exempt: [end_matter]`
-  skips this test for that chapter and lists it in the output for a check by eye;
+- a section's `start` page does not contain its code and its title, with a garble-tolerant
+  match (letters of the phrase appear in order, case-insensitive, other characters allowed
+  between them, within 40 characters more than the phrase's length). This catches a start page
+  misread from the contents, whose page-number column is shifted in places in both books;
+- the text in the top third of `end_matter_start`'s page (by position, not line order: PyMuPDF
+  and `pdftotext` order lines differently) does not contain "Summary" (F4) or "Memory
+  Flashback" (F5), with the same garble-tolerant match. `check_exempt: [end_matter]` skips
+  this test for that chapter and lists it in the output for a check by eye;
 - for any kept page, the expected printed number (PDF page − offset) is not a whole word in the
   page's first 3 or last 3 non-empty lines (F4 pages also carry an InDesign line
   "….indd NN"; it counts).
