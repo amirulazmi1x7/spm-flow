@@ -1,11 +1,15 @@
-"""Teacher review requests, as the student sees them. (Teacher side: Dec 2 stubs.)"""
+"""Teacher review requests: the student's view, the teacher's queue and review screen, and the decision."""
 
 from datetime import datetime
 from typing import Literal
 
 from pydantic import Field
 
-from app.core.schemas import ApiModel, PaperRef
+from app.core.schemas import ApiModel, PaperRef, TopicOut
+from app.models.reviews import WORDING_MAX_LENGTH
+
+ReviewStatus = Literal["waiting", "kept", "awarded"]
+Verdict = Literal["hit", "close", "miss"]
 
 
 class CreateReviewRequest(ApiModel):
@@ -25,7 +29,74 @@ class ReviewRequestOut(ApiModel):
     verdict_id: int
     point: ReviewedPoint
     reason: str
-    status: Literal["waiting", "kept", "awarded"]
+    status: ReviewStatus
     teacher_comment: str | None
     created_at: datetime
     decided_at: datetime | None
+
+
+# --- teacher -----------------------------------------------------------------------
+
+
+class ReviewQueueItem(ApiModel):
+    """One row of the teacher's review queue."""
+
+    id: int
+    verdict_id: int
+    point: ReviewedPoint
+    topic: TopicOut | None
+    ai_verdict: Verdict
+    ai_awarded: bool
+    reason: str  # the student's
+    status: ReviewStatus
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class ReviewSubQuestion(ApiModel):
+    prompt: str
+    marks: int
+    rule_type: Literal["any_n", "all"]
+    rule_n: int | None
+
+
+class ReviewPoint(ApiModel):
+    """One scheme point of the sub-question with the AI's verdict on it (None if it has no verdict)."""
+
+    code: str
+    text: str
+    verdict: Verdict | None
+    issue: str | None
+    quote: str | None
+    reason: str | None  # the AI's
+    awarded: bool  # by the AI's marking (code rules)
+    counted: bool  # awarded by the AI, or by a teacher on review
+    is_reviewed_point: bool
+
+
+class ReviewPassage(ApiModel):
+    """A textbook passage linked to the reviewed point (scheme_point_pages)."""
+
+    chunk_id: int
+    form: Literal[4, 5]
+    page_start: int
+    page_end: int
+    content: str
+
+
+class ReviewDetail(ReviewQueueItem):
+    """Everything the teacher needs to decide one request."""
+
+    sub_question: ReviewSubQuestion
+    answer_body: str
+    answer_marks_awarded: int | None
+    points: list[ReviewPoint]
+    passages: list[ReviewPassage]
+    teacher_comment: str | None
+
+
+class DecisionRequest(ApiModel):
+    decision: Literal["keep", "award"]
+    comment: str = Field(min_length=1, max_length=1000)
+    # Sent to an admin as an accepted wording for this point (pending until approved).
+    suggested_wording: str | None = Field(default=None, min_length=1, max_length=WORDING_MAX_LENGTH)

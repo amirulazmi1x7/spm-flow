@@ -106,7 +106,6 @@ STUDENT_GETS = [
     "/api/sub-questions/23/study-pages",
     "/api/attempts/101/summary",
     "/api/me/summary",
-    "/api/me/review-requests",
 ]
 
 
@@ -121,7 +120,6 @@ def test_student_get_stubs_answer(make_client, path):
     ("PUT", "/api/attempts/101/answers/23", {"body": "Lactic acid accumulates."}, 200),
     ("POST", "/api/attempts/101/sub-questions/23/mark", None, 202),
     ("POST", "/api/attempts/101/mark-written", None, 202),
-    ("POST", "/api/verdicts/5004/review-requests", {"reason": "Same idea."}, 201),
     ("POST", "/api/sub-questions/23/ask", {"question": "Why is it called oxygen debt?"}, 200),
 ])
 def test_student_write_stubs_answer(make_client, method, path, body, status):
