@@ -1,0 +1,81 @@
+# Closed label list for Form 4 (docs/plans/textbook-ingestion.md, "Labels").
+# Every text block on a page gets exactly one of these labels. rules.yaml decides what is kept.
+# printed_name: as printed in the preface (PDF 3), spelling kept ("Lense").
+# description: the preface's one-line description where it has one, else ours.
+# look: how the feature looks on the page (from the preface image); helps when the heading's
+#   text layer is garbled.
+form: 4
+labels:
+  # Shared labels
+  - id: main_text
+    description: Body text of a section, including bullet lists and worked explanations.
+  - id: heading
+    description: A section or subsection heading of the main text (e.g. "4.1 Water", "Structure of the heart").
+  - id: figure_caption
+    description: The caption of a figure or photograph ("Figure 4.3 ...") and labels printed on a teaching diagram.
+  - id: table
+    description: A table of the main text, including its title ("Table 4.1 ...") and cells.
+  - id: equation
+    description: A word or chemical equation shown on its own line.
+  - id: activity
+    printed_name: Activity Zone
+    description: Suggested activities for pupils to carry out, including experiments with aim, variables, materials, procedure, results and their questions.
+    look: pink tab heading "Activity Zone" with a pencil icon
+  - id: page_furniture
+    description: Running headers and footers, page numbers, chapter tabs, InDesign lines ("....indd 12"), link lines and the publisher logo.
+
+  # Special features (preface, PDF 3)
+  - id: feature:biological_lens
+    printed_name: Biological Lense
+    description: Additional information related to theories and concepts.
+    look: blue tab heading with a magnifier icon
+  - id: feature:our_world_of_biology
+    printed_name: Our World of Biology
+    description: Illustrates the application of theories and concepts learnt in everyday life.
+    look: green tab heading with a globe icon
+  - id: feature:brainstorm
+    printed_name: Brainstorm!
+    description: Challenges pupils to think critically and creatively.
+    look: orange tab heading with a light-bulb icon
+  - id: feature:malaysian_innovation
+    printed_name: Malaysian Innovation
+    description: The successes of Malaysian scientists and the related scientific and technological developments in Malaysia.
+    look: red tab heading with a twin-towers icon
+  - id: feature:millennial_career
+    printed_name: Millennial Career
+    description: Describes careers related to a concept or topic.
+    look: orange tab heading with a graduation-cap icon
+  - id: feature:stem_bulletin
+    printed_name: STEM Bulletin
+    description: Highlights current developments in the related fields of science and technology.
+    look: magenta tab heading with a phone icon
+  - id: feature:across_the_fields
+    printed_name: Across the Fields
+    description: Shows the connection between biology and other fields.
+    look: purple tab heading with a chain-link icon
+  - id: feature:hots
+    description: Higher-order thinking questions which cover applying, analysing, evaluating and creating questions.
+    look: a brain icon next to a question, no printed heading
+  - id: feature:take_note
+    printed_name: Take Note!
+    description: Reminders for students when carrying out activities or experiments.
+    look: red tab heading with a warning-triangle icon
+  - id: feature:formative_practice
+    printed_name: Formative Practice
+    description: Questions to test pupils' understanding at the end of every subtopic.
+    look: teal tab heading "Formative Practice" followed by numbered questions
+  - id: feature:summative_practice
+    printed_name: Summative Practice
+    description: Questions to test pupils' understanding at the end of every chapter.
+    look: green heading with a circular-arrows icon
+  - id: feature:summary
+    printed_name: Summary
+    description: A summary of the main concepts, usually as a concept map.
+    look: orange heading with a light-bulb icon
+  - id: feature:self_reflection
+    printed_name: Self Reflection
+    description: A checklist on the mastery of concepts for pupils' reference.
+    look: pink heading with a tick icon
+  - id: feature:qr_ar_ict
+    description: QR-code and augmented-reality boxes pointing to online videos, animations or information, and their short prompts.
+    look: a QR code or AR marker with a short line of text

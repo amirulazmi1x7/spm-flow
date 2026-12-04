@@ -1,0 +1,87 @@
+# Closed label list for Form 5 (docs/plans/textbook-ingestion.md, "Labels").
+# Every text block on a page gets exactly one of these labels. rules.yaml decides what is kept.
+# printed_name: as printed in the preface (PDF 8-9), read from the page image where the text
+#   layer is unreadable (spec Q3: "Innovation in Malaysia", "MEMORI Tips").
+# description: the preface's one-line description where it has one, else ours.
+# look: how the feature looks on the page (from the preface image); helps when the heading's
+#   text layer is garbled.
+form: 5
+labels:
+  # Shared labels
+  - id: main_text
+    description: Body text of a section, including bullet lists and worked explanations.
+  - id: heading
+    description: A section or subsection heading of the main text (e.g. "1.1 Plant Tissues", "Structure of a leaf").
+  - id: figure_caption
+    description: The caption of a figure or photograph ("Figure 1.1 ...") and labels printed on a teaching diagram.
+  - id: table
+    description: A table of the main text, including its title ("Table 1.1 ...") and cells.
+  - id: equation
+    description: A word or chemical equation shown on its own line.
+  - id: activity
+    printed_name: Activity
+    description: An activity box ("Activity 1.1") of one of the types Experiment, Inquiry, Simulation, Visit, STEM, Green Technology or 21st Century Learning, with its aim, materials, procedure, results and questions, and any CAUTION note inside it.
+    look: box headed "Activity" with a number and a type icon
+  - id: page_furniture
+    description: Running headers and footers, page numbers, chapter tabs, link lines and the publisher logo.
+
+  # Special features (preface, PDF 8-9)
+  - id: feature:formative_practice
+    printed_name: Formative Practice
+    description: Questions to test students' understanding at the end of each subtopic.
+    look: blue tab heading "Formative Practice" followed by numbered questions
+  - id: feature:think_smart
+    printed_name: Think Smart
+    description: Stimulate students' mind to think.
+    look: heading with a light-bulb between "Think" and "Smart"
+  - id: feature:career_tips
+    printed_name: Career Tips
+    description: Provides information on careers related to biology.
+    look: purple heading "Career Tips" with a figure in a tie
+  - id: feature:history_corner
+    printed_name: History Corner
+    description: Provides historical information related to biology.
+    look: parchment-style heading "History Corner"
+  - id: feature:bio_exploration
+    printed_name: Bio Exploration
+    description: Provides extra information related to the topics studied.
+    look: red "Bio" and purple "Exploration" heading with a globe icon
+  - id: feature:bio_application
+    printed_name: Bio & Application
+    description: Applications of biology in daily life.
+    look: heading "Bio & Application" with a cartoon figure
+  - id: feature:malaysian_scientist
+    printed_name: Malaysian Scientist
+    description: Achievements and contributions of scientists in Malaysia related to biology.
+    look: red and blue heading "MALAYSIAN SCIENTIST"
+  - id: feature:term_analysis
+    printed_name: Term Analysis
+    description: Analyses the origin of terms.
+    look: green spaced capitals "TERM ANALYSIS" with a magnifier icon
+  - id: feature:malaysian_innovation
+    printed_name: Innovation in Malaysia
+    description: Innovations in Malaysia related to biology.
+    look: blue and red heading "Innovation in Malaysia"
+  - id: feature:memory_tip
+    printed_name: MEMORI Tips
+    description: Provides tips for students to memorise.
+    look: red heading "MEMORI Tips", the I drawn as a USB stick
+  - id: feature:hots
+    printed_name: 21st Century Mind
+    description: HOTS questions level 5 (evaluation) and level 6 (creating), at the end of a chapter.
+    look: red heading "21st Century Mind" with a light-bulb icon
+  - id: feature:summary
+    printed_name: Memory Flashback
+    description: Summary of a chapter in the form of concept maps.
+    look: blue heading "Memory Flashback"
+  - id: feature:self_reflection
+    printed_name: Self-reflection
+    description: Simple checklist of learning standards.
+    look: purple capitals "SELF-REFLECTION" with a clipboard icon
+  - id: feature:summative_practice
+    printed_name: Summative Practice
+    description: Questions to test students' understanding at the end of each chapter.
+    look: purple heading "Summative Practice" with a circle icon
+  - id: feature:qr_ar_ict
+    description: QR-code and augmented-reality boxes (Info, Video, Activity, Quiz, AR 3D animation) pointing to online material, and their short prompts.
+    look: a QR code or AR marker with a short line of text

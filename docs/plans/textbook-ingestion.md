@@ -130,7 +130,7 @@ checked by code (below).
 | D8 | **Load order:** `load_content` rejects a `scheme_point_pages` row whose sub-question and point are not already in the database. Khayyum's 5 papers must be loaded before the textbook pack. | Khayyum (papers) | Blocks the final load test |
 | Q1 | **Experiments and activities:** F4 Activity Zone and F5 activities (Experiment, Inquiry, Simulation…) hold both content (aim, variables, results) and unanswered questions. SPM Section A often asks about experiments. They get their own label (`activity`); `rules.yaml` drops them at first. The QA report's scheme-point support check decides; flipping the rule needs no new extraction. | Hazim, after the QA report | No |
 | Q2 | **Model choice:** Vertex now lists newer Flash models (3.6, 3.7) at introductory prices. Staying on `gemini-3.5-flash` keeps one model across the team's extraction. Khayyum's call. | Khayyum | No |
-| Q3 | The exact printed names of F5's features "Innovations in Malaysia…" and "tips for students to memorise" (preface, PDF 8) are not readable in the text layer; read them from the page image when writing `labels/form5.yaml`. | Hazim | No (before the pilot) |
+| Q3 | The exact printed names of F5's features "Innovations in Malaysia…" and "tips for students to memorise" (preface, PDF 8) are not readable in the text layer; read them from the page image when writing `labels/form5.yaml`. **Settled (Dec 4):** "Innovation in Malaysia" and "MEMORI Tips". | Hazim | No (done) |
 | Q4 | **Budget:** design-notes §5 says the $50 credit also pays for the VM and live marking. The cost table below covers only this pipeline. | Hazim + Reece | No |
 
 (D1 and D2 of the first version, the gateway's thinking setting and retries, are replaced by D6.)
@@ -264,8 +264,8 @@ the prompt:
 | STEM Bulletin | `feature:stem_bulletin` | Bio Application | `feature:bio_application` |
 | Across the Fields | `feature:across_the_fields` | Malaysian Scientist | `feature:malaysian_scientist` |
 | HOTS questions | `feature:hots` | Term Analysis | `feature:term_analysis` |
-| Take Note! | `feature:take_note` | Innovations in Malaysia (name: Q3) | `feature:malaysian_innovation` |
-| Formative Practice | `feature:formative_practice` | memorising tips (name: Q3) | `feature:memory_tip` |
+| Take Note! | `feature:take_note` | Innovation in Malaysia | `feature:malaysian_innovation` |
+| Formative Practice | `feature:formative_practice` | MEMORI Tips | `feature:memory_tip` |
 | Summative Practice | `feature:summative_practice` | 21st Century Mind (HOTS) | `feature:hots` |
 | Summary | `feature:summary` | Memory Flashback | `feature:summary` |
 | Self Reflection | `feature:self_reflection` | Self-reflection | `feature:self_reflection` |
