@@ -15,7 +15,6 @@ import argparse
 import io
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -23,21 +22,11 @@ from PIL import Image
 
 from bookmap import BookMap, kept_pages, load
 from pageblocks import build_blocks, output_paths
+from paths import HERE, ROOT, WORK, not_ignored_message
 from textlayer import open_pdf
 
-ROOT = Path(__file__).resolve().parents[2]
-HERE = Path(__file__).resolve().parent
-WORK = ROOT / "content" / "textbook-work"
 DPI = 150
 WEBP_QUALITY = 80
-
-
-def ignored_by_git(path: Path) -> bool:
-    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", "check-ignore", "-q", str(path)],  # noqa: S607 - git from PATH
-        cwd=ROOT, check=False,
-    )
-    return result.returncode == 0
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -81,8 +70,8 @@ def main() -> int:
     parser.add_argument("--pages", help="PDF pages to render, e.g. 78,84 (must be kept pages)")
     args = parser.parse_args()
 
-    if not ignored_by_git(WORK):
-        print(f"Refusing to run: {WORK.relative_to(ROOT)} is not ignored by git (spec D3).")
+    if message := not_ignored_message():
+        print(message)
         return 1
 
     book = load(args.map or HERE / "book_map" / f"form{args.book}.yaml")
