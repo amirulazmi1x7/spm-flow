@@ -1,18 +1,13 @@
 # Project Proposal
 
-<!--
-FIRST DRAFT. Items marked TODO (team) need the team's own input before
-merging: the owners in the team table and the schedule (R4).
--->
-
 ## Team
 
 | Name | NetID | Main area of responsibility |
 |---|---|---|
-| Abdul Khayyum Abdul Kadir | ababdulkadir | Marking pipeline and evaluation |
-| Amirul Azmi | azmi3 | Paper and scheme extraction, admin screens |
-| Hazim Shah Mohamed Sidek | mohamedsidek | Textbook ingestion and retrieval (RAG) |
-| Reece Nazrul Irwan | nazrulirwan | Frontend, deployment and CI |
+| Abdul Khayyum Abdul Kadir | ababdulkadir | Platform core (database, job queue, model gateway), AI marking, paper ingestion, practice backend; specification |
+| Amirul Azmi | azmi3 | All frontend (student, teacher and admin screens); papers and practice-summary backend |
+| Hazim Shah Mohamed Sidek | mohamedsidek | Textbook ingestion and retrieval (RAG), "Ask about this question", accounts and teacher-review backend; video |
+| Reece Nazrul Irwan | nazrulirwan | Deployment and CI, evaluation, security and threat model; README |
 
 ## Problem and user
 
@@ -366,17 +361,18 @@ verdicts → the frontend shows the feedback.
 
 ## Schedule
 
-*TODO (team): confirm the owners.*
+Day-by-day tasks per person are in [`docs/schedule.md`](schedule.md).
 
 | By | Milestone | Owner(s) |
 |---|---|---|
-| Nov 19 | Proposal and mock-ups merged | All |
-| Nov 22 | "Hello world" stack deployed by the CI/CD job; show mock-ups to a user | Reece; all |
-| Nov 25 | First version of `docs/spec.md`; textbook ingested with page numbers | All; Hazim |
-| Nov 27 | Three papers extracted and checked; first 20 evaluation cases labelled | Amirul; Abdul Khayyum |
-| Dec 1 | Core workflow works end to end on the deployed app: practise → mark → feedback → summary; teacher review | All |
-| Dec 1 | Proposal changes from reviewer feedback merged | All |
-| Dec 4 | Full evaluation run; failures fixed; fairness test | Abdul Khayyum |
-| Dec 6 | Threat model, security cases, guardrails; stop adding features | Hazim, Reece |
-| Dec 8 | Final submission: spec, evaluation report, member documents, video | All |
-| Dec 9–10 | Rehearse the 10-minute demo with a timer | All |
+| Dec 1 | Skeleton on `main`: `docker compose up` starts 5 containers, `/api/health`, route stubs, database schema; frontend shell signs in against the stubs; proposal changes merged | Abdul Khayyum, Amirul; all |
+| Dec 1 | VM created with billing alerts; textbook page maps and extraction pilot | Reece; Hazim |
+| Dec 2 | Walking skeleton deployed from `main`: practise → mark → results with the fake model; sign-in works | All |
+| Dec 3 | AI marking with its code checks, tested in CI; 5 trial papers extracted; textbook chunks and hybrid search; evaluation script runs on 20 cases | Abdul Khayyum; Hazim; Reece |
+| Dec 4 | Real end to end on the VM: a real trial paper marked by Gemini, with results and textbook pages; evaluation cases complete and split into dev and held-out test | All; Reece |
+| Dec 5 | Teacher review screens; admin upload of a new paper; "Ask about this question"; access-control tests | Amirul, Hazim; Abdul Khayyum; Hazim; Reece |
+| Dec 6 | Feature freeze; held-out evaluation run; `docs/evaluation.md` and threat model drafted | All; Reece |
+| Dec 7 | Full run-through as student, teacher and admin; video recorded; README; member documents | All; Hazim; Reece; all |
+| Dec 8 | Final submission (last merges by 3 PM): deployed app, spec, evaluation, threat model, member documents, video | All |
+| Dec 9–10 | Rehearse the 10-minute demo with a timer; choose the two presenters | All |
+| Dec 11 | Expo: two different members present, one per block; everyone evaluates other teams | All |

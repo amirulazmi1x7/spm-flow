@@ -1,0 +1,136 @@
+# Biology Form 5 (KSSM, English). Printed page numbers throughout; PDF page = printed + 10.
+# Sections and titles: contents pages (PDF 5-7); chapters 8-13 read from the page images, since
+# the text layer's columns are misaligned there. Openers: the chapter's first two pages.
+# end_matter_start: first page whose top is end matter (Memory Flashback / Self-reflection /
+# Summative Practice). Several Memory Flashback pages are landscape, with the heading rotated
+# down the side; the position check can't see it, so those chapters are exempt and were checked
+# on the page images. See docs/plans/textbook-ingestion.md, "Book map".
+form: 5
+pdf: "textbooks/Biology Form 5 KSSM.pdf"
+offset: 10
+chapters:
+  - chapter: 1
+    title: Organisation of Plant Tissues and Growth
+    opener_pages: [2, 3]
+    end_matter_start: 22
+    check_exempt: [end_matter]  # p.22: full-page landscape Memory Flashback
+    sections:
+      - {code: "1.1", title: Organisation of Plant Tissues, start: 4}
+      - {code: "1.2", title: Meristematic Tissues and Growth, start: 6}
+      - {code: "1.3", title: Growth Curves, start: 17}
+
+  - chapter: 2
+    title: Leaf Structure and Function
+    opener_pages: [26, 27]
+    end_matter_start: 54
+    sections:
+      - {code: "2.1", title: Structure of a Leaf, start: 28}
+      - {code: "2.2", title: Main Organ for Gaseous Exchange, start: 31}
+      - {code: "2.3", title: Main Organ for Transpiration, start: 36}
+      - {code: "2.4", title: Main Organ for Photosynthesis, start: 40}
+      - {code: "2.5", title: Compensation Point, start: 52}
+
+  - chapter: 3
+    title: Nutrition in Plants
+    opener_pages: [58, 59]
+    end_matter_start: 71
+    check_exempt: [end_matter]  # p.71: full-page landscape Memory Flashback
+    sections:
+      - {code: "3.1", title: Main Inorganic Nutrients, start: 60}
+      - {code: "3.2", title: Organ for Water and Mineral Salts Uptake, start: 65}
+      - {code: "3.3", title: Diversity in Plant Nutrition, start: 68}
+
+  - chapter: 4
+    title: Transport in Plants
+    opener_pages: [74, 75]
+    end_matter_start: 93
+    sections:
+      - {code: "4.1", title: Vascular Tissues, start: 76}
+      - {code: "4.2", title: Transport of Water and Mineral Salts, start: 79}
+      - {code: "4.3", title: Translocation, start: 86}
+      - {code: "4.4", title: Phytoremediation, start: 89}
+
+  - chapter: 5
+    title: Response in Plants
+    opener_pages: [96, 97]
+    end_matter_start: 110       # p.109: Formative Practice 5.3, then Memory Flashback lower down
+    sections:
+      - {code: "5.1", title: Types of Responses, start: 98}
+      - {code: "5.2", title: Phytohormone, start: 103}
+      - {code: "5.3", title: Application of Phytohormones in Agriculture, start: 107}
+
+  - chapter: 6
+    title: Sexual Reproduction in Flowering Plants
+    opener_pages: [112, 113]
+    end_matter_start: 129
+    check_exempt: [end_matter]  # p.129: full-page landscape Memory Flashback
+    sections:
+      - {code: "6.1", title: Structure of a Flower, start: 114}
+      - {code: "6.2", title: Development of Pollen Grains and Embryo Sac, start: 116}
+      - {code: "6.3", title: Pollination and Fertilisation, start: 120}
+      - {code: "6.4", title: Development of Seeds and Fruits, start: 125}
+      - {code: "6.5", title: Importance of Seeds for Survival, start: 127}
+
+  - chapter: 7
+    title: Adaptations of Plants in Different Habitats
+    opener_pages: [132, 133]
+    end_matter_start: 139
+    sections:
+      - {code: "7.1", title: Adaptations of Plants, start: 134}
+
+  - chapter: 8
+    title: Biodiversity
+    opener_pages: [142, 143]
+    end_matter_start: 165       # p.164: Table 8.4 and Formative Practice 8.3, Memory Flashback lower down
+    sections:
+      - {code: "8.1", title: Classification System and Naming of Organisms, start: 144}  # contents prints "w"
+      - {code: "8.2", title: Biodiversity, start: 152}
+      - {code: "8.3", title: Microorganisms and Viruses, start: 155}
+
+  - chapter: 9
+    title: Ecosystem
+    opener_pages: [168, 169]
+    end_matter_start: 197
+    check_exempt: [end_matter]  # p.197: full-page landscape Memory Flashback
+    sections:
+      - {code: "9.1", title: Community and Ecosystem, start: 170}
+      - {code: "9.2", title: Population Ecology, start: 190}
+
+  - chapter: 10
+    title: Environmental Sustainability
+    opener_pages: [200, 201]
+    end_matter_start: 224
+    sections:
+      - {code: "10.1", title: Threats to the Environment, start: 202}
+      - {code: "10.2", title: "Preservation, Conservation and Restoration of Ecosystems", start: 211}
+      - {code: "10.3", title: Practices in Environmental Sustainability, start: 213}
+      - {code: "10.4", title: Green Technology, start: 218}
+
+  - chapter: 11
+    title: Inheritance
+    opener_pages: [228, 229]
+    end_matter_start: 252       # p.251: Formative Practice 11.4, then Memory Flashback lower down
+    sections:
+      - {code: "11.1", title: Monohybrid Inheritance, start: 230}
+      - {code: "11.2", title: Dihybrid Inheritance, start: 238}
+      - {code: "11.3", title: Genes and Alleles, start: 240}
+      - {code: "11.4", title: Inheritance in Humans, start: 242}
+
+  - chapter: 12
+    title: Variation
+    opener_pages: [254, 255]
+    end_matter_start: 275
+    sections:
+      - {code: "12.1", title: Types and Factors of Variation, start: 256}
+      - {code: "12.2", title: Variation in Humans, start: 266}
+      - {code: "12.3", title: Mutation, start: 269}
+
+  - chapter: 13
+    title: Genetic Technology
+    opener_pages: [278, 279]
+    end_matter_start: 290
+    sections:
+      - {code: "13.1", title: Genetic Engineering, start: 280}
+      - {code: "13.2", title: Biotechnology, start: 284}
+
+skip_pages: []

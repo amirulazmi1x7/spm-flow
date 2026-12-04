@@ -1,0 +1,8 @@
+# Same rules as the backend; the scripts are plain modules in this folder.
+extend = "../../backend/pyproject.toml"
+
+[lint.isort]
+known-first-party = ["bookmap", "textlayer"]
+
+[lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
