@@ -24,17 +24,16 @@ pytestmark = pytest.mark.mysql
 
 
 @pytest.fixture
-def seeded(tmp_path, monkeypatch):
+def seeded(tmp_path, monkeypatch, demo_test_password):
     """The demo seed on MySQL (overrides conftest's SQLite `seeded`, so `sign_in` uses MySQL)."""
     monkeypatch.setenv("FILES_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("STUB_AUTH", "true")
     get_settings.cache_clear()
     engine = make_engine(os.environ["TEST_MYSQL_URL"])
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with sessions() as db:
-        load_content(db, SEED_DIR)
+        load_content(db, SEED_DIR, demo_password=demo_test_password)
     yield sessions
     Base.metadata.drop_all(engine)
     engine.dispose()

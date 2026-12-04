@@ -45,6 +45,11 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 DEMO_TEST_PASSWORD = "demo password for tests"  # noqa: S105
 
 
+@pytest.fixture
+def demo_test_password() -> str:
+    return DEMO_TEST_PASSWORD
+
+
 @pytest.fixture(autouse=True)
 def _fast_passwords_and_fresh_rate_limit(monkeypatch):
     """Cheap argon2 settings (production defaults take ~50 ms a hash) and no login counters
