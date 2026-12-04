@@ -1611,6 +1611,251 @@
         }
       }
     },
+    "/api/teacher/review-requests": {
+      "get": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "List Review Queue",
+        "description": "The review queue. Waiting requests oldest first; decided ones newest first.",
+        "operationId": "list_review_queue",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "kept",
+                    "awarded"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewQueueItem"
+                  },
+                  "title": "Response List Review Queue"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teacher/review-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Get Review Request",
+        "description": "Everything needed to decide one request: question, answer, every point's AI verdict, passages.",
+        "operationId": "get_review_request",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teacher/review-requests/{request_id}/decision": {
+      "post": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Decide Review Request",
+        "description": "Keep or award the point, with a comment. Award recounts the answer's marks; the AI verdict is kept.\n409 `already_decided` if the request is not waiting.",
+        "operationId": "decide_review_request",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sub-questions/{sub_question_id}/ask": {
       "post": {
         "tags": [
@@ -2267,6 +2512,44 @@
         ],
         "title": "CreateReviewRequest"
       },
+      "DecisionRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "award"
+            ],
+            "title": "Decision"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Comment"
+          },
+          "suggested_wording": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Wording"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision",
+          "comment"
+        ],
+        "title": "DecisionRequest"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -2900,6 +3183,350 @@
         ],
         "title": "ReviewBadge"
       },
+      "ReviewDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "verdict_id": {
+            "type": "integer",
+            "title": "Verdict Id"
+          },
+          "point": {
+            "$ref": "#/components/schemas/ReviewedPoint"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_verdict": {
+            "type": "string",
+            "enum": [
+              "hit",
+              "close",
+              "miss"
+            ],
+            "title": "Ai Verdict"
+          },
+          "ai_awarded": {
+            "type": "boolean",
+            "title": "Ai Awarded"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "kept",
+              "awarded"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "sub_question": {
+            "$ref": "#/components/schemas/ReviewSubQuestion"
+          },
+          "answer_body": {
+            "type": "string",
+            "title": "Answer Body"
+          },
+          "answer_marks_awarded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Marks Awarded"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewPassage"
+            },
+            "type": "array",
+            "title": "Passages"
+          },
+          "teacher_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Comment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "verdict_id",
+          "point",
+          "topic",
+          "ai_verdict",
+          "ai_awarded",
+          "reason",
+          "status",
+          "created_at",
+          "decided_at",
+          "sub_question",
+          "answer_body",
+          "answer_marks_awarded",
+          "points",
+          "passages",
+          "teacher_comment"
+        ],
+        "title": "ReviewDetail",
+        "description": "Everything the teacher needs to decide one request."
+      },
+      "ReviewPassage": {
+        "properties": {
+          "chunk_id": {
+            "type": "integer",
+            "title": "Chunk Id"
+          },
+          "form": {
+            "type": "integer",
+            "enum": [
+              4,
+              5
+            ],
+            "title": "Form"
+          },
+          "page_start": {
+            "type": "integer",
+            "title": "Page Start"
+          },
+          "page_end": {
+            "type": "integer",
+            "title": "Page End"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "form",
+          "page_start",
+          "page_end",
+          "content"
+        ],
+        "title": "ReviewPassage",
+        "description": "A textbook passage linked to the reviewed point (scheme_point_pages)."
+      },
+      "ReviewPoint": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "hit",
+                  "close",
+                  "miss"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "awarded": {
+            "type": "boolean",
+            "title": "Awarded"
+          },
+          "counted": {
+            "type": "boolean",
+            "title": "Counted"
+          },
+          "is_reviewed_point": {
+            "type": "boolean",
+            "title": "Is Reviewed Point"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "text",
+          "verdict",
+          "issue",
+          "quote",
+          "reason",
+          "awarded",
+          "counted",
+          "is_reviewed_point"
+        ],
+        "title": "ReviewPoint",
+        "description": "One scheme point of the sub-question with the AI's verdict on it (None if it has no verdict)."
+      },
+      "ReviewQueueItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "verdict_id": {
+            "type": "integer",
+            "title": "Verdict Id"
+          },
+          "point": {
+            "$ref": "#/components/schemas/ReviewedPoint"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_verdict": {
+            "type": "string",
+            "enum": [
+              "hit",
+              "close",
+              "miss"
+            ],
+            "title": "Ai Verdict"
+          },
+          "ai_awarded": {
+            "type": "boolean",
+            "title": "Ai Awarded"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "kept",
+              "awarded"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "verdict_id",
+          "point",
+          "topic",
+          "ai_verdict",
+          "ai_awarded",
+          "reason",
+          "status",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "ReviewQueueItem",
+        "description": "One row of the teacher's review queue."
+      },
       "ReviewRequestOut": {
         "properties": {
           "id": {
@@ -2968,6 +3595,46 @@
           "decided_at"
         ],
         "title": "ReviewRequestOut"
+      },
+      "ReviewSubQuestion": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "marks": {
+            "type": "integer",
+            "title": "Marks"
+          },
+          "rule_type": {
+            "type": "string",
+            "enum": [
+              "any_n",
+              "all"
+            ],
+            "title": "Rule Type"
+          },
+          "rule_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt",
+          "marks",
+          "rule_type",
+          "rule_n"
+        ],
+        "title": "ReviewSubQuestion"
       },
       "ReviewedPoint": {
         "properties": {
