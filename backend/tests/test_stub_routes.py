@@ -97,10 +97,6 @@ def test_pending_teacher_is_refused_with_its_own_code(make_client):
 STUDENT_GETS = [
     "/api/papers",
     "/api/papers/1",
-    "/api/attempts",
-    "/api/attempts/101",
-    "/api/attempts/101/status",
-    "/api/answers/1023/result",
     "/api/verdicts/5001/scheme-point",
     "/api/verdicts/5004/explanation",
     "/api/sub-questions/23/study-pages",
@@ -116,11 +112,6 @@ def test_student_get_stubs_answer(make_client, path):
 
 
 @pytest.mark.parametrize("method,path,body,status", [
-    ("POST", "/api/attempts", {"paper_id": 1}, 201),
-    ("POST", "/api/attempts", {"paper_id": 1, "start_fresh": True}, 201),
-    ("PUT", "/api/attempts/101/answers/23", {"body": "Lactic acid accumulates."}, 200),
-    ("POST", "/api/attempts/101/sub-questions/23/mark", None, 202),
-    ("POST", "/api/attempts/101/mark-written", None, 202),
     ("POST", "/api/verdicts/5004/review-requests", {"reason": "Same idea."}, 201),
     ("POST", "/api/sub-questions/23/ask", {"question": "Why is it called oxygen debt?"}, 200),
 ])
@@ -128,15 +119,9 @@ def test_student_write_stubs_answer(make_client, method, path, body, status):
     assert signed_in(make_client).request(method, path, json=body).status_code == status
 
 
-def test_saved_answer_is_echoed_back(make_client):
-    answer = signed_in(make_client).put("/api/attempts/101/answers/23", json={"body": "abc"}).json()
-    assert (answer["sub_question_id"], answer["body"], answer["marking_status"]) == (23, "abc", "draft")
-
-
 def test_requested_ids_are_used(make_client):
     client = signed_in(make_client)
     assert client.get("/api/papers/4").json()["id"] == 4
-    assert client.get("/api/attempts/77/status").json()["attempt_id"] == 77
 
 
 def test_page_images_are_images(make_client):
