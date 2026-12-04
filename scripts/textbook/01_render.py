@@ -14,7 +14,6 @@ by git (spec D3): these files are copyrighted. Exit code 1 if any page failed.
 import argparse
 import io
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -22,19 +21,11 @@ from PIL import Image
 
 from bookmap import BookMap, kept_pages, load
 from pageblocks import build_blocks, output_paths
-from paths import HERE, ROOT, WORK, not_ignored_message
+from paths import HERE, ROOT, WORK, not_ignored_message, write_atomic
 from textlayer import open_pdf
 
 DPI = 150
 WEBP_QUALITY = 80
-
-
-def _write(path: Path, data: bytes) -> None:
-    """Write to a temporary name, then rename, so a crash never leaves a half file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
 
 
 def render_page(doc, book: BookMap, printed: int) -> int:
@@ -45,11 +36,11 @@ def render_page(doc, book: BookMap, printed: int) -> int:
 
     pix = page.get_pixmap(dpi=DPI)
     png = pix.tobytes("png")
-    _write(out.png, png)
+    write_atomic(out.png, png)
 
     webp = io.BytesIO()
     Image.open(io.BytesIO(png)).save(webp, format="WEBP", quality=WEBP_QUALITY)
-    _write(out.webp, webp.getvalue())
+    write_atomic(out.webp, webp.getvalue())
 
     blocks = build_blocks(page.get_text("blocks"), page.get_text("words"))
     record = {
@@ -59,7 +50,7 @@ def render_page(doc, book: BookMap, printed: int) -> int:
         "height": round(page.rect.height, 2),
         "blocks": blocks,
     }
-    _write(out.blocks, json.dumps(record, ensure_ascii=False).encode("utf-8"))  # written last
+    write_atomic(out.blocks, json.dumps(record, ensure_ascii=False).encode("utf-8"))  # written last
     return len(blocks)
 
 

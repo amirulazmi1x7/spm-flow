@@ -37,6 +37,28 @@ as they are built.
 `labels/form*.yaml` hold each book's closed label list; `rules.yaml` says which labels are kept.
 `tests/test_labels.py` fails if a label is in neither list of `rules.yaml`.
 
+### Step 02: extraction (billed)
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 02 | `scripts/textbook/.venv/Scripts/python scripts/textbook/02_extract.py --book 4 --pages 78,84 --variant both --dry-run` | no | nothing |
+| 02 | same with `--live --max-cost 1` instead of `--dry-run` | Vertex AI | `content/textbook-work/form4/{extract,failed}/`, `content/textbook-work/llm_calls.jsonl` |
+
+- **Nothing is sent without `--live`.** `--dry-run` prints each request's cache key, size and
+  estimated input tokens, and the run's worst-case cost.
+- **Sign-in:** Application Default Credentials (`gcloud auth application-default login`), no
+  API key and no `.env`. The project is `GOOGLE_CLOUD_PROJECT` if set, else your gcloud default
+  project; it is never passed on the command line (the session log records commands). Location
+  `global`. Every call is billed to that project's billing account, so check it is the one
+  with the credit.
+- **Resumable:** a page with a result is skipped; a saved raw response is parsed again with no
+  call; failed pages (`failed/`) are skipped unless `--retry-failed`. Invalid output is never
+  retried automatically.
+- **`--max-cost`** (USD, default 15) stops the run before a call that could go over it.
+  The cost of every attempt is in `llm_calls.jsonl` (no page text).
+- An auth error or any other 4xx except 429 stops the whole run (unbilled). If the model
+  rejects the thinking level, change `THINKING_LEVEL` in `extraction.py` to `LOW`.
+
 ## Tests
 
 ```powershell

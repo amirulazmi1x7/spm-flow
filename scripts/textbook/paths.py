@@ -4,6 +4,7 @@ Everything under content/ is copyrighted (rendered pages, extracted text). Every
 writes there first checks that git ignores it (docs/plans/textbook-ingestion.md, D3).
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -25,3 +26,11 @@ def not_ignored_message(path: Path = WORK) -> str | None:
     if ignored_by_git(path):
         return None
     return f"Refusing to run: {path.relative_to(ROOT)} is not ignored by git (spec D3)."
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    """Write to a temporary name, then rename, so a crash never leaves a half file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
