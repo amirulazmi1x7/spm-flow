@@ -26,9 +26,16 @@ Put the two PDFs in `textbooks/` under the names the book maps expect
 | Step | Command | Network | Writes |
 |---|---|---|---|
 | 00 | `scripts/textbook/.venv/Scripts/python scripts/textbook/00_check_map.py --book 4` | no | nothing |
+| 01 | `scripts/textbook/.venv/Scripts/python scripts/textbook/01_render.py --book 4` | no | `content/textbook-work/form4/{png,webp,blocks}/` |
 
-Run step 00 for both books. It exits with code 1 and names the chapter and page for every
-problem in the book map. Later steps are added as they are built.
+Run each step for both books. Step 00 exits with code 1 and names the chapter and page for
+every problem in the book map. Step 01 refuses to run unless `content/` is ignored by git,
+skips pages already rendered, and takes `--pages 78,84` (PDF pages) for a subset; a full run
+takes about 4 min (Form 4) and 1.5 min (Form 5) and writes about 390 MB. Later steps are added
+as they are built.
+
+`labels/form*.yaml` hold each book's closed label list; `rules.yaml` says which labels are kept.
+`tests/test_labels.py` fails if a label is in neither list of `rules.yaml`.
 
 ## Tests
 
