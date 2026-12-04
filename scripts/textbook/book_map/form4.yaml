@@ -1,0 +1,173 @@
+# Biology Form 4 (KSSM, English, DLP). Printed page numbers throughout; PDF page = printed + 6.
+# Sections and titles: contents pages (PDF 5-6). Openers: the chapter's first two pages.
+# end_matter_start: first page whose top is end matter (Summary / Self Reflection / Summative
+# Practice); checked by 00_check_map.py. See docs/plans/textbook-ingestion.md, "Book map".
+form: 4
+pdf: "textbooks/Biology Form 4 (DLP) - final.pdf"
+offset: 6
+chapters:
+  - chapter: 1
+    title: Introduction to Biology and Laboratory Rules
+    opener_pages: [2, 3]
+    end_matter_start: 17
+    sections:
+      - {code: "1.1", title: Fields and Careers in Biology, start: 4}
+      - {code: "1.2", title: Safety and Rules in a Biology Laboratory, start: 6}
+      - {code: "1.3", title: Communicating in Biology, start: 11}
+      - {code: "1.4", title: Scientific Investigation in Biology, start: 15}
+
+  - chapter: 2
+    title: Cell Biology and Organisation
+    opener_pages: [20, 21]
+    end_matter_start: 41      # Summary starts lower on p.40, under main text
+    sections:
+      - {code: "2.1", title: Cell Structure and Function, start: 22}
+      - {code: "2.2", title: Living Processes in Unicellular Organisms, start: 28}
+      - {code: "2.3", title: Living Processes in Multicellular Organisms, start: 30}
+      - {code: "2.4", title: Levels of Organisation in Multicellular Organisms, start: 37}
+
+  - chapter: 3
+    title: Movement of Substances across a Plasma Membrane
+    opener_pages: [44, 45]
+    end_matter_start: 67
+    sections:
+      - {code: "3.1", title: Structure of Plasma Membrane, start: 46}
+      - {code: "3.2", title: Concept of Movement of Substances across a Plasma Membrane, start: 49}
+      - {code: "3.3", title: Movement of Substances across a Plasma Membrane in Living Organisms, start: 57}
+      - {code: "3.4", title: Movement of Substances across a Plasma Membrane and its Application in Daily Life, start: 65}
+
+  - chapter: 4
+    title: Chemical Compositions in a Cell
+    opener_pages: [70, 71]
+    end_matter_start: 82      # Summary starts lower on p.81, under main text
+    sections:
+      - {code: "4.1", title: Water, start: 72}
+      - {code: "4.2", title: Carbohydrates, start: 73}
+      - {code: "4.3", title: Proteins, start: 76}
+      - {code: "4.4", title: Lipids, start: 77}
+      - {code: "4.5", title: Nucleic Acids, start: 79}
+
+  - chapter: 5
+    title: Metabolism and Enzymes
+    opener_pages: [84, 85]
+    end_matter_start: 96
+    sections:
+      - {code: "5.1", title: Metabolism, start: 86}
+      - {code: "5.2", title: Enzymes, start: 86}
+      - {code: "5.3", title: Application of Enzymes in Daily Life, start: 95}
+
+  - chapter: 6
+    title: Cell Division
+    opener_pages: [98, 99]
+    end_matter_start: 110
+    sections:
+      - {code: "6.1", title: Cell Division, start: 100}
+      - {code: "6.2", title: Cell Cycle and Mitosis, start: 101}
+      - {code: "6.3", title: Meiosis, start: 105}
+      - {code: "6.4", title: Issues of Cell Division on Human Health, start: 108}
+
+  - chapter: 7
+    title: Cellular Respiration
+    opener_pages: [112, 113]
+    end_matter_start: 122
+    check_exempt: ["section:7.1"]   # heading reads "Production of energy through cellular respiration"
+                                    # and is not in the text layer; p.114 checked on the page image
+    sections:
+      - {code: "7.1", title: Energy Production through Cellular Respiration, start: 114}
+      - {code: "7.2", title: Aerobic Respiration, start: 115}
+      - {code: "7.3", title: Fermentation, start: 117}
+
+  - chapter: 8
+    title: Respiratory Systems in Humans and Animals
+    opener_pages: [126, 127]
+    end_matter_start: 139
+    sections:
+      - {code: "8.1", title: Types of Respiratory System, start: 128}
+      - {code: "8.2", title: Mechanisms of Breathing, start: 132}
+      - {code: "8.3", title: Gaseous Exchange in Humans, start: 136}
+      - {code: "8.4", title: Health Issues Related to the Human Respiratory System, start: 138}
+
+  - chapter: 9
+    title: Nutrition and the Human Digestive System
+    opener_pages: [142, 143]
+    end_matter_start: 163
+    sections:
+      - {code: "9.1", title: Digestive System, start: 144}
+      - {code: "9.2", title: Digestion, start: 144}
+      - {code: "9.3", title: Absorption, start: 151}
+      - {code: "9.4", title: Assimilation, start: 153}
+      - {code: "9.5", title: Defaecation, start: 155}
+      - {code: "9.6", title: Balanced Diet, start: 156}
+      - {code: "9.7", title: Health Issues Related to the Digestive System and Eating Habits, start: 161}
+
+  - chapter: 10
+    title: Transport in Humans and Animals
+    opener_pages: [166, 167]
+    end_matter_start: 194
+    check_exempt: ["section:10.7"]  # heading reads "Human Lymphatic System"; p.189 checked on the image
+    sections:
+      - {code: "10.1", title: Types of Circulatory System, start: 168}
+      - {code: "10.2", title: Circulatory System of Humans, start: 173}
+      - {code: "10.3", title: Mechanism of Heartbeat, start: 180}
+      - {code: "10.4", title: Mechanism of Blood Clotting, start: 183}
+      - {code: "10.5", title: Blood Groups of Humans, start: 185}
+      - {code: "10.6", title: Health Issues Related to the Human Circulatory System, start: 187}
+      - {code: "10.7", title: Lymphatic System of Humans, start: 189}
+      - {code: "10.8", title: Health Issues Related to the Human Lymphatic System, start: 193}
+
+  - chapter: 11
+    title: Immunity in Humans
+    opener_pages: [198, 199]
+    end_matter_start: 211
+    sections:
+      - {code: "11.1", title: Body Defence, start: 200}
+      - {code: "11.2", title: Actions of Antibodies, start: 204}
+      - {code: "11.3", title: Types of Immunity, start: 205}
+      - {code: "11.4", title: Health Issues Related to Immunity, start: 209}
+
+  - chapter: 12
+    title: Coordination and Response in Humans
+    opener_pages: [214, 215]
+    end_matter_start: 240
+    sections:
+      - {code: "12.1", title: Coordination and Response, start: 216}
+      - {code: "12.2", title: Nervous System, start: 220}
+      - {code: "12.3", title: Neurones and Synapse, start: 223}
+      - {code: "12.4", title: Voluntary and Involuntary Actions, start: 226}
+      - {code: "12.5", title: Health Issues Related to the Nervous System, start: 230}
+      - {code: "12.6", title: The Endocrine System, start: 233}
+      - {code: "12.7", title: Health Issues Related to the Endocrine System, start: 238}
+
+  - chapter: 13
+    title: Homeostasis and the Human Urinary System
+    opener_pages: [244, 245]
+    end_matter_start: 260
+    sections:
+      - {code: "13.1", title: Homeostasis, start: 246}
+      - {code: "13.2", title: The Urinary System, start: 252}
+      - {code: "13.3", title: Health Issues Related to the Urinary System, start: 259}
+
+  - chapter: 14
+    title: Support and Movement in Humans and Animals
+    opener_pages: [264, 265]
+    end_matter_start: 281
+    sections:
+      - {code: "14.1", title: Types of Skeleton, start: 266}
+      - {code: "14.2", title: Musculoskeletal System of Humans, start: 267}
+      - {code: "14.3", title: Movement and Locomotion, start: 272}
+      - {code: "14.4", title: Health Issues Related to the Human Musculoskeletal System, start: 277}
+
+  - chapter: 15
+    title: Sexual Reproduction, Development and Growth in Humans and Animals
+    opener_pages: [284, 285]
+    end_matter_start: 307
+    sections:
+      - {code: "15.1", title: Reproductive System of Humans, start: 286}
+      - {code: "15.2", title: Gametogenesis in Humans, start: 288}
+      - {code: "15.3", title: Menstrual Cycle, start: 293}
+      - {code: "15.4", title: Development of Human Foetus, start: 297}
+      - {code: "15.5", title: Formation of Twins, start: 300}
+      - {code: "15.6", title: Health Issues Related to the Human Reproductive System, start: 302}
+      - {code: "15.7", title: Growth in Humans and Animals, start: 303}
+
+skip_pages: []
