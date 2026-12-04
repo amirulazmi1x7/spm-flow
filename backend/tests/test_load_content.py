@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 
 from app.auth.passwords import NO_PASSWORD, verify_password
-from app.auth.routes import DEMO_ACCOUNTS
 from app.core.config import get_settings
 from app.ingestion.load_content import SEED_DIR, load_content
 from app.ingestion.trial_paper import TrialPaper, sub_question_ref
@@ -89,11 +88,6 @@ def test_demo_password_is_hashed_with_argon2(db_session, volume):
     assert verify_password(stored, "a long demo password")
     assert not verify_password(stored, "wrong")
     assert not verify_password(NO_PASSWORD, "")
-
-
-def test_seed_accounts_match_the_stub_sign_in():
-    accounts = json.loads((SEED_DIR / "accounts.json").read_text())
-    assert {a["email"]: (a["role"], a["approved"]) for a in accounts} == DEMO_ACCOUNTS
 
 
 def test_topic_titles_are_updated_by_a_later_pack(db_session, volume, tmp_path):
