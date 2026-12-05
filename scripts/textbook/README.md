@@ -26,9 +26,90 @@ Put the two PDFs in `textbooks/` under the names the book maps expect
 | Step | Command | Network | Writes |
 |---|---|---|---|
 | 00 | `scripts/textbook/.venv/Scripts/python scripts/textbook/00_check_map.py --book 4` | no | nothing |
+| 01 | `scripts/textbook/.venv/Scripts/python scripts/textbook/01_render.py --book 4` | no | `content/textbook-work/form4/{png,webp,blocks}/` |
 
-Run step 00 for both books. It exits with code 1 and names the chapter and page for every
-problem in the book map. Later steps are added as they are built.
+Run each step for both books. Step 00 exits with code 1 and names the chapter and page for
+every problem in the book map. Step 01 refuses to run unless `content/` is ignored by git,
+skips pages already rendered, and takes `--pages 78,84` (PDF pages) for a subset; a full run
+takes about 4 min (Form 4) and 1.5 min (Form 5) and writes about 390 MB. Later steps are added
+as they are built.
+
+`labels/form*.yaml` hold each book's closed label list; `rules.yaml` says which labels are kept.
+`tests/test_labels.py` fails if a label is in neither list of `rules.yaml`.
+
+### Step 02: extraction (billed)
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 02 | `scripts/textbook/.venv/Scripts/python scripts/textbook/02_extract.py --book 4 --pages 78,84 --variant both --dry-run` | no | nothing |
+| 02 | same with `--live --max-cost 1` instead of `--dry-run` | Vertex AI | `content/textbook-work/form4/{extract,failed}/`, `content/textbook-work/llm_calls.jsonl` |
+
+- **Nothing is sent without `--live`.** `--dry-run` prints each request's cache key, size and
+  estimated input tokens, and the run's worst-case cost.
+- **Sign-in:** Application Default Credentials (`gcloud auth application-default login`), no
+  API key and no `.env`. The project is `GOOGLE_CLOUD_PROJECT` if set, else your gcloud default
+  project; it is never passed on the command line (the session log records commands). Location
+  `global`. Every call is billed to that project's billing account, so check it is the one
+  with the credit.
+- **Resumable:** a page with a result is skipped; a saved raw response is parsed again with no
+  call; failed pages (`failed/`) are skipped unless `--retry-failed`. Invalid output is never
+  retried automatically.
+- **`--max-cost`** (USD, default 15) stops the run before a call that could go over it.
+  The cost of every attempt is in `llm_calls.jsonl` (no page text).
+- An auth error or any other 4xx except 429 stops the whole run (unbilled). If the model
+  rejects the thinking level, change `THINKING_LEVEL` in `extraction.py` to `LOW`.
+
+### Steps 03 and 04: clean text and chunks (free, no model calls)
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 03 | `scripts/textbook/.venv/Scripts/python scripts/textbook/03_select_clean.py --book 4` | no | `content/textbook-work/form4/{sections,positions}/`, `figures.jsonl`, `pages.json` |
+| 04 | `scripts/textbook/.venv/Scripts/python scripts/textbook/04_chunk_embed.py` | first run only (model download) | `content/textbook-work/chunks{,_per_page}.{jsonl,npy}` |
+
+- **03** reads each kept page's `blocks`-variant result (the pilot's `image` results are
+  ignored) and applies `rules.yaml`. A kept `figure_caption` block stays in the text only when
+  it reads like a caption ("Figure 4.1 …"); other text inside a diagram goes to that figure's
+  record. Layout breaks and line-end hyphens are joined; table cells become Markdown rows
+  (grids wider than 12 columns become plain rows). Output: one Markdown file per section with
+  `<!-- p.N -->` before each page's text. Pages with no valid result are listed in `pages.json`
+  (`missing`) and in the output; the run goes on. Exit code 1 if a section ends up empty.
+- **04** runs for both books at once (run 03 for both first). Every chunk, context header
+  included, stays within 480 tokens of `BAAI/bge-small-en-v1.5` (it reads 512) and 400 words;
+  sections split at the paragraph nearest the middle, never after a heading, a colon or an
+  unfinished sentence when another boundary exists; no overlap; small sections are not merged.
+  Tables over 150 words and informative figures get their own chunks. The jsonl rows carry
+  exactly `ChunkRow`'s fields; embeddings are in the `.npy` next to them (same row order).
+  `chunks_per_page.*` is the one-chunk-per-page baseline for the retrieval evaluation.
+  `--no-embed` writes the jsonl only. Exit code 1 if a chunk is over the token cap.
+- Queries must be embedded with the same model and its query prefix
+  (`Represent this sentence for searching relevant passages: `).
+
+### Steps 06, 05 and 07: links, QA report, content pack (free, no model calls)
+
+Run them in this order: 05 reads 06's output.
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 06 | `scripts/textbook/.venv/Scripts/python scripts/textbook/06_link_scheme_points.py` | first run only (model download) | `content/textbook-work/links.jsonl` |
+| 05 | `scripts/textbook/.venv/Scripts/python scripts/textbook/05_qa_report.py` | first run only | `content/textbook-work/report.md` |
+| 07 | `scripts/textbook/.venv/Scripts/python scripts/textbook/07_pack.py` | no | `content/pack/` |
+
+- **06** links every point of `trials/scheme-points.csv` to its top 3 chunks with the app's own
+  `search()` (`backend/app/retrieval/search.py`, imported by path; same model and query
+  prefix). The query is the point text alone; no chapter filter. Rows:
+  `{ref, point, chunk_key, printed_page, rank, score, cosine}`; `printed_page` is the chunk's
+  `page_start`. `score` is the fused rank score (only comparable within one point), `cosine`
+  the plain similarity used by 05. Exit code 1 if a point gets no link.
+- **05** writes the spec's checks to `report.md`: pages and cost per chapter, chunks per chapter,
+  stray questions, label counts, sections without chunks, key terms, weak-support points (best
+  cosine below `qa.WEAK_COSINE`) and the Q1 check (dropped activity and feature blocks embedded
+  in memory). It names chunks by key and page, never their text. `--no-embed` skips Q1.
+- **07** rebuilds `content/pack/textbook/` from scratch: `topics.json`, `textbook/pages.json`
+  with the viewer images, `textbook/chunks.json` (no vectors) and
+  `textbook/scheme_point_pages.json` (no scores). Exit code 1 if a kept page has no image.
+  On a machine, load the trial papers first, then the pack
+  (`python -m app.ingestion.load_content <pack>`); the app fills the chunk embeddings itself
+  (`python -m app.retrieval.index`).
 
 ## Tests
 

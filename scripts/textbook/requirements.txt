@@ -2,6 +2,11 @@
 # Separate from backend/requirements.txt: nothing here runs in the deployed app.
 # PyMuPDF is AGPL-3.0 (spec D5); used only by these local scripts.
 pymupdf==2.2
+pillow==13.0.0             # WebP for the viewer (PyMuPDF cannot write WebP)
 pyyaml==6.0.4
 pydantic==2.14.4
+google-genai==3.6.1        # same version as backend/requirements.txt (spec D6: own client)
 pytest==9.2.0
+fastembed==0.9.1           # BAAI/bge-small-en-v1.5 for step 04; backend must pin the same (spec D7)
+tokenizers==0.23.3         # step 04 counts chunk tokens with the model's own tokenizer
+numpy==2.5.5

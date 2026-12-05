@@ -1,0 +1,35 @@
+# Which labelled blocks go into the index (docs/plans/textbook-ingestion.md, "Labels";
+# design-notes §6 "Block filter"). The model only labels; this file decides, in code.
+# Every label of both books (labels/form4.yaml, labels/form5.yaml) must be in exactly one list;
+# labels.check_rules enforces that. Changing a rule needs no new extraction.
+keep:
+  - main_text
+  - heading
+  - figure_caption
+  - table
+  - equation
+drop:
+  - activity                      # spec Q1: decided after the QA report's scheme-point check
+  - page_furniture
+  - feature:across_the_fields
+  - feature:bio_application
+  - feature:bio_exploration
+  - feature:biological_lens
+  - feature:brainstorm
+  - feature:career_tips
+  - feature:formative_practice
+  - feature:history_corner
+  - feature:hots
+  - feature:malaysian_innovation
+  - feature:malaysian_scientist
+  - feature:memory_tip
+  - feature:millennial_career
+  - feature:our_world_of_biology
+  - feature:qr_ar_ict
+  - feature:self_reflection
+  - feature:stem_bulletin
+  - feature:summary
+  - feature:summative_practice
+  - feature:take_note
+  - feature:term_analysis
+  - feature:think_smart
