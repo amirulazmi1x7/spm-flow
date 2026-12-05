@@ -25,6 +25,7 @@ CLOSING = tuple(".!?:;)]\"'”’")
 _COMPOUND = re.compile(r"[A-Za-z]+-[A-Za-z]+")
 _LINE_END_HYPHEN = re.compile(r"([A-Za-z]+)-$")
 PARAGRAPH_LABELS = {"main_text", "equation"}
+MAX_COLUMNS = 12  # Markdown tables wider than this are written as plain rows
 
 
 @dataclass
@@ -140,6 +141,8 @@ def table_markdown(blocks: list[Block]) -> str:
     if sum(len(row) for row in grid) == 1:
         return grid[0][0]
     width = max(len(row) for row in grid)
+    if width > MAX_COLUMNS:  # a grid this wide is a layout misread: one line per row instead
+        return "\n".join("; ".join(cell for cell in row if cell) for row in grid)
     grid = [row + [""] * (width - len(row)) for row in grid]
     lines = ["| " + " | ".join(grid[0]) + " |", "|" + "---|" * width]
     lines += ["| " + " | ".join(row) + " |" for row in grid[1:]]

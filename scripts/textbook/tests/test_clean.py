@@ -147,3 +147,9 @@ def test_heading_running_into_body_text_is_split():
         "7.3 Widgets", "Widgets are round and they spin all day long.")
     assert split_heading("The effects of long\nwidget names") == (
         "The effects of long widget names", "")
+
+
+def test_very_wide_table_becomes_plain_rows():
+    cells = [b(f"b{i}", "table", f"c{i}", (i * 10, 0, i * 10 + 5, 5)) for i in range(14)]
+    cells.append(b("b99", "table", "next", (0, 20, 5, 25)))
+    assert table_markdown(cells) == "; ".join(f"c{i}" for i in range(14)) + "\nnext"
