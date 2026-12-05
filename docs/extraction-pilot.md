@@ -141,9 +141,30 @@ explain the extra output.
   / 38ATP"). Nothing was lost on these pages, but the draft drops `printed_text`, which is the
   most faithful field; the marker should probably see it.
 
+## Working assumptions for question-by-question extraction
+
+For the class prototype, a draft is good enough when checking and correcting
+it takes less time than entering the paper by hand. Khayyum checks the first
+five papers against the scans, and the admin checks future uploads before
+publishing.
+
+- **Shared scheme pages.** A page can be assigned to more than one question.
+  The prompt names the target question, and the reviewer confirms that each
+  scheme part belongs to that question.
+- **Manual page selection.** The person filling in the page map selects every
+  page a question needs, including continuation pages and diagrams. The scans
+  remain available during review.
+- **Eight question rows.** The class version assumes eight Section A questions.
+  Filling in the first five maps will confirm that the selected papers fit.
+- **Pacing and retries.** Start with one request at a time, a short pause, and
+  bounded retries for rate limits and timeouts. Resume from saved results.
+- **Re-extraction.** Rebuilding a question may replace edits to that question.
+  The exact confirmation behavior for existing edits remains open.
+
 ## Next
 
-- Decide on Section A only vs. whole papers before the full batch.
+- Fill in the Section A page maps and test one complete paper pair before
+  processing the other four.
 - Record thinking tokens separately in `llm_calls` if thinking turns out to be most of the
   output cost; test thinking off vs. low.
 - Check the prices on Google's pricing page and update `ONLINE_PRICES`.
