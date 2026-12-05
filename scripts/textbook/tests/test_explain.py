@@ -83,6 +83,11 @@ def test_quote_found_ignoring_case_spaces_and_emphasis():
     assert (data["chunk_key"], data["grounded"], warnings) == ("c-1", True, [])
 
 
+def test_a_two_word_quote_is_enough():
+    data, _ = xp.parse(_request(), _reply(quote="Glowcells release"), "STOP")
+    assert data["grounded"] is True
+
+
 @pytest.mark.parametrize(("reply", "code"), [
     (_reply(quote="Glowcells release heat"), "quote_not_found"),
     (_reply(passage=2), "quote_not_found"),  # the quote is in passage 1, not 2

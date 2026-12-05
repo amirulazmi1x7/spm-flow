@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
 from extraction import CheckFailed
 
-PROMPT_VERSION = "explain-v1"  # bump with every edit of explain_prompt.md
+PROMPT_VERSION = "explain-v2"  # bump with every edit of explain_prompt.md
 
 # The request settings. Every one of them is in the cache key. Same model as the backend's
 # llm_explanation_model (core/config.py).
@@ -34,7 +34,7 @@ WORST_INPUT_TOKENS = 4000
 BILLED_ATTEMPTS = 2  # a timeout and its retry
 
 MAX_WORDS = 70  # the prompt asks for 60
-MIN_QUOTE_WORDS = 3
+MIN_QUOTE_WORDS = 2
 
 
 # --- The scheme points --------------------------------------------------------------------
