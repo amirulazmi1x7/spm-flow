@@ -32,7 +32,7 @@ export interface paths {
         put?: never;
         /**
          * Register
-         * @description Create an account and sign in. Always a student; `is_teacher` makes a pending teacher.
+         * @description Create an account and sign in. A student by default; `is_teacher` makes an unapproved teacher.
          */
         post: operations["register"];
         delete?: never;
@@ -52,7 +52,10 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Sign in and set the session cookie. (Real version: argon2 check and a rate limit.)
+         * @description Sign in and set the session cookie.
+         *
+         *     401 `invalid_credentials` for a wrong email or password; 429 `rate_limited` after
+         *     5 wrong passwords for the same email in 15 minutes.
          */
         post: operations["login"];
         delete?: never;
@@ -124,7 +127,8 @@ export interface paths {
         };
         /**
          * Get Paper
-         * @description Questions and sub-questions of a published paper (no scheme). 404 if not published.
+         * @description Questions and sub-questions of a paper (no scheme). 404 if not published, unless the
+         *     student has an attempt on it.
          */
         get: operations["get_paper"];
         put?: never;
@@ -401,7 +405,8 @@ export interface paths {
         put?: never;
         /**
          * Request Review
-         * @description Ask a teacher to review one point. 409 `already_requested` if this point already has a request.
+         * @description Ask a teacher to review one point. 409 `already_requested` if this point already has a request,
+         *     409 `already_awarded` if the point was already given.
          */
         post: operations["request_review"];
         delete?: never;
@@ -424,6 +429,67 @@ export interface paths {
         get: operations["list_my_review_requests"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/review-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Review Queue
+         * @description The review queue. Waiting requests oldest first; decided ones newest first.
+         */
+        get: operations["list_review_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/review-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review Request
+         * @description Everything needed to decide one request: question, answer, every point's AI verdict, passages.
+         */
+        get: operations["get_review_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/review-requests/{request_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Review Request
+         * @description Keep or award the point, with a comment. Award recounts the answer's marks; the AI verdict is kept.
+         *     409 `already_decided` if the request is not waiting.
+         */
+        post: operations["decide_review_request"];
         delete?: never;
         options?: never;
         head?: never;
@@ -647,6 +713,18 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** DecisionRequest */
+        DecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "keep" | "award";
+            /** Comment */
+            comment: string;
+            /** Suggested Wording */
+            suggested_wording?: string | null;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -859,6 +937,126 @@ export interface components {
             /** Decided At */
             decided_at: string | null;
         };
+        /**
+         * ReviewDetail
+         * @description Everything the teacher needs to decide one request.
+         */
+        ReviewDetail: {
+            /** Id */
+            id: number;
+            /** Verdict Id */
+            verdict_id: number;
+            point: components["schemas"]["ReviewedPoint"];
+            topic: components["schemas"]["TopicOut"] | null;
+            /**
+             * Ai Verdict
+             * @enum {string}
+             */
+            ai_verdict: "hit" | "close" | "miss";
+            /** Ai Awarded */
+            ai_awarded: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "kept" | "awarded";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            sub_question: components["schemas"]["ReviewSubQuestion"];
+            /** Answer Body */
+            answer_body: string;
+            /** Answer Marks Awarded */
+            answer_marks_awarded: number | null;
+            /** Points */
+            points: components["schemas"]["ReviewPoint"][];
+            /** Passages */
+            passages: components["schemas"]["ReviewPassage"][];
+            /** Teacher Comment */
+            teacher_comment: string | null;
+        };
+        /**
+         * ReviewPassage
+         * @description A textbook passage linked to the reviewed point (scheme_point_pages).
+         */
+        ReviewPassage: {
+            /** Chunk Id */
+            chunk_id: number;
+            /**
+             * Form
+             * @enum {integer}
+             */
+            form: 4 | 5;
+            /** Page Start */
+            page_start: number;
+            /** Page End */
+            page_end: number;
+            /** Content */
+            content: string;
+        };
+        /**
+         * ReviewPoint
+         * @description One scheme point of the sub-question with the AI's verdict on it (None if it has no verdict).
+         */
+        ReviewPoint: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            /** Verdict */
+            verdict: ("hit" | "close" | "miss") | null;
+            /** Issue */
+            issue: string | null;
+            /** Quote */
+            quote: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Awarded */
+            awarded: boolean;
+            /** Counted */
+            counted: boolean;
+            /** Is Reviewed Point */
+            is_reviewed_point: boolean;
+        };
+        /**
+         * ReviewQueueItem
+         * @description One row of the teacher's review queue.
+         */
+        ReviewQueueItem: {
+            /** Id */
+            id: number;
+            /** Verdict Id */
+            verdict_id: number;
+            point: components["schemas"]["ReviewedPoint"];
+            topic: components["schemas"]["TopicOut"] | null;
+            /**
+             * Ai Verdict
+             * @enum {string}
+             */
+            ai_verdict: "hit" | "close" | "miss";
+            /** Ai Awarded */
+            ai_awarded: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "kept" | "awarded";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+        };
         /** ReviewRequestOut */
         ReviewRequestOut: {
             /** Id */
@@ -882,6 +1080,20 @@ export interface components {
             created_at: string;
             /** Decided At */
             decided_at: string | null;
+        };
+        /** ReviewSubQuestion */
+        ReviewSubQuestion: {
+            /** Prompt */
+            prompt: string;
+            /** Marks */
+            marks: number;
+            /**
+             * Rule Type
+             * @enum {string}
+             */
+            rule_type: "any_n" | "all";
+            /** Rule N */
+            rule_n: number | null;
         };
         /** ReviewedPoint */
         ReviewedPoint: {
@@ -2326,6 +2538,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewRequestOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_review_queue: {
+        parameters: {
+            query?: {
+                status?: ("waiting" | "kept" | "awarded") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueueItem"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_review_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decide_review_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetail"];
                 };
             };
             /** @description Not signed in */

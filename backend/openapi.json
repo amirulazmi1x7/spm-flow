@@ -355,7 +355,7 @@
           "papers"
         ],
         "summary": "Get Paper",
-        "description": "Questions and sub-questions of a published paper (no scheme). 404 if not published.",
+        "description": "Questions and sub-questions of a paper (no scheme). 404 if not published, unless the\nstudent has an attempt on it.",
         "operationId": "get_paper",
         "parameters": [
           {
