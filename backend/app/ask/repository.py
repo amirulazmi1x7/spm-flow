@@ -4,12 +4,16 @@ A sub-question is visible only if its paper is published; anything else is "not 
 """
 
 from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFound
 from app.models import (
+    AskMessage,
+    LlmCall,
     Paper,
     Question,
     SchemePoint,
@@ -65,3 +69,20 @@ def topic_pages(db: Session, topic_id: int) -> list[tuple[int, int]]:
         pages.update((form, page) for page in range(start, end + 1))
     return sorted(pages)
 
+
+def cached_answer(db: Session, sub_question_id: int, question_hash: str) -> AskMessage | None:
+    return db.scalar(select(AskMessage)
+                     .where(AskMessage.sub_question_id == sub_question_id,
+                            AskMessage.question_hash == question_hash,
+                            AskMessage.covered.is_not(None))  # NULL covered = the model call failed
+                     .order_by(AskMessage.id.desc()).limit(1))
+
+
+def asks_since(db: Session, student_id: int, since: datetime) -> int:
+    return db.scalar(select(func.count(AskMessage.id))
+                     .where(AskMessage.student_id == student_id, AskMessage.created_at >= since)) or 0
+
+
+def model_cost_since(db: Session, since: datetime) -> Decimal:
+    return Decimal(db.scalar(select(func.coalesce(func.sum(LlmCall.cost_usd), 0))
+                             .where(LlmCall.created_at >= since)) or 0)

@@ -24,6 +24,9 @@ class AskResponse(ApiModel):
     covered: bool  # false: the textbook doesn't cover it; show `message` instead
     sentences: list[AskSentence]
     message: str | None  # e.g. "I couldn't find this in your textbook."
+    # Pages to show above the answer: the cited pages, or when nothing was found the pages of the
+    # closest passages. Empty for an off-topic question.
+    pages: list[TextbookPageRef]
 
 
 class StudyPages(ApiModel):

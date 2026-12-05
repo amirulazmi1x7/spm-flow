@@ -1862,7 +1862,7 @@
           "ask"
         ],
         "summary": "Ask About Question",
-        "description": "Answer from the textbook only. 429 `rate_limited` or `daily_limit_reached` when over a limit.",
+        "description": "Answer from the textbook only, each sentence citing a passage whose quote was checked.\n\n`covered: false` with `message` and `pages` when the textbook doesn't cover it or the question\nis off-topic. 404 if the paper isn't published; 429 `rate_limited` or `daily_limit_reached`\nwhen over a limit; 503 `unavailable` when the model fails.",
         "operationId": "ask_about_question",
         "parameters": [
           {
@@ -2282,6 +2282,13 @@
               }
             ],
             "title": "Message"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/TextbookPageRef"
+            },
+            "type": "array",
+            "title": "Pages"
           }
         },
         "additionalProperties": false,
@@ -2289,7 +2296,8 @@
         "required": [
           "covered",
           "sentences",
-          "message"
+          "message",
+          "pages"
         ],
         "title": "AskResponse"
       },

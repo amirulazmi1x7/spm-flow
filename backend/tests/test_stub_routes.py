@@ -63,13 +63,6 @@ def test_student_get_stubs_answer(make_client, path):
     assert signed_in(make_client).get(path).status_code == 200
 
 
-@pytest.mark.parametrize("method,path,body,status", [
-    ("POST", "/api/sub-questions/23/ask", {"question": "Why is it called oxygen debt?"}, 200),
-])
-def test_student_write_stubs_answer(make_client, method, path, body, status):
-    assert signed_in(make_client).request(method, path, json=body).status_code == status
-
-
 def test_requested_ids_are_used(make_client):
     client = signed_in(make_client)
     assert client.get("/api/papers/4").json()["id"] == 4
