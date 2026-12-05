@@ -111,12 +111,13 @@ def finish(db: Session, claim: Claim) -> bool:
     return result.rowcount == 1
 
 
-def fail(db: Session, claim: Claim, error: str, on_failed: OnFailed) -> str | None:
-    """Requeue the job, or fail it after its last attempt (calling `on_failed`).
+def fail(db: Session, claim: Claim, error: str, on_failed: OnFailed, *, final: bool = False) -> str | None:
+    """Requeue the job, or fail it after its last attempt or when `final` (calling `on_failed`).
 
-    Joins the caller's transaction. Returns the new status, or None if the lease was lost.
+    Joins the caller's transaction. Returns the new status, or None if the lease was lost: like
+    `finish`, it only changes a job this claim still holds, with its lease not yet run out.
     """
-    final = claim.attempt >= claim.max_attempts
+    final = final or claim.attempt >= claim.max_attempts
     values: dict = {"status": "failed" if final else "queued", "error": error[:2000],
                     "locked_by": None, "locked_until": None}
     if final:

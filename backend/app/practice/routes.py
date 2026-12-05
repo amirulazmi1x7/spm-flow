@@ -1,7 +1,7 @@
 """Attempts, answers, marking and results (HTTP only; the logic is in practice/service.py).
 
-Real: attempts, autosave, Mark, Mark all written, status and results. Marking is fake
-until Dec 3 (marking/service.py). Another student's record → 404.
+Real: attempts, autosave, Mark, Mark all written, status and results; marking runs in the
+worker (marking/service.py, docs/plans/real-marking.md). Another student's record → 404.
 STUB (fixture data, Dec 3): the scheme-point reveal and the explanation.
 """
 

@@ -114,8 +114,23 @@ def test_an_expired_claim_cannot_finish_or_fail_even_before_it_is_reclaimed(sess
         late = queue.claim(db, "w1", EXPIRED)
         assert not queue.finish(db, late)
         assert queue.fail(db, late, "TimeoutError", never_called) is None
+        assert queue.fail(db, late, "GiveUp: timeout", never_called, final=True) is None
         db.commit()
     assert job(sessions, job_id).status == "running"  # left for reclaim_expired
+
+
+def test_a_final_failure_fails_the_job_on_its_first_attempt(sessions):
+    (job_id,) = add_jobs(sessions, {"answer_id": 7})
+    failed: list[dict] = []
+    with sessions() as db:
+        claim = queue.claim(db, "w1", LEASES)
+        assert queue.fail(db, claim, "GiveUp: timeout", lambda db, payload: failed.append(payload),
+                          final=True) == "failed"
+        db.commit()
+    done = job(sessions, job_id)
+    assert (done.status, done.attempts, done.error) == ("failed", 1, "GiveUp: timeout")
+    assert failed == [{"answer_id": 7}]
+
 
 def test_a_live_lease_is_not_reclaimed(sessions):
     add_jobs(sessions, {"n": 1})

@@ -14,6 +14,15 @@ from sqlalchemy.orm import Session
 Apply = Callable[[Session], None]
 
 
+class GiveUp(Exception):  # noqa: N818 - an instruction to the worker, not an error type name
+    """Running the job again can't help (e.g. the model gateway already used its retry): the worker
+    fails the job now instead of requeueing it. `code` is short and safe for `jobs.error`."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
 @dataclass(frozen=True)
 class Handler:
     run: Callable[[Session, dict], Apply]

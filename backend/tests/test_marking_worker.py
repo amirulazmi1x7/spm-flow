@@ -5,14 +5,17 @@ Uses the demo seed (demo26-1a: "Lactic acid fermentation", alternative "anaerobi
 1 mark). Failures and crashes are injected through `mark_answer_handler(marker=…)`.
 """
 
+from functools import partial
+
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.jobs import queue
 from app.jobs.worker import run_once
+from app.llm import LlmError
 from app.marking.handler import mark_answer_handler
 from app.marking.service import MarkingResult, PointMark, mark_sub_question
-from app.models import Job, Paper, SubQuestion
+from app.models import Attempt, Job, LlmCall, Paper, SubQuestion
 
 
 @pytest.fixture
@@ -175,3 +178,47 @@ def test_expiry_on_the_final_attempt_marks_the_answer_failed(seeded, ids, queued
     assert job_status(seeded, marked["job_id"]) == "failed"
     with seeded() as db:
         assert queue.open_job(db, "mark_answer", "answer_id", marked["answer_id"]) is None
+
+
+# --- model failures: GiveUp ------------------------------------------------------------------
+
+def test_a_model_timeout_fails_the_job_and_the_answer_after_one_attempt(seeded, ids, queued):
+    client, attempt, marked = queued
+
+    def timing_out(db, sub_question_id, answer_text, **_):
+        raise LlmError("timeout")  # the gateway already retried once
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=timing_out)})
+
+    assert answer_1a(client, attempt, ids)["marking_status"] == "failed"  # polling stops
+    status = client.get(f"/api/attempts/{attempt}/status").json()
+    assert status["still_marking"] is False
+    assert status["sub_questions"][0]["failure_message"].startswith("Marking is unavailable")
+    with seeded() as db:
+        job = db.get_one(Job, marked["job_id"])
+        assert (job.status, job.attempts, job.error) == ("failed", 1, "GiveUp: timeout")
+
+
+def test_a_persistently_invalid_reply_costs_two_calls_then_fails(seeded, ids, queued):
+    client, attempt, marked = queued
+    bad = {"points": [{"point_id": "P1", "verdict": "hit", "issue": "none", "quote": "not what they wrote",
+                       "intended_term": None, "reason": "Invented quote."}]}
+    marker = partial(mark_sub_question, mock_reply=lambda _: bad)
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=marker)})
+
+    assert answer_1a(client, attempt, ids)["marking_status"] == "failed"
+    with seeded() as db:
+        job = db.get_one(Job, marked["job_id"])
+        assert (job.status, job.attempts, job.error) == ("failed", 1, "GiveUp: invalid_output")
+        assert db.scalar(select(func.count()).select_from(LlmCall)) == 2
+        assert run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=marker)}) is None
+
+
+def test_the_usage_log_records_the_student_but_the_job_holds_no_answer_text(seeded, ids, queued):
+    client, attempt, marked = queued
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler()})
+    with seeded() as db:
+        (user_id,) = db.execute(select(LlmCall.user_id)).one()
+        assert user_id == db.get_one(Attempt, attempt).student_id
+        assert db.get_one(Job, marked["job_id"]).payload == {"answer_id": marked["answer_id"]}

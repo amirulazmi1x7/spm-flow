@@ -4,6 +4,10 @@
 result; the worker then commits the returned `apply` together with the job's completion,
 so a worker whose lease expired can't store a late result (jobs/queue.py). Running a job
 twice is safe: `apply` replaces the version's verdicts.
+
+When the model gateway gives up (`LlmError`, after its own single retry), the handler raises
+`GiveUp`, so the job and the answer fail at once and polling stops: a normal attempt makes at
+most two model calls. A worker crash is still retried after its lease expires.
 """
 
 from collections.abc import Callable
@@ -11,12 +15,13 @@ from collections.abc import Callable
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.jobs.handlers import Apply, Handler
+from app.jobs.handlers import Apply, GiveUp, Handler
+from app.llm import LlmError
 from app.marking.service import MarkingResult, mark_sub_question
-from app.models import Answer, PointVerdict, SchemePoint
+from app.models import Answer, Attempt, PointVerdict, SchemePoint
 from app.models.base import utcnow
 
-Marker = Callable[..., MarkingResult]  # (db, sub_question_id, answer_text) → result
+Marker = Callable[..., MarkingResult]  # (db, sub_question_id, answer_text, *, user_id) → result
 LEASE_SECONDS = 120  # the slowest real marking: two 30 s calls, plus margin
 IN_PROGRESS = ("queued", "marking")
 
@@ -28,10 +33,14 @@ def mark_answer_handler(marker: Marker = mark_sub_question, *, lease_seconds: in
         if answer is None or answer.marking_status not in IN_PROGRESS:
             return lambda db: None  # deleted, or already settled by an earlier run
         sub_question_id, body = answer.sub_question_id, answer.body
+        student_id = db.scalar(select(Attempt.student_id).where(Attempt.id == answer.attempt_id))
         _set_status(db, answer_id, "marking", ("queued",))
-        db.commit()
+        db.commit()  # nothing may be pending during the model call
 
-        result = marker(db, sub_question_id, body)
+        try:
+            result = marker(db, sub_question_id, body, user_id=student_id)  # user_id: usage log only
+        except LlmError as exc:
+            raise GiveUp(exc.code) from None
 
         def apply(db: Session) -> None:
             _store(db, answer_id, sub_question_id, result)
