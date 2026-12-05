@@ -126,7 +126,7 @@ checked by code (below).
 | D4 | **Highlight boxes into the app:** `ChunkRow` in `load_content.py` forbids extra fields, and `textbook_chunks` has no column for positions. Options: (a) a `boxes` JSON column + `ChunkRow` field (migration: Khayyum); (b) a separate pack file loaded into a new table. Stretch goal. Word positions are kept in `blocks.json` and the positions file of step 3, and are **not** part of the cache key, so deciding later costs no rerun. | Khayyum + Amirul (viewer) | No |
 | D5 | **PDF library licence:** PyMuPDF (`pymupdf`) is AGPL. It is used only in these offline scripts, never in the deployed app. | Khayyum to confirm | No |
 | D6 | **Own Vertex client instead of the gateway.** Tell Khayyum: the textbook run's cost is logged in `content/textbook-work/llm_calls.jsonl`, not in the `llm_calls` table, and summed in `docs/textbook-pilot.md` and the QA report. If he prefers, the gateway can later gain raw-text return, `thoughts_token_count` and a thinking setting, and the script can switch; the cache key does not change. | Hazim (tell Khayyum) | No |
-| D7 | **Chunk embeddings in the app:** `backend/app/retrieval/` (Hazim's, schedule row 2c/3a) fills `textbook_chunks.embedding` for every row where it is NULL, with the same model as `04_chunk_embed.py` (`BAAI/bge-small-en-v1.5` via fastembed, same version pinned in both requirement files), when the index is first built after `load_content`. The module does not exist yet on any branch. | Hazim | Blocks `06` and "Done when" |
+| D7 | **Chunk embeddings in the app:** `backend/app/retrieval/` (Hazim's, schedule row 2c/3a) fills `textbook_chunks.embedding` for every row where it is NULL, with the same model as `04_chunk_embed.py` (`BAAI/bge-small-en-v1.5` via fastembed, same version pinned in both requirement files), when the index is first built after `load_content` (or ahead of time with `python -m app.retrieval.index`). Built on `retrieval/hybrid-search`: `search.py` (pure, numpy only) and `index.py` (database side, `search_textbook()`). | Hazim | Blocks `06` and "Done when" |
 | D8 | **Load order:** `load_content` rejects a `scheme_point_pages` row whose sub-question and point are not already in the database. Khayyum's 5 papers must be loaded before the textbook pack. | Khayyum (papers) | Blocks the final load test |
 | Q1 | **Experiments and activities:** F4 Activity Zone and F5 activities (Experiment, Inquiry, Simulation…) hold both content (aim, variables, results) and unanswered questions. SPM Section A often asks about experiments. They get their own label (`activity`); `rules.yaml` drops them at first. The QA report's scheme-point support check decides; flipping the rule needs no new extraction. | Hazim, after the QA report | No |
 | Q2 | **Model choice:** Vertex now lists newer Flash models (3.6, 3.7) at introductory prices. Staying on `gemini-3.5-flash` keeps one model across the team's extraction. Khayyum's call. | Khayyum | No |
@@ -418,8 +418,12 @@ no question stem, so the query is the point text alone. Search: `search()` from
 
 ```
 search(query: str, chunks: list[Chunk], vectors: np.ndarray, *, k: int = 5,
-       form: int | None = None, chapter: int | None = None) -> list[tuple[Chunk, float]]
+       form: int | None = None, chapter: int | None = None,
+       query_vector: np.ndarray | None = None) -> list[tuple[Chunk, float]]
 ```
+
+`query_vector` skips embedding the query (tests use fake vectors); by default the query is
+embedded with the bge query prefix. Import it as `from app.retrieval.search import search`.
 
 Pure function: BM25 over chunk contents + cosine similarity over vectors, combined by
 reciprocal rank fusion (k = 60). The app's index and this script call the same function. No
