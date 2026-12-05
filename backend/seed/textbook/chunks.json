@@ -1,0 +1,14 @@
+[
+  {"key": "aerobic", "form": 4, "chapter": 7, "section_code": "7.2", "type": "text",
+   "content": "Demo textbook (team-written) · Form 4 · 7.2 Aerobic Respiration\n\nIn aerobic respiration, glucose is oxidised completely in the presence of oxygen. A large amount of energy is released, and carbon dioxide and water are produced.",
+   "page_start": 901, "page_end": 901},
+  {"key": "training", "form": 4, "chapter": 7, "section_code": "7.2", "type": "text",
+   "content": "Demo textbook (team-written) · Form 4 · 7.2 Aerobic Respiration\n\nRegular aerobic training makes the heart and lungs more efficient, so oxygen is delivered to the muscles faster during exercise.",
+   "page_start": 901, "page_end": 901},
+  {"key": "fermentation", "form": 4, "chapter": 7, "section_code": "7.3", "type": "text",
+   "content": "Demo textbook (team-written) · Form 4 · 7.3 Fermentation\n\nDuring vigorous activity, oxygen cannot be supplied to the muscle cells fast enough. The muscle cells obtain extra energy through lactic acid fermentation, and lactic acid accumulates. A high concentration of lactic acid causes muscle fatigue.",
+   "page_start": 902, "page_end": 902},
+  {"key": "oxygen-debt", "form": 4, "chapter": 7, "section_code": "7.3", "type": "text",
+   "content": "Demo textbook (team-written) · Form 4 · 7.3 Fermentation\n\nAfter vigorous activity, a person continues to breathe quickly and deeply. The extra oxygen taken in is used to oxidise the lactic acid. This repays the oxygen debt.",
+   "page_start": 903, "page_end": 903}
+]

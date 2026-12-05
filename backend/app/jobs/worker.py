@@ -4,9 +4,9 @@ docker-compose runs two of these from the backend image:
   worker-marking    --types mark_answer
   worker-ingestion  --types extract_paper,embed_textbook
 
-Skeleton only: the loop starts, logs and stops cleanly. Claiming jobs with
-`FOR UPDATE SKIP LOCKED`, leases and retries are added in `jobs/queue.py`
-(schedule: Dec 2).
+Each round reclaims expired leases, claims one job (jobs/queue.py) and runs its handler
+(jobs/handlers.py); when the queue is empty it sleeps about a second. Types without a
+handler yet (extract_paper, embed_textbook) are left in the queue.
 """
 
 import argparse
@@ -14,13 +14,52 @@ import logging
 import signal
 import socket
 import time
+from collections.abc import Callable, Mapping
+
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.jobs import queue
+from app.jobs.handlers import Handler, default_handlers
 
 log = logging.getLogger("worker")
 
 JOB_TYPES = {"mark_answer", "extract_paper", "embed_textbook"}
 POLL_SECONDS = 1.0
+
+
+def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[str, Handler]) -> int | None:
+    """Reclaim expired leases, then claim and run one job. Returns its id, or None if none was queued.
+
+    The handler's result commits only together with the job's completion (`queue.finish`);
+    if this claim's lease was lost meanwhile, the result is rolled back. An exception from the
+    handler requeues the job, or fails it after its last attempt (the handler's `on_failed`).
+    """
+    with sessions() as db:
+        queue.reclaim_expired(db, {t: h.on_failed for t, h in handlers.items()})
+        claim = queue.claim(db, worker_id, {t: h.lease_seconds for t, h in handlers.items()})
+        if claim is None:
+            return None
+        handler = handlers[claim.type]
+        try:
+            apply = handler.run(db, claim.payload)
+            db.rollback()  # end any read transaction; the result is written fresh below
+            if not queue.finish(db, claim):
+                db.rollback()
+                log.warning("job %s: lease lost before finishing; result discarded", claim.job_id)
+                return claim.job_id
+            apply(db)
+            db.commit()
+            log.info("job %s (%s) done", claim.job_id, claim.type)
+        except Exception as exc:
+            db.rollback()
+            # Only the exception class: a message (from the marker or the database) can quote
+            # the student's answer.
+            status = queue.fail(db, claim, type(exc).__name__, handler.on_failed)
+            db.commit()
+            log.warning("job %s (%s) attempt %s failed (%s): %s", claim.job_id, claim.type,
+                        claim.attempt, status or "lease lost", type(exc).__name__)
+        return claim.job_id
 
 
 def parse_types(raw: str) -> set[str]:
@@ -41,8 +80,13 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     get_settings()  # fail at startup on a bad config, like the API
 
+    from app.core.db import get_sessionmaker
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     worker_id = f"{socket.gethostname()}:{'+'.join(sorted(args.types))}"
+    handlers = {t: h for t, h in default_handlers().items() if t in args.types}
+    for missing in sorted(args.types - handlers.keys()):
+        log.warning("no handler for %s jobs yet; they stay queued", missing)
     stopping = False
 
     def stop(*_: object) -> None:
@@ -52,9 +96,15 @@ def main(argv: list[str] | None = None) -> None:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
 
-    log.info("worker %s started (job queue not implemented yet)", worker_id)
+    log.info("worker %s started", worker_id)
+    sessions = get_sessionmaker()
     while not stopping:
-        time.sleep(POLL_SECONDS)
+        try:
+            if not handlers or run_once(sessions, worker_id, handlers) is None:
+                time.sleep(POLL_SECONDS)
+        except Exception:  # e.g. the database restarting: log, wait, carry on
+            log.exception("worker round failed")
+            time.sleep(POLL_SECONDS * 5)
     log.info("worker %s stopped", worker_id)
 
 

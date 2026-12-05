@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.core.config import get_settings
+from app.auth.passwords import hash_password
 from app.core.db import get_db
 from app.models import (
     AcceptedWording,
@@ -33,25 +33,27 @@ from app.models.base import utcnow
 
 
 @pytest.fixture
-def make_client(db_session, monkeypatch) -> Iterator:
-    """`make_client("student@demo.test")` → a client signed in with stub sign-in."""
-    monkeypatch.setenv("STUB_AUTH", "true")
-    get_settings.cache_clear()
+def make_client(db_session) -> Iterator:
+    """Create a test account for its role, then sign in through the real endpoint."""
     from app.main import create_app
 
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db_session
+    password = "review-test-password"
+    password_hash = hash_password(password)
 
     def make(email: str) -> TestClient:
+        if db_session.scalar(select(User.id).where(User.email == email)) is None:
+            pending = email == "pending.teacher@demo.test"
+            role = "teacher" if pending or email == "teacher@demo.test" else "student"
+            db_session.add(User(email=email, password_hash=password_hash, role=role, approved=not pending))
+            db_session.commit()
         client = TestClient(app)
-        response = client.post("/api/auth/login", json={"email": email, "password": "x"})
-        if response.status_code == 401:  # not a demo account: register a new student
-            response = client.post("/api/auth/register", json={"email": email, "password": "long enough"})
-        assert response.status_code in (200, 201), response.text
+        response = client.post("/api/auth/login", json={"email": email, "password": password})
+        assert response.status_code == 200, response.text
         return client
 
     yield make
-    get_settings.cache_clear()
 
 
 def user_id(db, email: str) -> int:

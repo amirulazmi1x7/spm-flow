@@ -18,6 +18,7 @@ RUN useradd --create-home --uid 1000 app \
 USER app
 
 EXPOSE 8000
-# The API applies pending migrations before it starts; the workers wait for
-# the API to be healthy (docker-compose), so they never see an old schema.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# The API applies pending migrations and loads the demo seed (skipping what
+# is already there) before it starts; the workers wait for the API to be
+# healthy (docker-compose), so they never see an old schema.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.ingestion.load_content --startup && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

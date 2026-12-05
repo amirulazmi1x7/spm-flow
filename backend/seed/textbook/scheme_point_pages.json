@@ -1,0 +1,10 @@
+[
+  {"ref": "demo26-1a", "point": "P1", "chunk_key": "fermentation", "printed_page": 902, "rank": 1},
+  {"ref": "demo26-1b", "point": "P1", "chunk_key": "fermentation", "printed_page": 902, "rank": 1},
+  {"ref": "demo26-1b", "point": "P2", "chunk_key": "fermentation", "printed_page": 902, "rank": 1},
+  {"ref": "demo26-1b", "point": "P3", "chunk_key": "oxygen-debt", "printed_page": 903, "rank": 1},
+  {"ref": "demo26-1b", "point": "P4", "chunk_key": "oxygen-debt", "printed_page": 903, "rank": 1},
+  {"ref": "demo26-1c", "point": "F1", "chunk_key": "training", "printed_page": 901, "rank": 1},
+  {"ref": "demo26-1c", "point": "P1", "chunk_key": "training", "printed_page": 901, "rank": 1},
+  {"ref": "demo26-1c", "point": "P2", "chunk_key": "aerobic", "printed_page": 901, "rank": 1}
+]

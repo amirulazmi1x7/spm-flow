@@ -22,3 +22,14 @@ def test_app_starts_in_production_without_stub_auth(fresh_settings):
     fresh_settings.setenv("ENVIRONMENT", "production")
     fresh_settings.setenv("STUB_AUTH", "false")
     create_app()
+
+
+def test_production_refuses_a_short_demo_password(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DEMO_PASSWORD", "short")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="DEMO_PASSWORD"):
+            get_settings()
+    finally:
+        get_settings.cache_clear()

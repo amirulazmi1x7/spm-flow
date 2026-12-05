@@ -45,3 +45,9 @@ mysql_data/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# Textbooks, trial papers and the extracted content pack: never commit
+# (size and copyright; see docs/design-notes.md, section 4)
+/*.pdf
+/papers/**/*.pdf
+/content/
