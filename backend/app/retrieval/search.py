@@ -1,31 +1,32 @@
-"""Keyword search over the textbook chunks (stub for the real hybrid search).
+"""Hybrid search over textbook chunks: BM25 + bge cosine, combined by reciprocal rank fusion.
 
-This is the keyword half of design-notes §6 only: BM25 over the chunks that pass the form and
-chapter filters. The real search (row 3a) adds vectors and rank fusion behind the same signatures,
-so callers written against these keep working; only the scores and order will change.
+design-notes §6 "Extraction, chunking and retrieval"; spec docs/plans/textbook-ingestion.md,
+"Scheme point → chunks" and D7.
 
-- `rank()` is pure: it scores chunks already in memory, so offline scripts (e.g. the
-  scheme point → chunks mapping at ingestion) can use it without a database.
-- `search()` loads the chunks from `textbook_chunks` and calls `rank()`.
+This module is pure: it scores chunks and vectors already in memory and imports only the
+standard library and numpy (fastembed only when a query has to be embedded). The app's index
+(`app.retrieval.index`, which reads `textbook_chunks`) and the offline step
+`scripts/textbook/06_link_scheme_points.py` (which reads `chunks.jsonl` + `chunks.npy` and has
+no SQLAlchemy) call the same `search()`. Keep database imports out of here.
 
-Scores depend on the candidate set, so they are only comparable within one call. Don't threshold
-on them.
+Chunks are embedded as they are; queries get the bge query prefix. Both must use the same model
+as `scripts/textbook/04_chunk_embed.py` (same fastembed pin in both requirement files).
 
-Every call tokenises the candidates. That is fine for the demo seed and a few thousand chunks;
-the real search should precompute.
+Scores are fused ranks, so they are only comparable within one call. Don't threshold on them.
 """
 
 import math
 import re
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from functools import cache
 from typing import Any, Protocol
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+import numpy as np
 
-from app.models import TextbookChunk
+MODEL = "BAAI/bge-small-en-v1.5"
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+RRF_K = 60
 
 K1 = 1.5
 B = 0.75
@@ -39,7 +40,7 @@ _STOPWORDS = frozenset(
 
 
 class ChunkLike(Protocol):
-    """What `rank()` needs from a chunk: a `TextbookChunk` row or any in-memory object alike."""
+    """What `search()` needs from a chunk: an index row, a `ChunkRow`-like object, etc."""
 
     @property
     def id(self) -> int: ...
@@ -48,29 +49,7 @@ class ChunkLike(Protocol):
     @property
     def chapter(self) -> int: ...
     @property
-    def section_code(self) -> str: ...
-    @property
-    def type(self) -> str: ...
-    @property
-    def page_start(self) -> int: ...
-    @property
-    def page_end(self) -> int: ...
-    @property
     def content(self) -> str: ...
-
-
-
-@dataclass(frozen=True)
-class SearchHit:
-    chunk_id: int
-    form: int
-    chapter: int
-    section_code: str
-    type: str  # text | figure | table
-    page_start: int  # printed page numbers
-    page_end: int
-    text: str  # the chunk content, starting with its context header
-    score: float
 
 
 def tokenize(text: str) -> list[str]:
@@ -85,35 +64,27 @@ def tokenize(text: str) -> list[str]:
     return words
 
 
-def rank[C: ChunkLike](
-    query: str,
-    chunks: Sequence[C],
-    *,
-    k: int = 5,
-    form: int | None = None,
-    chapter: int | None = None,
-    vectors: Any = None,
-) -> list[tuple[C, float]]:
-    """The `k` chunks that best match `query` as (chunk, score), best first; ties by chunk id.
+@cache
+def _model() -> Any:
+    from fastembed import TextEmbedding  # slow import, and downloads the model (~67 MB) once
 
-    Only chunks that pass the form/chapter filters and share a word with the query are returned.
-    `vectors` is accepted and ignored for now: the vector half of the hybrid search (row 3a) goes
-    there and is combined with BM25 by rank fusion.
-    """
-    del vectors  # reserved for the vector half (row 3a)
-    if k < 1:
-        raise ValueError("k must be at least 1")
-    terms = set(tokenize(query))
-    if not terms:
-        return []
-    candidates = [
-        chunk for chunk in chunks
-        if (form is None or chunk.form == form) and (chapter is None or chunk.chapter == chapter)
-    ]
-    if not candidates:
-        return []
+    return TextEmbedding(MODEL)
 
-    docs = [Counter(tokenize(chunk.content)) for chunk in candidates]
+
+def embed_passages(texts: Sequence[str]) -> np.ndarray:
+    """Chunk embeddings, one float32 row per text (no prefix, as in step 04)."""
+    if not texts:
+        return np.zeros((0, 0), dtype=np.float32)
+    return np.array(list(_model().embed(list(texts), batch_size=64)), dtype=np.float32)
+
+
+def embed_query(query: str) -> np.ndarray:
+    """The query embedding (float32), with the bge query prefix."""
+    return np.asarray(next(iter(_model().embed([QUERY_PREFIX + query]))), dtype=np.float32)
+
+
+def _bm25(terms: set[str], texts: Sequence[str]) -> list[float]:
+    docs = [Counter(tokenize(text)) for text in texts]
     lengths = [sum(doc.values()) for doc in docs]
     avg_length = sum(lengths) / len(docs) or 1.0
     n = len(docs)
@@ -121,40 +92,73 @@ def rank[C: ChunkLike](
     for term in terms:
         df = sum(1 for doc in docs if term in doc)
         idf[term] = math.log(1 + (n - df + 0.5) / (df + 0.5))
-
-    scored = []
-    for chunk, doc, length in zip(candidates, docs, lengths, strict=True):
+    scores = []
+    for doc, length in zip(docs, lengths, strict=True):
         score = 0.0
         for term in terms:
             tf = doc.get(term, 0)
             if tf:
                 score += idf[term] * tf * (K1 + 1) / (tf + K1 * (1 - B + B * length / avg_length))
-        if score > 0:
-            scored.append((chunk, score))
-
-    scored.sort(key=lambda pair: (-pair[1], pair[0].id))
-    return scored[:k]
+        scores.append(score)
+    return scores
 
 
-def search(
-    db: Session, query: str, *, form: int | None = None, chapter: int | None = None, k: int = 5
-) -> list[SearchHit]:
-    """The `k` chunks in `textbook_chunks` that best match `query`, best first (see `rank()`)."""
+def _unit_rows(matrix: np.ndarray) -> np.ndarray:
+    norms = np.linalg.norm(matrix, axis=-1, keepdims=True)
+    return matrix / np.where(norms == 0, 1.0, norms)
+
+
+def search[C: ChunkLike](
+    query: str,
+    chunks: Sequence[C],
+    vectors: Any,
+    *,
+    k: int = 5,
+    form: int | None = None,
+    chapter: int | None = None,
+    query_vector: Any = None,
+) -> list[tuple[C, float]]:
+    """The `k` chunks that best match `query` as (chunk, fused score), best first; ties by id.
+
+    `vectors` holds one embedding row per chunk, in the same order. Only chunks passing the
+    form/chapter filters are ranked, twice: by BM25 (chunks sharing a word with the query) and
+    by cosine similarity (all of them). Each chunk scores sum(1 / (RRF_K + rank)) over the two
+    lists, ranks counted from 1. So a query of stopwords only still gets results, by vector.
+
+    `query_vector` skips embedding the query (tests, or a caller that embeds in bulk); by
+    default the query is embedded with `embed_query()`.
+    """
     if k < 1:
         raise ValueError("k must be at least 1")
-    if not tokenize(query):
+    matrix = np.asarray(vectors, dtype=np.float32)
+    if matrix.ndim != 2 or len(matrix) != len(chunks):
+        raise ValueError(f"vectors must have one row per chunk, got shape {matrix.shape} for "
+                         f"{len(chunks)} chunks")
+    if not query.strip():
         return []
-    stmt = select(TextbookChunk).order_by(TextbookChunk.id)
-    if form is not None:
-        stmt = stmt.where(TextbookChunk.form == form)
-    if chapter is not None:
-        stmt = stmt.where(TextbookChunk.chapter == chapter)
-    chunks = db.scalars(stmt).all()
-    return [
-        SearchHit(
-            chunk_id=chunk.id, form=chunk.form, chapter=chunk.chapter, section_code=chunk.section_code,
-            type=chunk.type, page_start=chunk.page_start, page_end=chunk.page_end, text=chunk.content,
-            score=score,
-        )
-        for chunk, score in rank(query, chunks, k=k)
+    positions = [
+        i for i, chunk in enumerate(chunks)
+        if (form is None or chunk.form == form) and (chapter is None or chunk.chapter == chapter)
     ]
+    if not positions:
+        return []
+    candidates = [chunks[i] for i in positions]
+
+    qv = embed_query(query) if query_vector is None else np.asarray(query_vector, np.float32)
+    if qv.shape != (matrix.shape[1],):
+        raise ValueError(f"query vector has shape {qv.shape}, chunk vectors {matrix.shape[1]}")
+    cosine = _unit_rows(matrix[positions]) @ _unit_rows(qv)
+
+    terms = set(tokenize(query))
+    bm25 = _bm25(terms, [c.content for c in candidates]) if terms else [0.0] * len(candidates)
+
+    fused = Counter[int]()
+    by_bm25 = sorted((j for j, s in enumerate(bm25) if s > 0),
+                     key=lambda j: (-bm25[j], candidates[j].id))
+    by_cosine = sorted(range(len(candidates)), key=lambda j: (-cosine[j], candidates[j].id))
+    for ranking in (by_bm25, by_cosine):
+        for rank, j in enumerate(ranking, start=1):
+            fused[j] += 1 / (RRF_K + rank)
+
+    best = sorted(fused, key=lambda j: (-fused[j], candidates[j].id))[:k]
+    return [(candidates[j], fused[j]) for j in best]
