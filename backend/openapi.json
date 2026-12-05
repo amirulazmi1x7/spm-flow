@@ -30,7 +30,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Create an account and sign in. Always a student; `is_teacher` makes a pending teacher.",
+        "description": "Create an account and sign in. A student by default; `is_teacher` makes an unapproved teacher.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -102,7 +102,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Sign in and set the session cookie. (Real version: argon2 check and a rate limit.)",
+        "description": "Sign in and set the session cookie.\n\n401 `invalid_credentials` for a wrong email or password; 429 `rate_limited` after\n5 wrong passwords for the same email in 15 minutes.",
         "operationId": "login",
         "requestBody": {
           "content": {

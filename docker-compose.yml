@@ -11,9 +11,18 @@ x-backend-env: &backend-env
   ENVIRONMENT: ${ENVIRONMENT:-dev}
   DATABASE_URL: mysql+pymysql://${MYSQL_USER:-spm}:${MYSQL_PASSWORD:-spm_dev}@mysql:3306/${MYSQL_DATABASE:-spm_flow}?charset=utf8mb4
   MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+  GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+  GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-global}
+  LLM_MARKING_MODEL: ${LLM_MARKING_MODEL:-gemini-3.5-flash-lite}
+  LLM_ASK_MODEL: ${LLM_ASK_MODEL:-gemini-3.5-flash-lite}
+  LLM_EXPLANATION_MODEL: ${LLM_EXPLANATION_MODEL:-gemini-3.5-flash-lite}
+  LLM_EXTRACTION_PAPER_MODEL: ${LLM_EXTRACTION_PAPER_MODEL:-gemini-3.5-flash}
+  LLM_EXTRACTION_TEXTBOOK_MODEL: ${LLM_EXTRACTION_TEXTBOOK_MODEL:-gemini-3.5-flash}
   FILES_DIR: /data
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   STUB_AUTH: ${STUB_AUTH:-false}
+  LOAD_DEMO_SEED: ${LOAD_DEMO_SEED:-true}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-}
 
 x-backend: &backend
   build: ./backend

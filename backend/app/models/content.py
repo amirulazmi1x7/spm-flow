@@ -9,14 +9,14 @@ from datetime import datetime
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, IdMixin, TimestampMixin, enum
+from app.models.base import Base, IdMixin, TimestampMixin, enum, utcnow
 
-PAPER_STATUSES = ("extracting", "needs_check", "published", "unpublished", "failed")
+PAPER_STATUSES = ("needs_pages", "extracting", "needs_check", "published", "unpublished", "failed")
 PAGE_KINDS = ("question", "scheme")
 ANSWER_TYPES = ("text", "drawing", "table", "graph", "calculation")
 SCHEME_KINDS = ("exact", "sample", "any_relevant", "f_plus_p")
 RULE_TYPES = ("any_n", "all")
-EXTRACTION_STATUSES = ("done", "failed")
+EXTRACTION_STATUSES = ("done", "not_found", "failed")
 
 
 class Topic(IdMixin, Base):
@@ -43,6 +43,9 @@ class Paper(IdMixin, TimestampMixin, Base):
     total_marks: Mapped[int | None] = mapped_column(sa.SmallInteger)
     question_pdf: Mapped[str] = mapped_column(sa.String(255))
     scheme_pdf: Mapped[str] = mapped_column(sa.String(255))
+    # Section A page map: {"1": {"question_pages": [2, 3], "scheme_pages": [2]}, ...}, 1-based PDF pages.
+    page_map: Mapped[dict | None] = mapped_column(sa.JSON)
+    # "needs_pages" = the page map is incomplete, or a question was not found on its pages.
     # "unpublished" = hidden from the library; past attempts stay readable.
     status: Mapped[str] = mapped_column(enum(*PAPER_STATUSES, name="paper_status"), index=True)
     uploaded_by: Mapped[int | None] = mapped_column(sa.ForeignKey("users.id", ondelete="SET NULL"))
@@ -81,7 +84,7 @@ class SubQuestion(IdMixin, Base):
     label: Mapped[str] = mapped_column(sa.String(10))  # "a(iii)"
     position: Mapped[int] = mapped_column(sa.SmallInteger)
     prompt: Mapped[str] = mapped_column(sa.Text)
-    marks: Mapped[int] = mapped_column(sa.SmallInteger)
+    marks: Mapped[int | None] = mapped_column(sa.SmallInteger)  # blank in a draft; publishing needs it
     task: Mapped[str] = mapped_column(sa.String(20))  # command word: name, state, explain, compare, …
     answer_type: Mapped[str] = mapped_column(enum(*ANSWER_TYPES, name="answer_type"))  # only "text" is marked
     scheme_kind: Mapped[str] = mapped_column(enum(*SCHEME_KINDS, name="scheme_kind"))
@@ -111,15 +114,22 @@ class SchemePoint(IdMixin, Base):
 
 
 class ExtractionRun(IdMixin, TimestampMixin, Base):
-    """One extracted page, saved as it finishes, so a re-run skips finished pages."""
+    """One extraction request (a question's pages, or its scheme pages), saved as it finishes.
+
+    Reused while `pages` still match the paper's page map, so a re-run makes
+    only missing, failed or changed requests.
+    """
 
     __tablename__ = "extraction_runs"
-    __table_args__ = (sa.UniqueConstraint("paper_id", "kind", "page_no"),)
+    __table_args__ = (sa.UniqueConstraint("paper_id", "kind", "question_number"),)
 
     paper_id: Mapped[int] = mapped_column(sa.ForeignKey("papers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(enum(*PAGE_KINDS, name="extraction_page_kind"))
-    page_no: Mapped[int] = mapped_column(sa.SmallInteger)
+    question_number: Mapped[int] = mapped_column(sa.SmallInteger)
+    pages: Mapped[list[int]] = mapped_column(sa.JSON)  # the pages sent, in order
     status: Mapped[str] = mapped_column(enum(*EXTRACTION_STATUSES, name="extraction_status"))
     result: Mapped[dict | None] = mapped_column(sa.JSON)
     model: Mapped[str] = mapped_column(sa.String(100))
     error: Mapped[str | None] = mapped_column(sa.Text)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow,
+                                                 server_default=sa.func.now())

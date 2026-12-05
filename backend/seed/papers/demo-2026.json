@@ -1,0 +1,88 @@
+{
+  "paper": {
+    "source": "SPM Flow demo", "year": 2026, "paper_code": "4551/2", "section": "A",
+    "total_marks": 7, "question_pdf": "demo-2026.pdf", "scheme_pdf": "demo-2026-scheme.pdf",
+    "ref_prefix": "demo26"
+  },
+  "questions": [{
+    "number": 1,
+    "pages": {"question": [1], "scheme": [1]},
+    "stem": "An athlete runs a 400 m race. Diagram 1 shows the athlete's breathing rate before, during and after the race.",
+    "diagram_description": "Line graph of breathing rate (breaths per minute) against time (minutes). About 15 at rest, rising to about 45 during the race, staying high for several minutes after the race, then falling back to 15.",
+    "sub_questions": [
+      {
+        "label": "a",
+        "prompt": "Name the process that produces lactic acid in the athlete's muscles during the race.",
+        "marks": 1, "task": "name", "answer_type": "text",
+        "topic": {"form": 4, "chapter": 7, "section": "7.3"},
+        "scheme_kind": "exact", "rule": {"type": "all"},
+        "points": [
+          {"id": "P1", "text": "Lactic acid fermentation", "alternatives": ["anaerobic respiration"],
+           "mandatory_terms": [],
+           "hint": "Which process do muscle cells use for energy when oxygen runs short?",
+           "explanation": "When oxygen cannot reach the muscles fast enough, the cells release energy by lactic acid fermentation. Its product is lactic acid."}
+        ],
+        "notes": [{"kind": "reject", "text": "wrong spelling of fermentation", "point_id": "P1"}]
+      },
+      {
+        "label": "b",
+        "prompt": "Explain why the athlete's breathing rate stays high after the race.",
+        "marks": 3, "task": "explain", "answer_type": "text",
+        "topic": {"form": 4, "chapter": 7, "section": "7.3"},
+        "scheme_kind": "sample", "rule": {"type": "any_n", "n": 3},
+        "points": [
+          {"id": "P1", "text": "During the race the muscles use oxygen faster than it is supplied",
+           "hint": "Compare how fast the muscles use oxygen with how fast it reaches them.",
+           "explanation": "During vigorous exercise, the demand for oxygen is higher than the supply. This is where the shortage starts."},
+          {"id": "P2", "text": "The muscles carry out lactic acid fermentation and lactic acid accumulates",
+           "mandatory_terms": ["lactic acid"],
+           "hint": "What builds up in the muscles when they work without enough oxygen?",
+           "explanation": "Without enough oxygen the muscles switch to lactic acid fermentation, so lactic acid accumulates."},
+          {"id": "P3", "text": "The athlete has an oxygen debt",
+           "hint": "Name the oxygen the body still owes after the race.",
+           "explanation": "The extra oxygen needed after exercise is called the oxygen debt."},
+          {"id": "P4", "text": "Extra oxygen is needed to oxidise / break down the lactic acid",
+           "alternatives": ["to repay the oxygen debt by removing lactic acid"],
+           "hint": "What is the extra oxygen used for after the race?",
+           "explanation": "Breathing quickly and deeply after the race supplies the oxygen used to oxidise the lactic acid."}
+        ],
+        "notes": []
+      },
+      {
+        "label": "c",
+        "prompt": "Suggest one way the athlete could delay muscle fatigue. Explain your answer.",
+        "marks": 2, "task": "suggest", "answer_type": "text",
+        "topic": {"form": 4, "chapter": 7, "section": "7.2"},
+        "scheme_kind": "f_plus_p", "rule": {"type": "any_n", "n": 2},
+        "points": [
+          {"id": "F1", "text": "Regular aerobic training",
+           "hint": "Think about what athletes do for months before a race.",
+           "explanation": "Training is the suggestion (F). It earns a mark only with its reason (P)."},
+          {"id": "P1", "text": "Makes the heart and lungs more efficient, so more oxygen reaches the muscles",
+           "pair": "F1",
+           "hint": "How does training change the oxygen supply to the muscles?",
+           "explanation": "The reason must explain how training helps: more oxygen reaches the muscles, so less lactic acid is made."},
+          {"id": "F2", "text": "Warm up before the race",
+           "hint": "What can the athlete do just before the race?",
+           "explanation": "Warming up is a suggestion (F). It needs its reason (P)."},
+          {"id": "P2", "text": "Increases blood flow, so oxygen is delivered to the muscles faster",
+           "pair": "F2",
+           "hint": "What does warming up do to the blood flow to the muscles?",
+           "explanation": "Warming up increases blood flow, so oxygen reaches the muscles sooner."}
+        ],
+        "notes": []
+      },
+      {
+        "label": "d",
+        "prompt": "On Diagram 1, sketch the breathing rate of an untrained person running the same race.",
+        "marks": 1, "task": "sketch", "answer_type": "graph",
+        "topic": {"form": 4, "chapter": 7, "section": "7.2"},
+        "scheme_kind": "exact", "rule": {"type": "all"},
+        "points": [
+          {"id": "P1", "text": "The curve rises higher and takes longer to return to the resting rate"}
+        ],
+        "notes": []
+      }
+    ]
+  }]
+}

@@ -1,0 +1,6 @@
+[
+  {"email": "student@demo.test", "role": "student", "approved": true},
+  {"email": "teacher@demo.test", "role": "teacher", "approved": true},
+  {"email": "pending.teacher@demo.test", "role": "teacher", "approved": false},
+  {"email": "admin@demo.test", "role": "admin", "approved": true}
+]
