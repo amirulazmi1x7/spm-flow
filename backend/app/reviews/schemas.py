@@ -100,3 +100,38 @@ class DecisionRequest(ApiModel):
     comment: str = Field(min_length=1, max_length=1000)
     # Sent to an admin as an accepted wording for this point (pending until approved).
     suggested_wording: str | None = Field(default=None, min_length=1, max_length=WORDING_MAX_LENGTH)
+
+
+# --- admin: accepted wordings ------------------------------------------------------
+
+WordingStatus = Literal["pending", "approved", "rejected"]
+
+
+class WordingPoint(ApiModel):
+    """The scheme point a wording was suggested for, enough for the admin to judge it."""
+
+    scheme_point_id: int
+    code: str  # P4
+    text: str  # the point's printed wording
+    paper: PaperRef
+    question_number: int
+    sub_question_label: str  # "a(iii)"
+    sub_question_prompt: str
+
+
+class AcceptedWordingOut(ApiModel):
+    """A wording a teacher suggested. `wording` is the exact stored text: it starts as student text,
+    so the admin sees it unchanged before approving (render it as plain text)."""
+
+    id: int
+    wording: str
+    status: WordingStatus
+    point: WordingPoint
+    suggested_by_email: str | None
+    review_request_id: int | None
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class WordingDecisionRequest(ApiModel):
+    decision: Literal["approve", "reject"]

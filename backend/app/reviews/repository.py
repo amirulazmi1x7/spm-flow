@@ -4,6 +4,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    AcceptedWording,
     Answer,
     Attempt,
     Paper,
@@ -15,6 +16,7 @@ from app.models import (
     SubQuestion,
     TextbookChunk,
     Topic,
+    User,
 )
 
 # One review request with everything needed to describe its point.
@@ -102,3 +104,43 @@ def passages(db: Session, scheme_point_id: int) -> list[TextbookChunk]:
         .where(SchemePointPage.scheme_point_id == scheme_point_id)
         .order_by(SchemePointPage.rank, TextbookChunk.id)
     ))
+
+
+# One accepted wording with its scheme point and the email of the teacher who suggested it.
+type WordingRow = tuple[AcceptedWording, SchemePoint, SubQuestion, Question, Paper, str | None]
+
+
+def _wording_rows() -> Select:
+    return (
+        select(AcceptedWording, SchemePoint, SubQuestion, Question, Paper, User.email)
+        .join(SchemePoint, SchemePoint.id == AcceptedWording.scheme_point_id)
+        .join(SubQuestion, SubQuestion.id == SchemePoint.sub_question_id)
+        .join(Question, Question.id == SubQuestion.question_id)
+        .join(Paper, Paper.id == Question.paper_id)
+        .outerjoin(User, User.id == AcceptedWording.suggested_by)
+    )
+
+
+def wording_rows(db: Session, status: str) -> list[WordingRow]:
+    """Pending wordings oldest first (a queue); decided ones newest first."""
+    if status == "pending":
+        order = (AcceptedWording.created_at, AcceptedWording.id)
+    else:
+        order = (AcceptedWording.decided_at.desc(), AcceptedWording.id.desc())
+    query = _wording_rows().where(AcceptedWording.status == status).order_by(*order)
+    return [tuple(r) for r in db.execute(query).all()]  # type: ignore[misc]
+
+
+def wording_row(db: Session, wording_id: int) -> WordingRow | None:
+    row = db.execute(_wording_rows().where(AcceptedWording.id == wording_id)).first()
+    return None if row is None else tuple(row)  # type: ignore[return-value]
+
+
+def approved_wordings(db: Session, scheme_point_ids: list[int]) -> list[tuple[int, str]]:
+    if not scheme_point_ids:
+        return []
+    query = (select(AcceptedWording.scheme_point_id, AcceptedWording.wording)
+             .where(AcceptedWording.scheme_point_id.in_(scheme_point_ids),
+                    AcceptedWording.status == "approved")
+             .order_by(AcceptedWording.id))
+    return [(r[0], r[1]) for r in db.execute(query).all()]
