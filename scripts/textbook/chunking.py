@@ -131,8 +131,9 @@ def split_units(header: str, units: list[Unit], count: Count, *, limit: int = MA
     if count(content(header, texts)) <= limit and words <= max_words:
         return [units]
     if len(units) == 1:
-        if units[0].kind == "table":
-            return [units]  # tables are split by rows elsewhere; never inside text
+        if units[0].kind == "table":  # split by rows, header repeated
+            pieces = _table_rows(units[0].text, header, count, limit)
+            return [[Unit(p, units[0].page, "table")] for p in pieces]
         pieces = _sentences(units[0])
         if len(pieces) == 1:
             return [units]
@@ -183,7 +184,16 @@ class Keys:
 def _table_rows(text: str, header: str, count: Count, limit: int) -> list[str]:
     """A Markdown table → pieces that fit, each repeating the table's first row."""
     lines = text.split("\n")
-    head, rows = lines[:2], lines[2:]
+    head = lines[:2]
+
+    def fit(row: str) -> list[str]:  # a row that alone is too long is cut between words
+        words = row.split()
+        if len(words) < 2 or count(content(header, ["\n".join([*head, row])])) <= limit:
+            return [row]
+        half = len(words) // 2
+        return fit(" ".join(words[:half])) + fit(" ".join(words[half:]))
+
+    rows = [piece for row in lines[2:] for piece in fit(row)]
     pieces, current = [], []
     for row in rows:
         trial = "\n".join(head + current + [row])

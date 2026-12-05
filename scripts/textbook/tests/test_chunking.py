@@ -140,3 +140,12 @@ def test_page_baseline_one_chunk_per_page():
     chunks = page_chunks(4, by_page, words, {5: ["7.3.1", "7.4.2"]})
     assert [(c.key, c.section_code) for c in chunks] == [("f4-p005", "7.3"), ("f4-p006", "7.4")]
     assert chunks[0].learning_standards == ["7.3.1", "7.4.2"]
+
+
+def test_table_rows_too_long_alone_are_cut_and_page_tables_split():
+    huge = "| " + " ".join(["cell"] * 300) + " |"
+    table = Unit("\n".join(["| A | B |", "|---|---|", huge]), 1, "table")
+    groups = split_units("H", [table], words, limit=100, max_words=10**9)
+    assert len(groups) > 1
+    assert all(g[0].text.startswith("| A | B |\n|---|---|") for g in groups)
+    assert all(words("H\n\n" + g[0].text) <= 100 for g in groups)
