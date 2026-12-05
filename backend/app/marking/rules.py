@@ -17,6 +17,7 @@ import re
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import product
 
 from app.llm.text import normalise_spacing
 
@@ -38,6 +39,7 @@ MISSPELLED_NOTE = ("Right idea, but a key term is misspelled: write “{term}”
 WRONG_TERM_NOTE = "“{written}” is a different term from “{term}”."
 MANDATORY_NOTE = "This point needs the term “{term}”."
 LENIENT_PAIR_NOTE = "In SPM, this explanation usually needs its matching fact ({fact}) to score."
+STRICT_PAIR_NOTE = "This explanation scores only together with its matching fact ({fact})."
 FACT_ALONE_NOTE = "This point scores only together with its explanation."
 
 
@@ -51,8 +53,13 @@ class PointDecision:
 
 
 def judge_point(*, verdict: str, issue: str, quote: str | None, intended_term: str | None,
-                mandatory_terms: Sequence[str], answer: str) -> PointDecision:
-    """Pass 1: whether one point deserves its mark on its own, from the model's validated judgement."""
+                mandatory_terms: Sequence[str], answer: str,
+                alternatives: Sequence[str] = ()) -> PointDecision:
+    """Pass 1: whether one point deserves its mark on its own, from the model's validated judgement.
+
+    The mandatory terms belong to the point's main wording: an answer that uses one of the point's
+    listed alternatives doesn't need them.
+    """
     if issue == "misspelled_key_term" and intended_term:
         written = confusable_in(quote or "", intended_term)
         if written is not None:
@@ -60,7 +67,9 @@ def judge_point(*, verdict: str, issue: str, quote: str | None, intended_term: s
                                  WRONG_TERM_NOTE.format(written=written, term=intended_term))
         return PointDecision(verdict, issue, intended_term, False, MISSPELLED_NOTE.format(term=intended_term))
     if verdict == "hit" and issue == "none":
-        missing = next((t for t in mandatory_terms if not term_present(t, answer)), None)
+        uses_alternative = any(term_present(alt, answer) for alt in alternatives)
+        missing = None if uses_alternative else next(
+            (t for t in mandatory_terms if not term_present(t, answer)), None)
         if missing is not None:
             return PointDecision("close", "loose_wording", None, False, MANDATORY_NOTE.format(term=missing))
         return PointDecision(verdict, issue, None, True, None)
@@ -80,17 +89,62 @@ def confusable_in(quote: str, intended_term: str) -> str | None:
 
 
 def term_present(term: str, answer: str) -> bool:
-    """A mandatory term appears in the answer as a whole word (a plural -s / -es is allowed).
+    """A reviewed mandatory term appears in the answer.
 
-    A term written with capitals (ATP, TB) must match exactly; an all-lowercase term matches in
-    any case, so "Lactic acid" at the start of a sentence counts.
+    - A printed slash between words is a choice: "hot/soapy water" is "hot water" or "soapy water".
+      A slash next to digits or symbols is kept (units such as mg/dm3).
+    - Ordinary words match in any case, and the last one may take a plural -s / -es: "All" matches
+      "all", "lactic acid" matches "Lactic acids".
+    - Scientific identifiers match exactly, with no plural: "tb" is not "TB", "TB" is not "TBs".
+      See `is_identifier`.
+    - Whole words only: "acid" is not found in "acidic".
     """
-    wanted = normalise_spacing(term)
-    if not wanted:
+    text = normalise_spacing(answer)
+    return any(_term_pattern(option).search(text) for option in _term_options(term))
+
+
+def is_identifier(token: str, *, whole_term: bool) -> bool:
+    """A token whose exact spelling carries meaning: a genotype, allele, symbol or acronym.
+
+    - It contains a digit or a symbol (O2, Na+, Ca2+, CO₂).
+    - It has a capital after its first letter (ATP, DNA, pH, TB, TtBb).
+    - It is a genotype: letters in same-letter pairs, case aside (Tt, tt, AaBb, ttbb).
+    - It is the whole term and at most two letters (tb, Fe).
+    Everything else is an ordinary word, matched in any case.
+    """
+    if any(not (c.isalpha() or c in "'-") for c in token):
         return True
-    flags = 0 if any(c.isupper() for c in wanted) else re.IGNORECASE
-    pattern = rf"(?<![^\W_]){re.escape(wanted)}(?:e?s)?(?![^\W_])"
-    return re.search(pattern, normalise_spacing(answer), flags) is not None
+    if any(c.isupper() for c in token[1:]):
+        return True
+    low = token.lower()
+    if len(low) % 2 == 0 and all(low[i] == low[i + 1] for i in range(0, len(low), 2)):
+        return True
+    return whole_term and len(token) <= 2
+
+
+def _term_options(term: str) -> list[list[str]]:
+    """Every reading of a term, as tokens: each word-only "a/b" token is expanded to its choices."""
+    joined = re.sub(r"(?<=[^\W\d_]) ?/ ?(?=[^\W\d_])", "/", normalise_spacing(term))  # "hot / soapy"
+    tokens = joined.split(" ") if joined else []
+    choices = []
+    for token in tokens:
+        parts = token.split("/")
+        is_choice = len(parts) > 1 and all(part.isalpha() for part in parts)
+        choices.append(parts if is_choice else [token])
+    return [list(option) for option in product(*choices)] if tokens else [[]]
+
+
+def _term_pattern(tokens: Sequence[str]) -> re.Pattern[str]:
+    if not tokens:
+        return re.compile("")  # an empty term is always present
+    pieces = []
+    for i, token in enumerate(tokens):
+        if is_identifier(token, whole_term=len(tokens) == 1):
+            pieces.append(re.escape(token))
+        else:
+            plural = "(?i:e?s)?" if i == len(tokens) - 1 else ""
+            pieces.append(f"(?i:{re.escape(token)}){plural}")
+    return re.compile(rf"(?<![^\W_]){' '.join(pieces)}(?![^\W_])")
 
 
 def apply_pairing(points: Sequence[tuple[str, str | None]], correct: Sequence[bool], *,
@@ -108,10 +162,10 @@ def apply_pairing(points: Sequence[tuple[str, str | None]], correct: Sequence[bo
         fact_correct = fact is not None and correct[fact]
         if fact is not None:
             explanations[fact].append(i)
+        if correct[i] and not fact_correct:
+            notes[i] = (STRICT_PAIR_NOTE if strict else LENIENT_PAIR_NOTE).format(fact=pair)
         if strict:
             awarded[i] = correct[i] and fact_correct
-        elif correct[i] and not fact_correct:
-            notes[i] = LENIENT_PAIR_NOTE.format(fact=pair)
     for fact, its_explanations in explanations.items():
         awarded[fact] = correct[fact] and any(awarded[e] for e in its_explanations)
         if correct[fact] and not awarded[fact]:

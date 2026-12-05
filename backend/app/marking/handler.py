@@ -66,11 +66,19 @@ def _store(db: Session, answer_id: int, sub_question_id: int, result: MarkingRes
     db.execute(delete(PointVerdict).where(PointVerdict.answer_id == answer_id))
     db.add_all(PointVerdict(answer_id=answer_id, scheme_point_id=point_ids[p.code], verdict=p.verdict,
                             issue=p.issue, quote=p.quote, quote_found=p.quote_found,
-                            intended_term=p.intended_term, awarded=p.awarded, note=p.note,
-                            reason=p.reason[:300], model=result.model, prompt_version=result.prompt_version)
+                            intended_term=_fit(p.intended_term, 100), awarded=p.awarded,
+                            note=_fit(p.note, 255), reason=_fit(p.reason, 300) or "",
+                            model=result.model, prompt_version=result.prompt_version)
                for p in result.points)
     db.execute(update(Answer).where(Answer.id == answer_id)
                .values(marking_status="marked", marks_awarded=result.marks_awarded, marked_at=utcnow(),
                        updated_at=Answer.updated_at)
                .execution_options(synchronize_session=False))
     db.flush()
+
+
+def _fit(text: str | None, limit: int) -> str | None:
+    """Cut text to its column (MySQL refuses longer values, which would fail a paid-for result)."""
+    if text is None or len(text) <= limit:
+        return text
+    return text[:limit - 1] + "…"

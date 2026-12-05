@@ -224,7 +224,7 @@ def test_limits_are_applied_before_wrapping():
                for block in prompt.split("<passage ")[1:])
 
 
-def test_mark_all_counts_llm_calls_once_per_sub_question(seeded, ids):
+def test_each_marked_sub_question_is_one_logged_call(seeded, ids):
     with seeded() as db:
         mark_sub_question(db, ids["1a"], "Lactic acid fermentation")
         mark_sub_question(db, ids["1b"], "Lactic acid accumulates")

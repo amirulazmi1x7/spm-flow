@@ -84,7 +84,7 @@ def mark_sub_question(db: Session, sub_question_id: int, answer_text: str, *, mo
         j = judged[point.code]
         decisions.append(judge_point(verdict=j.verdict, issue=j.issue, quote=j.quote,
                                      intended_term=j.intended_term, mandatory_terms=point.mandatory_terms,
-                                     answer=context.answer))
+                                     alternatives=point.alternatives, answer=context.answer))
     pairing = apply_pairing([(p.code, p.pair) for p in context.points], [d.correct for d in decisions])
 
     points = []

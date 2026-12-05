@@ -31,9 +31,11 @@ class PointJudgement(BaseModel):
     point_id: str
     verdict: Literal[VERDICTS]  # type: ignore[valid-type]
     issue: Literal[ISSUES]  # type: ignore[valid-type]
-    quote: str | None = Field(max_length=1000)  # the student's exact words, for hit and close
+    quote: str | None  # the student's exact words, for hit and close (must be found in the answer)
     intended_term: str | None = Field(max_length=100)  # the correct spelling, for misspelled_key_term
-    reason: str = Field(max_length=300)  # one short sentence (the prompt asks for at most 25 words)
+    # One short sentence (the prompt asks for at most 25 words). Not length-checked: a wordy but
+    # correct reply must not cost a retry; the handler cuts it to the column when storing.
+    reason: str
 
 
 class MarkingReply(BaseModel):

@@ -17,9 +17,9 @@ ANSWER = "Lactic acid accumulates in the muscles, so the athlete breathes fast t
 
 
 def judge(verdict="hit", issue="none", quote="Lactic acid accumulates", intended_term=None,
-          mandatory_terms=(), answer=ANSWER):
+          mandatory_terms=(), answer=ANSWER, alternatives=()):
     return judge_point(verdict=verdict, issue=issue, quote=quote, intended_term=intended_term,
-                       mandatory_terms=mandatory_terms, answer=answer)
+                       mandatory_terms=mandatory_terms, answer=answer, alternatives=alternatives)
 
 
 # --- pass 1: one point on its own -----------------------------------------------------------------
@@ -59,17 +59,52 @@ def test_a_hit_missing_a_mandatory_term_is_downgraded_with_the_term_named():
     assert decision.note == "This point needs the term “lactic acid”."
 
 
+def test_an_answer_using_a_listed_alternative_does_not_need_the_main_wordings_terms():
+    # Point "Lactic acid accumulates" (mandatory "lactic acid"), alternative "lactate builds up".
+    answer = "Lactate builds up in the muscles."
+    decision = judge("hit", "none", quote="Lactate builds up", mandatory_terms=["lactic acid"],
+                     alternatives=["lactate builds up"], answer=answer)
+    assert decision.correct and decision.note is None
+
+
 def test_a_hit_with_its_mandatory_terms_is_correct():
     assert judge(mandatory_terms=["lactic acid", "oxygen debt"]).correct
 
 
-def test_mandatory_terms_keep_meaningful_case():
-    assert term_present("lactic acid", "Lactic Acid builds up")  # lowercase term: any case
-    assert term_present("ATP", "less ATP is made")
-    assert not term_present("ATP", "less atp is made")  # capitals in the scheme are meaningful
-    assert not term_present("TB", "genotype tb")
-    assert term_present("alveolus", "the alveoluses")  # plural allowed
-    assert not term_present("acid", "it is acidic")  # whole words only
+@pytest.mark.parametrize("term,answer,present", [
+    # Printed slash choices (Kedah 8(c) requires "hot/soapy water").
+    ("hot/soapy water", "Wash utensils with hot water.", True),
+    ("hot/soapy water", "Wash them in SOAPY water.", True),
+    ("hot/soapy water", "Wash them in cold water.", False),
+    ("hot / soapy water", "Wash them in soapy water.", True),  # printed with spaces
+    ("hot/soapy water", "Wash them in hot/soapy water.", True),  # copying the slash still counts
+    ("mg/dm3", "about 5 mg/dm3", True),  # a unit's slash is not a choice
+    ("mg/dm3", "about 5 mg", False),
+    # Ordinary words: any case, plural allowed (KL 5(b)(ii) requires "All").
+    ("All", "all of the offspring are tall", True),
+    ("lactic acid", "Lactic Acids build up", True),
+    ("Kuala Lumpur", "in kuala lumpur", True),
+    ("acid", "it is acidic", False),  # whole words only
+    # Scientific identifiers: exact, no plural.
+    ("tb", "the gamete is TB", False),
+    ("tb", "the gamete is tb.", True),
+    ("TB", "two TBs", False),
+    ("TB", "the gamete is TB", True),
+    ("Tt", "genotype tt", False),
+    ("TtBb", "genotype ttbb", False),
+    ("Na+", "Na ions", False),
+    ("Na+", "Na+ ions move", True),
+    ("ATP", "less atp", False),
+    ("ATP", "less ATP is made", True),
+])
+def test_mandatory_term_matching(term, answer, present):
+    assert term_present(term, answer) is present
+
+
+def test_a_slash_choice_satisfies_a_claimed_hit():
+    answer = "Wash utensils with hot water."
+    decision = judge(quote="Wash utensils with hot water", mandatory_terms=["hot/soapy water"], answer=answer)
+    assert decision.correct
 
 
 # --- pass 2: F + P pairing --------------------------------------------------------------------
@@ -98,8 +133,10 @@ def test_lenient_pairing_counts_an_explanation_without_its_fact_with_a_note():
     assert result[1][1] == "In SPM, this explanation usually needs its matching fact (F1) to score."
 
 
-def test_strict_pairing_needs_the_fact():
-    assert awarded(apply_pairing(FP, [False, True, False, False], strict=True)) == [False] * 4
+def test_strict_pairing_needs_the_fact_and_says_so():
+    result = apply_pairing(FP, [False, True, False, False], strict=True)
+    assert awarded(result) == [False] * 4
+    assert result[1][1] == "This explanation scores only together with its matching fact (F1)."
     assert awarded(apply_pairing(FP, [True, True, False, False], strict=True)) == [True, True, False, False]
 
 

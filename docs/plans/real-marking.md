@@ -52,13 +52,16 @@ mark_sub_question(db, sub_question_id, answer_text, *, model=None, gateway=None,
              "verdict": "hit" | "close" | "miss",
              "issue": none | absent | loose_wording | missing_qualifier | wrong_term |
                       misspelled_key_term | incorrect | contradiction | rejected_wording,
-             "quote": string | null,          (≤ 1000 characters)
-             "intended_term": string | null,  (≤ 100)
-             "reason": string}]}              (≤ 300; the prompt asks for ≤ 25 words)
+             "quote": string | null,          (must be found in the answer)
+             "intended_term": string | null,  (≤ 100, the column's size)
+             "reason": string}]}              (the prompt asks for ≤ 25 words)
 ```
 
 `point_id` is an enum of the requested codes, so Vertex's constrained decoding can only return
-those. A validator on the whole reply then rejects:
+those. Free text (quote, reason) has no length check, so a wordy but correct reply never costs a
+retry; the handler cuts `reason` (300) and `note` (255) to their columns when storing, because
+MySQL refuses longer values and the paid-for result would be lost. A validator on the whole reply
+then rejects:
 
 | Check | Rejected |
 |---|---|
@@ -87,8 +90,9 @@ and 5xx. **A normal marking attempt makes at most two gateway calls.** When the 
 it raises `LlmError`; the handler turns it into `GiveUp`, and the worker fails the job at once
 (`queue.fail(..., final=True)`), so the answer becomes `failed` and polling stops. Job retries
 remain for crashes and expired leases: a worker that dies mid-call is reclaimed and the next
-attempt makes up to two more calls, so two paid calls per Mark click is the normal case, not an
-absolute limit (worst case `max_attempts` × 2 = 6). Both `finish` and the final `fail` keep the
+attempt makes up to two more calls. Any other exception (a database error while storing, a bug)
+also re-runs the attempt. So two paid calls per Mark click is the normal case, not an absolute
+limit (worst case `max_attempts` × 2 = 6). Both `finish` and the final `fail` keep the
 lease-token and expiry check (`_still_mine`).
 
 ## Scoring rules (`marking/rules.py`, pure functions)
@@ -100,13 +104,24 @@ Applied in two passes, so strict pairing can't loop.
 1. `misspelled_key_term`: if the quote contains a known confusable real term for the intended term
    (e.g. glycogen for glucagon, meiosis for mitosis; a short fixed list in `rules.py`), it becomes
    `miss` / `wrong_term`, not awarded, note "“glycogen” is a different term from “glucagon”."
+   The quote is kept as the evidence for the reclassification (the only miss with a quote).
    Otherwise it stays as returned, not awarded, note "Right idea, but a key term is misspelled:
    write “glycolysis”. Misspelled key terms do not score."
-2. `hit` with issue `none`: every reviewed mandatory term of the point must appear in the answer.
-   A term with capitals (`ATP`, `TB`) must match exactly; an all-lowercase term matches in any case
-   (`Lactic acid` at the start of a sentence); word boundaries apply; a plural `s`/`es` is allowed.
+2. `hit` with issue `none`: every reviewed mandatory term of the point must appear in the answer,
+   unless the answer uses one of the point's listed alternatives (the terms belong to the main
+   wording). Matching (`term_present`):
+   - A printed slash between words is a choice: "hot/soapy water" is "hot water" or "soapy water"
+     (Kedah 8(c)). A slash next to digits or symbols stays literal (`mg/dm3`).
+   - Ordinary words match in any case, and the last word may take a plural `s`/`es`: `All` matches
+     "all" (KL 5(b)(ii)); "lactic acid" matches "Lactic acids".
+   - Scientific identifiers match exactly with no plural (`is_identifier`): a token with a digit
+     or symbol (`O2`, `Na+`), a capital after its first letter (`ATP`, `TB`, `TtBb`), a genotype
+     of same-letter pairs (`Tt`, `ttbb`), or a whole term of at most two letters (`tb`, `Fe`). So
+     `tb` is not `TB`, `TB` is not `TBs`, `ATP` is not `atp`.
+   - Whole words only ("acid" is not in "acidic").
    If a term is missing, the point becomes `close` / `loose_wording`, not awarded, note "This point
-   needs the term “lactic acid”."; the quote is kept. Otherwise the point is correct.
+   needs the term “lactic acid”."; the quote is kept. Otherwise the point is correct. The check can
+   only remove a mark the model gave, never add one.
 3. Everything else is not correct.
 
 **Pass 2, pairing** (`apply_pairing`), using only the stored `pair` links (an explanation's
@@ -114,7 +129,8 @@ Applied in two passes, so strict pairing can't loop.
 
 - An explanation (a point with `pair`): lenient (`FP_PAIRING_STRICT = False`) it is awarded when
   correct; if its fact is not correct it gets the note "In SPM, this explanation usually needs its
-  matching fact (F1) to score." Strict: awarded only when it and its fact are correct.
+  matching fact (F1) to score." Strict: awarded only when it and its fact are correct; otherwise
+  the note "This explanation scores only together with its matching fact (F1)."
 - A fact (a point some explanation names): awarded only when it is correct **and** at least one
   of its explanations is awarded. A correct fact left without one gets the note "This point
   scores only together with its explanation."
@@ -187,8 +203,11 @@ Failures are injected only in tests (`mock_reply=` or `gateway=`).
 ## Tests
 
 - `rules.py`: quote check (case, symbols, `TB`/`tb` regression, boundaries, spacing), misspelled
-  key term, confusable → wrong term, mandatory term missing despite `hit`, lenient and strict
-  pairing, a fact without an awarded explanation, `count_marks`.
+  key term, confusable → wrong term, mandatory term missing despite `hit`, mandatory-term
+  matching (slash choices, ordinary words in any case, identifiers exact: `tb`/`TB`, `TB`/`TBs`,
+  `All`/`all`), an alternative waiving the terms, lenient and strict pairing, a fact without an
+  awarded explanation, `count_marks`.
+- Storage: a note longer than its column is cut, not fatal (MySQL refuses it).
 - `schemas.py` (raw JSON): valid; invalid JSON; missing, duplicate and unknown point; each
   inconsistent field combination; quote not in the answer.
 - `build_prompt`: student text only inside its wrapper; a planted `</Student_Answer >` can't

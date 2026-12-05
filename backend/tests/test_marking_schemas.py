@@ -109,13 +109,19 @@ def test_unknown_point_ids_are_outside_the_schema_sent_to_the_model():
     miss("P1", "loose_wording"),
     point("P1", "close", "misspelled_key_term", intended_term=None),
     point("P1", "hit", "none", intended_term="lactic acid"),
-    point("P1", reason="x" * 301),
     {**point("P1"), "marks": 1},  # the model gives no marks
 ], ids=["hit-issue", "close-issue", "miss-quote", "hit-no-quote", "close-blank-quote", "miss-issue",
-        "misspelled-no-term", "term-without-misspelling", "long-reason", "extra-field"])
+        "misspelled-no-term", "term-without-misspelling", "extra-field"])
 def test_inconsistent_fields_are_rejected(bad):
     with pytest.raises(ValidationError):
         validate([bad, miss("P2")])
+
+
+def test_a_wordy_reason_or_long_quote_is_not_a_reason_to_retry():
+    long_answer = "lactic acid accumulates " * 60
+    wordy = point("P1", quote=long_answer.strip(), reason="word " * 80)
+    reply = validate([wordy, miss("P2")], answer=long_answer)
+    assert len(reply.points[0].reason) > 300 and len(reply.points[0].quote) > 1000
 
 
 def test_a_quote_that_is_not_in_the_answer_is_rejected():

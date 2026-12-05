@@ -222,3 +222,50 @@ def test_the_usage_log_records_the_student_but_the_job_holds_no_answer_text(seed
         (user_id,) = db.execute(select(LlmCall.user_id)).one()
         assert user_id == db.get_one(Attempt, attempt).student_id
         assert db.get_one(Job, marked["job_id"]).payload == {"answer_id": marked["answer_id"]}
+
+
+def test_a_note_longer_than_its_column_is_cut_not_fatal(seeded, ids, sign_in):
+    # MySQL refuses a value longer than point_verdicts.note (255): the result must still be stored.
+    from app.models import PointVerdict, SchemePoint
+
+    with seeded() as db:
+        p2 = db.scalar(select(SchemePoint).where(SchemePoint.sub_question_id == ids["1b"],
+                                                 SchemePoint.code == "P2"))
+        p2.mandatory_terms = ["very long mandatory term " * 12]
+        db.commit()
+    client = sign_in()
+    attempt = client.post("/api/attempts", json={"paper_id": ids["paper"]}).json()["id"]
+    body = {"body": "The muscles carry out fermentation."}
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1b']}", json=body)
+    marked = client.post(f"/api/attempts/{attempt}/sub-questions/{ids['1b']}/mark").json()
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler()})
+    with seeded() as db:
+        verdicts = db.scalars(select(PointVerdict).where(PointVerdict.answer_id == marked["answer_id"]))
+        notes = [v.note for v in verdicts]
+    assert any(n and len(n) == 255 and n.endswith("…") for n in notes)
+
+
+def test_the_prompt_carries_no_student_identity(seeded, ids, queued):
+    from decimal import Decimal
+
+    from app.core.config import Settings
+    from app.llm import LlmGateway, LlmResult
+
+    prompts = []
+
+    class Recording(LlmGateway):
+        def generate(self, purpose, prompt, response_schema, **kw):
+            prompts.append(prompt + kw["system_instruction"])
+            data = response_schema.model_validate(kw["mock_response"])
+            return LlmResult(data, "mock", 0, 0, Decimal(0))
+
+    marker = partial(mark_sub_question, gateway=Recording(Settings(model_provider="mock"), seeded))
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=marker)})
+    (prompt,) = prompts
+    with seeded() as db:
+        from app.models import User
+        student = db.scalar(select(User).where(User.email == "student@demo.test"))
+        identity = [student.email, f"student {student.id}", f"user_id {student.id}"]
+    assert "Lactic acid fermentation" in prompt
+    assert not any(value in prompt for value in identity)
