@@ -27,8 +27,8 @@ class AskResponse(ApiModel):
 
 
 class StudyPages(ApiModel):
-    """The textbook pages for a sub-question's topic: no scheme, no model call."""
+    """The textbook pages for a sub-question, best first (at most 8): no scheme, no model call."""
 
     sub_question_id: int
-    topic: TopicOut
-    pages: list[TextbookPageRef]
+    topic: TopicOut | None  # null when the sub-question has no topic
+    pages: list[TextbookPageRef]  # empty when no page is known

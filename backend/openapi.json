@@ -1945,6 +1945,7 @@
           "ask"
         ],
         "summary": "Get Study Pages",
+        "description": "Textbook pages to read before answering, best first. 404 if the paper isn't published.",
         "operationId": "get_study_pages",
         "parameters": [
           {
@@ -3742,7 +3743,14 @@
             "title": "Sub Question Id"
           },
           "topic": {
-            "$ref": "#/components/schemas/TopicOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pages": {
             "items": {
@@ -3760,7 +3768,7 @@
           "pages"
         ],
         "title": "StudyPages",
-        "description": "The textbook pages for a sub-question's topic: no scheme, no model call."
+        "description": "The textbook pages for a sub-question, best first (at most 8): no scheme, no model call."
       },
       "SubQuestionOut": {
         "properties": {

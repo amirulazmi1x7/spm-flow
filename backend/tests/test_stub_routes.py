@@ -53,7 +53,6 @@ STUDENT_GETS = [
     "/api/papers/1",
     "/api/verdicts/5001/scheme-point",
     "/api/verdicts/5004/explanation",
-    "/api/sub-questions/23/study-pages",
     "/api/attempts/101/summary",
     "/api/me/summary",
 ]
