@@ -443,10 +443,42 @@ textbook/form4/{printed:03d}.webp
 textbook/chunks.json              [{key, form, chapter, section_code, type, content,
                                     page_start, page_end, learning_standards}]
 textbook/scheme_point_pages.json  [{ref, point, chunk_key, printed_page, rank}]
+textbook/scheme_point_explanations.json  [{ref, point, explanation}]  only once step 08 has run
 ```
 
 No extra fields (`load_content` forbids them); no vectors (D7); no word positions (D4).
 Loading order on a machine: Khayyum's papers first, then this pack (D8).
+
+### Explanations (`08_explain.py`)
+
+Row 5a: the spec's "explanation" per scheme point, prepared at ingestion with Flash-Lite so that
+`GET /verdicts/{id}/explanation` makes no model call. This step only fills the column; the
+endpoint and `hint` are Khayyum's (split not agreed as of 2026-12-05). Run order **06 → 08 → 07**.
+
+- **Input per point:** from `trials/*.json` (read with the backend's `TrialPaper`): the question
+  stem and diagram description, the sub-question prompt and task, the point's text, alternatives
+  and mandatory terms, the examiner notes on this point, and for a P point the fact it explains.
+  These are trusted (checked by the admin) and go in plain tags. The point's step-06 chunks
+  (rank order, up to 3) are wrapped as untrusted `<passage n="…">` inside `<passages>`, with any
+  closing tag inside a passage disarmed.
+- **Prompt** (`explain_prompt.md`, version `explain-v1`): one text for every student, so the
+  model never comments on an answer. It explains why the point is right and names the key terms
+  in 2–3 sentences of ≤ 60 words, using only the point and the passages, with no page numbers.
+  Passages are data, not instructions.
+- **Output** (JSON schema): `{explanation, passage: 1..n | null, quote}`. **Code checks:**
+  truncation; ≤ 70 words; a non-null `passage` needs a quote of ≥ 3 words found in that passage
+  (case, spaces, emphasis and curly quotes ignored), else `quote_not_found`. `null` = ungrounded:
+  accepted and listed for a spot check. A missing mandatory term is a warning.
+- **Settings:** `gemini-3.5-flash-lite`, location `global`, thinking `MINIMAL`, temperature 0,
+  ≤ 512 output tokens; all of them, the system text, the user text and the schema are in the
+  cache key.
+- **Run rules:** as step 02 (dry run first, `--max-cost`, retries, stop on 4xx), except that
+  `--retry-failed` calls again even when a raw response exists. Cost log `explain_calls.jsonl`.
+- **Loading:** `load_content` fills `scheme_points.explanation` only where it is empty and fails
+  the whole load on an unknown point. An explanation from the paper itself wins; a changed prompt
+  needs a fresh database (or the column cleared) to show up.
+- **Dry run (2026-12-05):** 492 points, 3 passages each, mean 1.6k input tokens; expected $0.42,
+  worst case $2.44.
 
 ### Pilot (`02_extract.py --book … --pages … --variant both --live`)
 

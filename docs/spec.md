@@ -454,7 +454,9 @@ The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
     for a fixed value, a required term or a fixed set of answers. "Contoh
     jawapan" is an optional clue, not a rule. The reviewer can change it.
   - **Explanations per scheme point:** prepared at ingestion with
-    Flash-Lite. Prompt: **Open**.
+    Flash-Lite, grounded in the point's linked textbook chunks (wrapped as
+    untrusted); prompt and checks in
+    [Textbook ingestion, "Explanations"](plans/textbook-ingestion.md).
 
 - **Tools the model can call, if any, and what each may do:** none. The model
   only returns structured output; code loads all context from the database.
@@ -583,7 +585,6 @@ The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
 - Endpoints to trim from the API table.
 - Exact framework and database versions.
 - How a teacher decision becomes an evaluation case.
-- Prompt for explanations.
 - Confirm nobody relies on Redis/RQ from P4.
 
 ## Changes since the first version

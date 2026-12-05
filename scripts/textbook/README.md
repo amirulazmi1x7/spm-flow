@@ -109,7 +109,32 @@ Run them in this order: 05 reads 06's output.
   `textbook/scheme_point_pages.json` (no scores). Exit code 1 if a kept page has no image.
   On a machine, load the trial papers first, then the pack
   (`python -m app.ingestion.load_content <pack>`); the app fills the chunk embeddings itself
-  (`python -m app.retrieval.index`).
+  (`python -m app.retrieval.index`). With step 08's `explanations.jsonl` present, 07 also
+  writes `textbook/scheme_point_explanations.json`.
+
+### Step 08: explanations per scheme point (billed, Flash-Lite)
+
+Run after 06, then rerun 07: **06 → 08 → 07**.
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 08 | `scripts/textbook/.venv/Scripts/python scripts/textbook/08_explain.py --dry-run` | no | nothing |
+| 08 | same with `--live --limit 10` (a sample), then `--live --max-cost 3` | Vertex AI | `content/textbook-work/explanations/`, `explain_calls.jsonl`, `explanations.jsonl` |
+
+- One `gemini-3.5-flash-lite` call per scheme point of `trials/*.json`, with the point's question,
+  sub-question, alternatives, mandatory terms, its examiner notes, the fact it explains (F + P),
+  and its step-06 chunks as untrusted `<passage>`s. Prompt: `explain_prompt.md` (bump
+  `PROMPT_VERSION` in `explain.py` with every edit).
+- Code checks each answer: at most 70 words; the `quote` must be in the passage the model names
+  (else `quote_not_found`); `passage: null` is accepted as **ungrounded** and listed at the end.
+  A missing mandatory term is a warning in the result file.
+- `--dry-run` prints the number of calls and the expected and worst-case cost; `--show-prompt`
+  prints one full request. Sign-in, project, retries and the 4xx stop are as in step 02.
+- **Resumable** per point and cache key; `--retry-failed` calls failed points again (unlike 02,
+  no need to move raw files aside). The cost log is `explain_calls.jsonl` (no text), separate
+  from step 02's so the QA report's cost table is unchanged.
+- `load_content` fills `scheme_points.explanation` only where it is empty: after a prompt
+  change, already-loaded databases keep the old text.
 
 ## Tests
 
