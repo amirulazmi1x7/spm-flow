@@ -84,6 +84,33 @@ as they are built.
 - Queries must be embedded with the same model and its query prefix
   (`Represent this sentence for searching relevant passages: `).
 
+### Steps 06, 05 and 07: links, QA report, content pack (free, no model calls)
+
+Run them in this order: 05 reads 06's output.
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 06 | `scripts/textbook/.venv/Scripts/python scripts/textbook/06_link_scheme_points.py` | first run only (model download) | `content/textbook-work/links.jsonl` |
+| 05 | `scripts/textbook/.venv/Scripts/python scripts/textbook/05_qa_report.py` | first run only | `content/textbook-work/report.md` |
+| 07 | `scripts/textbook/.venv/Scripts/python scripts/textbook/07_pack.py` | no | `content/pack/` |
+
+- **06** links every point of `trials/scheme-points.csv` to its top 3 chunks with the app's own
+  `search()` (`backend/app/retrieval/search.py`, imported by path; same model and query
+  prefix). The query is the point text alone; no chapter filter. Rows:
+  `{ref, point, chunk_key, printed_page, rank, score, cosine}`; `printed_page` is the chunk's
+  `page_start`. `score` is the fused rank score (only comparable within one point), `cosine`
+  the plain similarity used by 05. Exit code 1 if a point gets no link.
+- **05** writes the spec's checks to `report.md`: pages and cost per chapter, chunks per chapter,
+  stray questions, label counts, sections without chunks, key terms, weak-support points (best
+  cosine below `qa.WEAK_COSINE`) and the Q1 check (dropped activity and feature blocks embedded
+  in memory). It names chunks by key and page, never their text. `--no-embed` skips Q1.
+- **07** rebuilds `content/pack/textbook/` from scratch: `topics.json`, `textbook/pages.json`
+  with the viewer images, `textbook/chunks.json` (no vectors) and
+  `textbook/scheme_point_pages.json` (no scores). Exit code 1 if a kept page has no image.
+  On a machine, load the trial papers first, then the pack
+  (`python -m app.ingestion.load_content <pack>`); the app fills the chunk embeddings itself
+  (`python -m app.retrieval.index`).
+
 ## Tests
 
 ```powershell
