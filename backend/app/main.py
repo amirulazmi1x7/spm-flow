@@ -12,6 +12,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
 from app.ask.routes import router as ask_router
+from app.auth.admin_routes import router as admin_users_router
 from app.auth.routes import router as auth_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -24,6 +25,7 @@ from app.summary.routes import router as summary_router
 
 FEATURE_ROUTERS: list[APIRouter] = [
     auth_router,
+    admin_users_router,
     papers_router,
     practice_router,
     summary_router,
