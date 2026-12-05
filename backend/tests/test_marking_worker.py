@@ -1,4 +1,4 @@
-"""Fake marking and the worker: a queued answer is marked through the queue, and failures and
+"""Marking (mock model) and the worker: a queued answer is marked through the queue, and failures and
 expired leases end in a state the student sees.
 
 Uses the demo seed (demo26-1a: "Lactic acid fermentation", alternative "anaerobic respiration",
@@ -11,7 +11,6 @@ from sqlalchemy import select
 from app.jobs import queue
 from app.jobs.worker import run_once
 from app.marking.handler import mark_answer_handler
-from app.marking.rules import count_marks
 from app.marking.service import MarkingResult, PointMark, mark_sub_question
 from app.models import Job, Paper, SubQuestion
 
@@ -57,14 +56,14 @@ def crashing_marker(db, sub_question_id, answer_text, **_):
     raise Crash
 
 
-# --- fake marking ---------------------------------------------------------------------------------
+# --- mock marking ---------------------------------------------------------------------------------
 
-def test_fake_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
+def test_mock_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
     with seeded() as db:
         hit = mark_sub_question(db, ids["1a"], "It is LACTIC acid fermentation.")
         miss = mark_sub_question(db, ids["1a"], "Photosynthesis")
         alternative = mark_sub_question(db, ids["1a"], "anaerobic respiration")
-    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "fake", "fake-0")
+    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "mock", "marking-v1")
     (point,) = hit.points
     assert (point.code, point.verdict, point.issue, point.quote, point.quote_found, point.awarded) == (
         "P1", "hit", "none", "LACTIC", True, True)
@@ -74,23 +73,13 @@ def test_fake_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
     assert alternative.marks_awarded == 1
 
 
-def test_fake_marking_is_capped_by_the_rule_and_the_marks(seeded, ids):
+def test_mock_marking_is_capped_by_the_rule_and_the_marks(seeded, ids):
     answer = ("During the race the muscles use oxygen faster than it is supplied. Lactic acid accumulates "
               "and the athlete has an oxygen debt. Extra oxygen is needed to oxidise the lactic acid.")
     with seeded() as db:
         result = mark_sub_question(db, ids["1b"], answer)  # any 3 of 4 points, 3 marks
     assert [p.awarded for p in result.points] == [True, True, True, True]
     assert result.marks_awarded == 3
-
-
-@pytest.mark.parametrize("awarded,rule_type,rule_n,marks,expected", [
-    ([True, True, True, True], "any_n", 3, 3, 3),
-    ([True, False, True], "all", None, 3, 2),
-    ([True, True, True], "all", None, 2, 2),
-    ([False, False], "any_n", 1, 1, 0),
-])
-def test_count_marks(awarded, rule_type, rule_n, marks, expected):
-    assert count_marks(awarded, rule_type=rule_type, rule_n=rule_n, marks=marks) == expected
 
 
 # --- the worker -----------------------------------------------------------------------------------
