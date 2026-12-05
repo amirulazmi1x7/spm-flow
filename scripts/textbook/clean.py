@@ -115,7 +115,7 @@ def continues(previous: str, following: str) -> bool:
 
 def _cells(block: Block) -> list[str]:
     if " | " in block.text:
-        return [_tidy(part) for part in block.text.split(" | ")]
+        return [_tidy(part) for part in block.text.split(" | ") if _tidy(part)] or [""]
     return [_tidy(block.text)]
 
 
@@ -175,7 +175,10 @@ def page_items(blocks: list[Block], keep: set[str], known_compounds: set[str] = 
             else:
                 inner.append(block.id)
         elif block.label == "heading":
-            items.append(Item("heading", _tidy(text), [block.id]))
+            title, body = split_heading(block.text, known_compounds)
+            items.append(Item("heading", title, [block.id]))
+            if body:
+                items.append(Item("paragraph", body, [block.id]))
         else:
             previous = items[-1] if items else None
             if previous and previous.kind == "paragraph" and continues(previous.text, text):
@@ -187,13 +190,36 @@ def page_items(blocks: list[Block], keep: set[str], known_compounds: set[str] = 
     return items, inner
 
 
+def split_heading(text: str, known_compounds: set[str] = frozenset()) -> tuple[str, str]:
+    """A heading block sometimes runs on into body text ("7.3 Widgets
+Widgets are …. "): the
+    first line stays the heading and the rest becomes a paragraph when it holds a sentence
+    (8+ words with a full stop). Otherwise the lines are one wrapped heading."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    rest = join_lines("\n".join(lines[1:]), known_compounds)
+    if len(rest.split()) >= 8 and "." in rest:
+        return _tidy(lines[0]), rest
+    return _tidy(join_lines(text, known_compounds)), ""
+
+
+def _letters(text: str) -> str:
+    return "".join(c for c in text.lower() if c.isalpha())
+
+
 def starts_section(text: str, code: str, title: str) -> bool:
     """A heading that opens section `code`: starts with the code as a whole token ("13.2", not
-    "13.2.1"), or is the section's title (garble-tolerant)."""
+    "13.2.1"), or is the section's title: garble-tolerant, or the same letters but for a short
+    ending ("Enzyme" for "Enzymes")."""
     head = text.strip()[: len(code) + 2]
     if has_word(head, code):
         return True
-    return len(text) <= len(title) + 20 and find_phrase(text, title) is not None
+    if len(text) > len(title) + 20:
+        return False
+    if find_phrase(text, title) is not None:
+        return True
+    got, want = _letters(text), _letters(title)
+    shorter, longer = sorted((got, want), key=len)
+    return bool(shorter) and longer.startswith(shorter) and len(shorter) >= 0.8 * len(longer)
 
 
 def assign_sections(items: list[Item], sections: list[tuple[str, str]]) -> tuple[list[str], list[str]]:

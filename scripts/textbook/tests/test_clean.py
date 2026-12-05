@@ -11,6 +11,7 @@ from clean import (
     own_heading,
     page_blocks,
     page_items,
+    split_heading,
     starts_section,
     table_markdown,
 )
@@ -134,3 +135,15 @@ def test_figures_skip_decorative_and_collect_inner_text():
     assert len(got) == 1
     assert got[0].number == "Figure 7.2" and got[0].labels == ["axle"]
     assert got[0].inner_text == ["axle", "rim"]
+
+
+def test_title_match_tolerates_a_plural_ending_but_not_a_different_word():
+    assert starts_section("Widget", "7.3", "Widgets")
+    assert not starts_section("Wid", "7.3", "Widgets")
+
+
+def test_heading_running_into_body_text_is_split():
+    assert split_heading("7.3 Widgets\nWidgets are round and they spin all day long.") == (
+        "7.3 Widgets", "Widgets are round and they spin all day long.")
+    assert split_heading("The effects of long\nwidget names") == (
+        "The effects of long widget names", "")
