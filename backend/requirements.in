@@ -1,5 +1,5 @@
 # Direct dependencies. requirements.txt is generated from this file:
-#   uv pip compile requirements.in -o requirements.txt --python-version 3.12
+#   uv pip compile requirements.in -o requirements.txt --python-version 3.12 --python-platform linux
 fastapi
 uvicorn[standard]
 pydantic
@@ -11,4 +11,6 @@ alembic
 google-genai          # Gemini on Vertex AI (llm/ only)
 argon2-cffi           # password hashing (auth/)
 httpx                 # FastAPI TestClient
+fastembed==0.9.1      # bge-small-en-v1.5 for retrieval/; same pin as scripts/textbook (spec D7)
+numpy==2.5.5          # retrieval/ vectors; same pin as scripts/textbook
 pytest
