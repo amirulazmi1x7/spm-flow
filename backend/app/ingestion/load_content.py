@@ -16,12 +16,14 @@ Pack layout (every file optional except where a paper needs its pages):
     textbook/chunks.json        [{key, form, chapter, section_code, type, content,
                                   page_start, page_end, learning_standards}]
     textbook/scheme_point_pages.json   [{ref, point, chunk_key, printed_page, rank}]
+    textbook/scheme_point_explanations.json   [{ref, point, explanation}]   (scripts/textbook step 08)
 
 What counts as already loaded: a topic by (form, section_code) (its titles
 are updated, the only thing ever changed); an account
 by email; a paper by (source, year, paper_code, section); a textbook page by
 (form, printed_page); a chunk by (form, page_start, content); a link by
-(scheme point, chunk). Chunk keys only connect the files of one pack.
+(scheme point, chunk); an explanation when the point already has one (it is
+only filled in, never replaced). Chunk keys only connect the files of one pack.
 """
 
 import argparse
@@ -105,6 +107,12 @@ class LinkRow(_Row):
     chunk_key: str
     printed_page: int
     rank: int
+
+
+class ExplanationRow(_Row):
+    ref: str  # sub-question ref
+    point: str  # point code
+    explanation: str = Field(min_length=1, max_length=1000)
 
 
 @dataclass
@@ -272,6 +280,21 @@ def load_textbook(db: Session, pack: Path, report: Report) -> None:
     db.flush()
 
 
+def load_explanations(db: Session, pack: Path, report: Report) -> None:
+    """Fill scheme_points.explanation where it is empty; an explanation already there (from the
+    paper or an earlier pack) is kept."""
+    for row in _read(pack / "textbook" / "scheme_point_explanations.json", ExplanationRow):
+        point = db.scalar(select(SchemePoint).join(SubQuestion)
+                          .where(SubQuestion.ref == row.ref, SchemePoint.code == row.point))
+        if point is None:
+            raise ValueError(f"scheme_point_explanations: no point {row.ref} {row.point}")
+        empty = point.explanation is None
+        if empty:
+            point.explanation = row.explanation
+        report.count("explanations", loaded=empty)
+    db.flush()
+
+
 # --- whole pack -----------------------------------------------------------------------------
 
 def load_content(db: Session, pack: Path, *, demo_password: str | None = None) -> Report:
@@ -285,6 +308,7 @@ def load_content(db: Session, pack: Path, *, demo_password: str | None = None) -
         for paper_file in sorted((pack / "papers").glob("*.json")):
             load_paper(db, paper_file, report)
         load_textbook(db, pack, report)
+        load_explanations(db, pack, report)
         db.commit()
     except Exception:
         db.rollback()
