@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import CurrentUser
 from app.core.errors import Conflict, NotFound
 from app.core.schemas import PaperRef, TopicOut
+from app.marking.rules import count_marks
 from app.models import AcceptedWording, Answer, ReviewRequest, SubQuestion
 from app.models.base import utcnow
 from app.reviews import repository as repo
@@ -93,25 +94,15 @@ def decide(db: Session, teacher: CurrentUser, request_id: int, body: DecisionReq
 
 
 def recount_marks(db: Session, answer: Answer, sub: SubQuestion) -> int:
-    """The answer's marks, counting points the AI awarded plus points a teacher awarded on review."""
+    """The answer's marks, counting points the AI awarded plus points a teacher awarded on review.
+
+    Each point counts once, with the same caps as marking (`marking.rules.count_marks`). F + P
+    pairing is not re-run: a teacher's award of an explanation doesn't make its fact count.
+    """
     teacher_awarded = repo.awarded_review_verdict_ids(db, answer.id)
     counted = [verdict is not None and (verdict.awarded or verdict.id in teacher_awarded)
                for _point, verdict in repo.points_with_verdicts(db, answer)]
-    return _count_marks(counted, rule_type=sub.rule_type, rule_n=sub.rule_n, marks=sub.marks)
-
-
-def _count_marks(awarded: list[bool], *, rule_type: str, rule_n: int | None, marks: int | None) -> int:
-    """Same rule as `count_marks` in marking/rules.py (Khayyum, on `skeleton/demo-seed`, not on main yet).
-
-    TODO(hazim): import `app.marking.rules.count_marks` instead once that branch is merged,
-    so marking and reviews can never count differently.
-    """
-    total = sum(1 for a in awarded if a)
-    if rule_type == "any_n" and rule_n is not None:
-        total = min(total, rule_n)
-    if marks is not None:
-        total = min(total, marks)
-    return total
+    return count_marks(counted, rule_type=sub.rule_type, rule_n=sub.rule_n, marks=sub.marks)
 
 
 # --- shapes ------------------------------------------------------------------------

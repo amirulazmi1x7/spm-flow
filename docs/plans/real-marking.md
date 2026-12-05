@@ -116,7 +116,8 @@ Applied in two passes, so strict pairing can't loop.
   correct; if its fact is not correct it gets the note "In SPM, this explanation usually needs its
   matching fact (F1) to score." Strict: awarded only when it and its fact are correct.
 - A fact (a point some explanation names): awarded only when it is correct **and** at least one
-  of its explanations is awarded.
+  of its explanations is awarded. A correct fact left without one gets the note "This point
+  scores only together with its explanation."
 - Any other point: awarded when correct.
 
 Strict mode reads the fact's pass-1 correctness, and a fact reads its explanations' pass-2
