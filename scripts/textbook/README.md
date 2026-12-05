@@ -59,6 +59,31 @@ as they are built.
 - An auth error or any other 4xx except 429 stops the whole run (unbilled). If the model
   rejects the thinking level, change `THINKING_LEVEL` in `extraction.py` to `LOW`.
 
+### Steps 03 and 04: clean text and chunks (free, no model calls)
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 03 | `scripts/textbook/.venv/Scripts/python scripts/textbook/03_select_clean.py --book 4` | no | `content/textbook-work/form4/{sections,positions}/`, `figures.jsonl`, `pages.json` |
+| 04 | `scripts/textbook/.venv/Scripts/python scripts/textbook/04_chunk_embed.py` | first run only (model download) | `content/textbook-work/chunks{,_per_page}.{jsonl,npy}` |
+
+- **03** reads each kept page's `blocks`-variant result (the pilot's `image` results are
+  ignored) and applies `rules.yaml`. A kept `figure_caption` block stays in the text only when
+  it reads like a caption ("Figure 4.1 …"); other text inside a diagram goes to that figure's
+  record. Layout breaks and line-end hyphens are joined; table cells become Markdown rows
+  (grids wider than 12 columns become plain rows). Output: one Markdown file per section with
+  `<!-- p.N -->` before each page's text. Pages with no valid result are listed in `pages.json`
+  (`missing`) and in the output; the run goes on. Exit code 1 if a section ends up empty.
+- **04** runs for both books at once (run 03 for both first). Every chunk, context header
+  included, stays within 480 tokens of `BAAI/bge-small-en-v1.5` (it reads 512) and 400 words;
+  sections split at the paragraph nearest the middle, never after a heading, a colon or an
+  unfinished sentence when another boundary exists; no overlap; small sections are not merged.
+  Tables over 150 words and informative figures get their own chunks. The jsonl rows carry
+  exactly `ChunkRow`'s fields; embeddings are in the `.npy` next to them (same row order).
+  `chunks_per_page.*` is the one-chunk-per-page baseline for the retrieval evaluation.
+  `--no-embed` writes the jsonl only. Exit code 1 if a chunk is over the token cap.
+- Queries must be embedded with the same model and its query prefix
+  (`Represent this sentence for searching relevant passages: `).
+
 ## Tests
 
 ```powershell
