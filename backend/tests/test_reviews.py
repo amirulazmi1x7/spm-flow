@@ -64,7 +64,9 @@ def marked_answer(db, student_email: str, *, ref: str = "demo26-1b") -> dict:
     """A paper with one sub-question and a marked answer by the given (already signed-in) student."""
     topic = db.scalar(select(Topic).where(Topic.form == 4, Topic.section_code == "7.3")) or Topic(
         form=4, chapter=7, chapter_title="Cellular Respiration", section_code="7.3", title="Fermentation")
-    paper = Paper(source="Selangor", year=2025, paper_code="4551/2", section="A", total_marks=60,
+    # One paper per call (papers are unique by source, year, code and section).
+    source = "Selangor" if ref == "demo26-1b" else f"Selangor {ref}"
+    paper = Paper(source=source, year=2025, paper_code="4551/2", section="A", total_marks=60,
                   question_pdf="q.pdf", scheme_pdf="s.pdf", status="published")
     db.add_all([topic, paper])
     db.flush()

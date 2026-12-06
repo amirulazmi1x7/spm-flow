@@ -34,7 +34,8 @@ class Topic(IdMixin, Base):
 
 class Paper(IdMixin, TimestampMixin, Base):
     __tablename__ = "papers"
-    __table_args__ = (sa.Index(None, "source", "year", "paper_code", "section"),)  # duplicate warning
+    # One paper per identity: a second upload of the same paper is a 409, never a copy.
+    __table_args__ = (sa.Index(None, "source", "year", "paper_code", "section", unique=True),)
 
     source: Mapped[str] = mapped_column(sa.String(100))  # e.g. "Kuala Lumpur"
     year: Mapped[int] = mapped_column(sa.SmallInteger)
