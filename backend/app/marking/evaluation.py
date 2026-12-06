@@ -40,8 +40,9 @@ SECURITY, KNOWN_RULE_GAP = "security", "known-rule-gap"
 MODEL_ONLY_EXCLUDES = "cases tagged security or known-rule-gap"
 DERIVED_NOTE = ("Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). "
                 "It reuses the code under test, so it is not evidence about pairing or scoring.")
-ACCEPTANCE_NOTE = ("Calls the API accepted with this thinking setting (succeeded). Acceptance is not a "
-                   "measurement of the reasoning the model did.")
+ACCEPTANCE_NOTE = ("accepted: calls that got a model reply (valid or not) with this thinking setting; "
+                   "refused: calls Vertex rejected as a bad request (HTTP 400). Timeouts and server errors "
+                   "are neither. Acceptance is not a measurement of the reasoning the model did.")
 # Vertex model pages, read 2026-12-06 (docs/plans/marking-evaluation.md).
 TEMPERATURE_NOTES = {
     "gemini-3.5-flash-lite": "custom temperature values are ignored by this model (default 1.0)",
@@ -93,6 +94,32 @@ def file_sha256(path: Path) -> str:
 
 
 # --- cases -----------------------------------------------------------------------------------
+
+def parse_jsonl(text: str) -> tuple[list[object], list[str]]:
+    """The objects of a JSONL case file, and its errors (line numbers only, never content).
+
+    A key repeated inside one object is an error: `json.loads` would silently keep the last one,
+    so a mistyped label could replace another without anyone noticing.
+    """
+    def no_repeats(pairs: list[tuple[str, object]]) -> dict:
+        keys = [k for k, _ in pairs]
+        repeated = sorted({k for k in keys if keys.count(k) > 1})
+        if repeated:
+            raise ValueError(f"repeated keys {repeated}")
+        return dict(pairs)
+
+    cases: list[object] = []
+    errors: list[str] = []
+    for line, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            cases.append(json.loads(raw, object_pairs_hook=no_repeats))
+        except ValueError as exc:  # JSONDecodeError is a ValueError
+            reason = str(exc) if str(exc).startswith("repeated keys") else "not valid JSON"
+            errors.append(f"line {line}: {reason}")
+    return cases, errors
+
 
 def is_marking_case(case: object) -> bool:
     """A marking case (eval/README.md): `input` has a sub-question ref and an answer."""
@@ -194,7 +221,8 @@ class Usage:
     output_tokens: int = 0  # thought tokens included (llm/gateway.py)
     cost_usd: Decimal = Decimal(0)  # the gateway's list-price estimate
     latency_ms: int = 0  # model time, summed over the attempts (excludes the retry pause)
-    accepted: int = 0  # attempts with status ok
+    accepted: int = 0  # attempts that got a model reply: ok or invalid_output
+    refused: int = 0  # attempts Vertex rejected as a bad request (vertex_http_400)
 
 
 def last_call_id(db: Session) -> int:
@@ -208,11 +236,14 @@ def usage_since(db: Session, after_id: int) -> Usage:
     evaluation's own database, never the application's.
     """
     rows = db.execute(select(LlmCall.input_tokens, LlmCall.output_tokens, LlmCall.cost_usd,
-                             LlmCall.latency_ms, LlmCall.status).where(LlmCall.id > after_id)).all()
+                             LlmCall.latency_ms, LlmCall.status, LlmCall.error)
+                      .where(LlmCall.id > after_id)).all()
     return Usage(attempts=len(rows), input_tokens=sum(r[0] for r in rows),
                  output_tokens=sum(r[1] for r in rows),
                  cost_usd=sum((Decimal(r[2]) for r in rows), Decimal(0)),
-                 latency_ms=sum(r[3] for r in rows), accepted=sum(1 for r in rows if r[4] == "ok"))
+                 latency_ms=sum(r[3] for r in rows),
+                 accepted=sum(1 for r in rows if r[4] in ("ok", "invalid_output")),
+                 refused=sum(1 for r in rows if r[5] == "vertex_http_400"))
 
 
 # --- scoring ---------------------------------------------------------------------------------
@@ -372,6 +403,7 @@ def usage_summary(scores: Sequence[CaseScore]) -> dict:
     return {
         "calls": attempts, "retries": attempts - len(with_calls),
         "accepted": Count(sum(u.accepted for u in used), attempts),
+        "refused": Count(sum(u.refused for u in used), attempts),
         "input_tokens": sum(u.input_tokens for u in used),
         "output_tokens": sum(u.output_tokens for u in used),
         "cost_usd": sum((u.cost_usd for u in used), Decimal(0)),
@@ -439,7 +471,9 @@ def fairness_pairs(scores: Sequence[CaseScore]) -> dict:
 def compare(a: Sequence[CaseScore], b: Sequence[CaseScore]) -> dict:
     """Two runs on the same cases, point by point. Counts only: no threshold, no significance.
 
-    Comparing a configuration with a repeat of itself measures the run-to-run variation.
+    Comparing a configuration with a repeat of itself measures the run-to-run variation. A case is
+    compared only when both runs marked it, against the same points and the same human labels;
+    otherwise it is listed in `left_out` with the reason, never counted as a model change.
     """
     a_by, b_by = {s.id: s for s in a}, {s.id: s for s in b}
     award: Counter[str] = Counter()
@@ -451,7 +485,11 @@ def compare(a: Sequence[CaseScore], b: Sequence[CaseScore]) -> dict:
         sa, sb = a_by.get(cid), b_by.get(cid)
         if sa is None or sb is None or sa.status != "ok" or sb.status != "ok":
             left_out.append({"id": cid, "a": sa.status if sa else "absent",
-                             "b": sb.status if sb else "absent"})
+                             "b": sb.status if sb else "absent", "reason": "not marked in both runs"})
+            continue
+        reason = _incomparable(sa, sb)
+        if reason:
+            left_out.append({"id": cid, "a": sa.status, "b": sb.status, "reason": reason})
             continue
         for pa, pb in zip(sa.points, sb.points, strict=True):
             both_ok_points += 1
@@ -471,6 +509,15 @@ def compare(a: Sequence[CaseScore], b: Sequence[CaseScore]) -> dict:
         "verdict_changed": Count(verdict_changed, both_ok_points),
         "left_out": left_out,
     }
+
+
+def _incomparable(a: CaseScore, b: CaseScore) -> str | None:
+    if [p.code for p in a.points] != [p.code for p in b.points]:
+        return "scheme points differ"
+    if [(p.expected, p.expected_awarded) for p in a.points] != [(p.expected, p.expected_awarded)
+                                                               for p in b.points]:
+        return "human labels differ"
+    return None
 
 
 def _transition(right_a: bool, right_b: bool) -> str:
@@ -493,7 +540,9 @@ def run_provenance(*, run_id: str, mode: str, settings: Settings, config: Markin
         "case_file": Path(case_file).name, "case_file_sha256": case_file_sha256, "case_ids": list(case_ids),
         "model": model, "prompt_version": config.prompt_version, "prompt_sha256": config.prompt_sha256,
         "thinking_requested": config.thinking or "unset (model default)",
+        "thinking_sent": settings.model_provider == "vertex" and config.thinking is not None,
         "api_acceptance": {"accepted": usage.accepted if usage else 0,
+                           "refused": usage.refused if usage else 0,
                            "calls": usage.attempts if usage else 0, "note": ACCEPTANCE_NOTE},
         "temperature_sent": 0, "temperature_note": TEMPERATURE_NOTES.get(model, "not documented here"),
         "endpoint": "global" if settings.google_cloud_location == "global" else "regional",

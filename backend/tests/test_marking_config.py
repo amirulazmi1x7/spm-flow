@@ -8,7 +8,9 @@ from app.marking import config
 from app.marking.config import load_system_instruction, marking_config
 
 
-def test_the_default_is_prompt_v1_with_no_thinking_setting():
+def test_the_default_is_prompt_v1_with_no_thinking_setting(monkeypatch):
+    monkeypatch.delenv("LLM_MARKING_PROMPT_VERSION", raising=False)
+    monkeypatch.delenv("LLM_MARKING_THINKING", raising=False)
     c = marking_config(Settings(_env_file=None))
     assert (c.prompt_version, c.thinking) == ("marking-v1", None)
     assert c.system_instruction == (config.PROMPTS / "v1.md").read_text(encoding="utf-8")
@@ -50,3 +52,13 @@ def test_a_selected_version_loads_its_own_file(tmp_path, monkeypatch):
     finally:
         load_system_instruction.cache_clear()
     assert (c.prompt_version, c.system_instruction) == ("marking-v2", "Synthetic test prompt v2.")
+
+
+def test_a_marking_worker_refuses_to_start_with_a_missing_prompt_file():
+    from app.jobs.worker import check_startup
+
+    bad = Settings(_env_file=None, llm_marking_prompt_version="marking-v99")
+    with pytest.raises(ValueError, match="marking-v99"):
+        check_startup({"mark_answer"}, bad)
+    check_startup({"extract_paper", "embed_textbook"}, bad)  # an ingestion worker doesn't mark
+    check_startup({"mark_answer"}, Settings(_env_file=None))

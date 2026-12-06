@@ -88,7 +88,8 @@ def test_every_summary_figure_matches_the_hand_calculation():
     assert (d["agreement"], d["too_generous"], d["too_strict"]) == (Count(5, 9), Count(2, 6), Count(2, 3))
     assert d["differs_from_human_label"] == Count(1, 5)  # the misspelling: hit, yet not awarded
     assert d["covered_points"] == Count(9, 9) and "not evidence" in d["note"]
-    assert s["usage"] == {"calls": 6, "retries": 2, "accepted": Count(3, 6), "input_tokens": 15000,
+    assert s["usage"] == {"calls": 6, "retries": 2, "accepted": Count(3, 6), "refused": Count(0, 6),
+                          "input_tokens": 15000,
                           "output_tokens": 2100, "cost_usd": Decimal("0.010"), "latency_ms_median": 1500,
                           "latency_ms_max": 3000}
 
@@ -164,7 +165,8 @@ def test_a_paired_comparison_reports_counts_and_what_it_left_out():
                           "labelled_points": 5}
     assert c["too_generous"] == {"a": 1, "b": 2}
     assert c["award_changed"] == Count(2, 9)
-    assert c["left_out"] == [{"id": "syn-4", "a": "model_failed", "b": "model_failed"}]
+    assert c["left_out"] == [{"id": "syn-4", "a": "model_failed", "b": "model_failed",
+                              "reason": "not marked in both runs"}]
     same = ev.compare(run_a(), run_a())  # a repeat of itself: the run-to-run variation
     assert same["award_changed"] == Count(0, 9) and same["verdict_changed"] == Count(0, 9)
 
@@ -266,15 +268,56 @@ def test_provenance_records_the_selection_and_no_secrets():
     settings = Settings(_env_file=None, model_provider="vertex",
                         google_cloud_project="unit-test-secret-project",
                         database_url="sqlite:///unit-test-secret-path.db", llm_marking_thinking="low")
-    header = ev.run_provenance(
+    arguments = dict(
         run_id="r1", mode="live", settings=settings, config=marking_config(settings),
         model="gemini-3.5-flash-lite",
         commit="abc123", dirty=False, case_file="/somewhere/eval/dev.jsonl", case_file_sha256="f" * 64,
         case_ids=["syn-1"], content_fingerprint="c" * 64, content_description="papers only, no textbook",
         hypothesis="wiring check", usage=Usage(attempts=2, accepted=1))
+    header = ev.run_provenance(**arguments)
     text = json.dumps(ev.to_jsonable(header))
     assert "unit-test-secret" not in text and "/somewhere" not in text
     assert (header["prompt_version"], header["thinking_requested"], header["case_file"]) == (
         "marking-v1", "low", "dev.jsonl")
     assert header["api_acceptance"]["accepted"] == 1 and header["api_acceptance"]["calls"] == 2
+    assert header["thinking_sent"] is True
+    mock_settings = Settings(_env_file=None, llm_marking_thinking="low")
+    mock = ev.run_provenance(**{**arguments, "settings": mock_settings})
+    assert (mock["thinking_requested"], mock["thinking_sent"]) == ("low", False)  # the mock sends nothing
     assert "ignored" in header["temperature_note"] and header["endpoint"] == "global"
+
+
+def test_a_relabelled_or_changed_case_is_left_out_of_a_comparison_not_counted_as_a_change():
+    same_answer = result(0, ("P1", "hit", False), issue={"P1": "misspelled_key_term"})
+    relabelled = {**CASE_2, "expected_awarded": {"P1": True}}  # the labellers changed their mind
+    c = ev.compare([ev.score_case(CASE_2, S1A, same_answer), ev.score_case(CASE_1, S1C, RESULT_1)],
+                   [ev.score_case(relabelled, S1A, same_answer),
+                    ev.score_case({**CASE_1, "expected": {"F1": "hit", "P1": "miss"}, "expected_awarded":
+                                   {"F1": False, "P1": False}}, SchemeRef(3, ("F1", "P1"), (None, "F1"), 2),
+                                  result(0, ("F1", "hit", False), ("P1", "miss", False)))])
+    assert c["left_out"] == [{"id": "syn-1", "a": "ok", "b": "ok", "reason": "scheme points differ"},
+                             {"id": "syn-2", "a": "ok", "b": "ok", "reason": "human labels differ"}]
+    assert c["award"]["labelled_points"] == 0 and c["award_changed"] == Count(0, 0)
+
+
+def test_acceptance_counts_replies_and_refusals_from_the_usage_log(seeded):
+    from app.models import LlmCall
+
+    with seeded() as db:
+        before = ev.last_call_id(db)
+        db.add_all([LlmCall(purpose="marking", model="m", status="invalid_output", error="invalid_output"),
+                    LlmCall(purpose="marking", model="m", status="ok"),
+                    LlmCall(purpose="marking", model="m", status="error", error="vertex_http_400"),
+                    LlmCall(purpose="marking", model="m", status="timeout", error="timeout")])
+        db.commit()
+        usage = ev.usage_since(db, before)
+    assert (usage.attempts, usage.accepted, usage.refused) == (4, 2, 1)  # a timeout is neither
+
+
+def test_a_case_file_with_a_repeated_key_or_bad_json_is_reported_by_line():
+    text = ('{"id": "syn-1", "expected": {"P1": "hit"}}\n\n'
+            '{"id": "syn-2", "expected": {"P1": "hit", "P1": "miss"}}\n'
+            '{"id": "syn-3", "input": {"answer": "SECRET ANSWER"\n')
+    cases, errors = ev.parse_jsonl(text)
+    assert [c["id"] for c in cases] == ["syn-1"]
+    assert errors == ["line 3: repeated keys ['P1']", "line 4: not valid JSON"]

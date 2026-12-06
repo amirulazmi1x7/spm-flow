@@ -100,9 +100,9 @@ class LlmGateway:
         run the same local schema validation.
 
         `thinking_level`: sent as Vertex's thinking level; None sends no thinking
-        setting (the model's own default). A level the model doesn't support is
-        refused by Vertex (HTTP 400, no retry), never replaced by another. Mock
-        mode ignores it.
+        setting (the model's own default). If Vertex refuses the request (HTTP
+        400), the call fails without a retry; the level is never replaced by
+        another. Mock mode ignores it.
         """
         mock = self.settings.model_provider == "mock"
         if mock:
