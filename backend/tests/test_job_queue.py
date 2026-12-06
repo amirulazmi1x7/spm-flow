@@ -225,3 +225,59 @@ def test_concurrent_workers_never_claim_the_same_job(mysql_sessions):
     for t in threads:
         t.join()
     assert sorted(claimed) == sorted(job_ids)  # every job once, none twice
+
+
+# --- lease renewal (long jobs) -------------------------------------------------------------------
+
+def test_renew_extends_the_lease_and_sets_progress(sessions):
+    (job_id,) = add_jobs(sessions, {"n": 1})
+    with sessions() as db:
+        claim = queue.claim(db, "w1", {"mark_answer": 5})
+        before = job(sessions, job_id).locked_until
+        assert queue.renew(db, claim, 600, progress="3 of 8 questions extracted")
+        db.commit()
+    after = job(sessions, job_id)
+    assert after.locked_until > before
+    assert after.progress == "3 of 8 questions extracted"
+
+
+def test_an_expired_claim_cannot_renew_even_before_it_is_reclaimed(sessions):
+    (job_id,) = add_jobs(sessions, {"n": 1})
+    with sessions() as db:
+        late = queue.claim(db, "w1", EXPIRED)
+        lease = queue.Lease(late, 600)
+        with pytest.raises(queue.LeaseLost):
+            lease.renew(db, "stale progress")
+        db.rollback()
+    assert job(sessions, job_id).progress is None
+
+
+def test_a_reclaimed_job_cannot_be_renewed_by_its_old_claim(sessions):
+    add_jobs(sessions, {"n": 1})
+    with sessions() as db:
+        late = queue.claim(db, "w1", EXPIRED)
+        queue.reclaim_expired(db, {"mark_answer": never_called})
+        fresh = queue.claim(db, "w2", LEASES)
+        assert not queue.renew(db, late, 600)
+        assert queue.renew(db, fresh, 600)
+
+
+def test_the_worker_gives_a_lease_to_long_jobs_and_requeues_on_retry(sessions):
+    from app.jobs.handlers import Handler, Retry
+    from app.jobs.worker import run_once
+
+    (job_id,) = add_jobs(sessions, {"paper_id": 3}, type="extract_paper")
+    seen = []
+
+    def run(db, payload, lease):
+        lease.renew(db, "1 of 8 questions extracted")
+        db.commit()
+        seen.append((payload, lease.seconds))
+        raise Retry("2 requests failed")
+
+    handler = Handler(run=run, on_failed=never_called, lease_seconds=360, needs_lease=True)
+    assert run_once(sessions, "w1", {"extract_paper": handler}) == job_id
+    assert seen == [({"paper_id": 3}, 360)]
+    row = job(sessions, job_id)
+    assert (row.status, row.error, row.progress) == ("queued", "Retry: 2 requests failed",
+                                                     "1 of 8 questions extracted")

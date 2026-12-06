@@ -320,6 +320,9 @@ The draft goes into `questions`, `sub_questions` and `scheme_points`:
 
 ### API changes
 
+Superseded in detail by [admin-ingestion.md](admin-ingestion.md) (Dec 6), which adds the upload
+checks and previews, file replacement, the estimate, draft corrections and publishing rules.
+
 | Method | Path | Change |
 |---|---|---|
 | POST | `/admin/papers` | Upload renders the pages and sets `needs_pages`; **no job yet** |

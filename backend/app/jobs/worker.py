@@ -6,7 +6,7 @@ docker-compose runs two of these from the backend image:
 
 Each round reclaims expired leases, claims one job (jobs/queue.py) and runs its handler
 (jobs/handlers.py); when the queue is empty it sleeps about a second. Types without a
-handler yet (extract_paper, embed_textbook) are left in the queue.
+handler yet (embed_textbook) are left in the queue.
 """
 
 import argparse
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.jobs import queue
-from app.jobs.handlers import GiveUp, Handler, default_handlers
+from app.jobs.handlers import GiveUp, Handler, Retry, default_handlers
 
 log = logging.getLogger("worker")
 
@@ -34,7 +34,9 @@ def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[
     The handler's result commits only together with the job's completion (`queue.finish`);
     if this claim's lease was lost meanwhile, the result is rolled back. An exception from the
     handler requeues the job, or fails it after its last attempt (the handler's `on_failed`);
-    `GiveUp` fails it at once. A crash (lease expiry) is still retried by `reclaim_expired`.
+    `GiveUp` fails it at once; `Retry` requeues it with a safe code. A long job (`needs_lease`)
+    gets a `Lease` and commits its own fenced results; its `apply` is usually empty. A crash
+    (lease expiry) is still retried by `reclaim_expired`.
     """
     with sessions() as db:
         queue.reclaim_expired(db, {t: h.on_failed for t, h in handlers.items()})
@@ -43,7 +45,10 @@ def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[
             return None
         handler = handlers[claim.type]
         try:
-            apply = handler.run(db, claim.payload)
+            if handler.needs_lease:
+                apply = handler.run(db, claim.payload, queue.Lease(claim, handler.lease_seconds))
+            else:
+                apply = handler.run(db, claim.payload)
             db.rollback()  # end any read transaction; the result is written fresh below
             if not queue.finish(db, claim):
                 db.rollback()
@@ -57,7 +62,10 @@ def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[
             # Only the exception class (or GiveUp's safe code): a message (from the marker or the
             # database) can quote the student's answer.
             give_up = exc if isinstance(exc, GiveUp) else None
-            error = f"GiveUp: {give_up.code}" if give_up else type(exc).__name__
+            if isinstance(exc, (GiveUp, Retry)):
+                error = f"{type(exc).__name__}: {exc.code}"
+            else:
+                error = type(exc).__name__
             status = queue.fail(db, claim, error, handler.on_failed, final=give_up is not None)
             db.commit()
             log.warning("job %s (%s) attempt %s failed (%s): %s", claim.job_id, claim.type,

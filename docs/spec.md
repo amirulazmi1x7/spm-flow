@@ -46,7 +46,9 @@ backend (FastAPI) ─────────────┬──▶ MySQL (dat
   `worker-ingestion`, `mysql`. Two workers so a long extraction never delays
   marking.
 - **Runs as a job:** marking (the frontend polls the status) and paper
-  extraction. **Runs directly in the request:** "Ask about this question".
+  extraction (it renders the selected pages at 150 dpi first). **Runs directly
+  in the request:** "Ask about this question"; checking an uploaded PDF and
+  rendering its low-resolution previews (one 45 s budget).
 - **Job queue in MySQL** (`jobs` table): the answer and its job are inserted
   in one transaction; workers poll about every second and claim a job with
   `SELECT … FOR UPDATE SKIP LOCKED`; a `running` job whose `locked_until` has
@@ -297,23 +299,29 @@ record belongs to the signed-in user, and returns 404 otherwise.
 | GET | `/teacher/review-requests` | Review queue (filter by status) | Teacher (approved) |
 | GET | `/teacher/review-requests/{id}` | Full context for one request | Teacher (approved) |
 | POST | `/teacher/review-requests/{id}/decision` | Keep or award, comment, suggest wording | Teacher (approved) |
-| GET | `/admin/papers` | All papers with status and progress | Admin |
-| POST | `/admin/papers` | Upload one or more papers (one row each); renders the pages; each paper starts as `needs_pages` (no job yet) | Admin |
-| GET | `/admin/papers/{id}/pages/{kind}/{n}` | Page image of the question or scheme PDF (page picker, extraction check) | Admin |
+| GET | `/admin/papers` | All papers with status, page counts and the latest extraction job (progress, error, budget pause) | Admin |
+| POST | `/admin/papers` | Upload **one** paper (multipart: metadata, question PDF, scheme PDF; the form's rows each send one request). Checks both PDFs and renders 50 dpi previews within one 45 s budget; starts as `needs_pages` (no job). 409 duplicate or ref prefix clash | Admin |
+| PUT | `/admin/papers/{id}/files` | Replace both PDFs of an upload nothing depends on yet (no saved results, draft, job or attempts; never published); the page map starts again | Admin |
+| GET | `/admin/papers/{id}` | One paper's status and job (polling) | Admin |
+| GET | `/admin/papers/{id}/pages/{kind}/{n}` | Page image of the question or scheme PDF; `?size=full` renders the 150 dpi page if needed | Admin |
 | PUT | `/admin/papers/{id}/page-map` | Save the Section A page map (incomplete rows allowed; 409 while extracting) | Admin |
-| GET | `/admin/papers/{id}/extraction` | Extracted structure and warnings; per question, the run status (done, not found, failed, stale) and each point's printed wording | Admin |
-| PATCH | `/admin/sub-questions/{id}` | Correct a sub-question | Admin |
-| PATCH | `/admin/scheme-points/{id}` | Correct a scheme point | Admin |
-| POST | `/admin/papers/{id}/extract` | Start, resume or re-extract (`{"questions": [2]}`) → one extraction job per paper; reuses saved results whose pages still match; 422 if the page map is incomplete; 409 if a job is already queued or running | Admin |
-| POST | `/admin/papers/{id}/publish` | Publish a checked paper; refused (422, listing the problems) while any marks are blank or a sub-question has no points | Admin |
-| POST | `/admin/papers/{id}/unpublish` | Hide a paper from students | Admin |
+| GET | `/admin/papers/{id}/extraction` | The extraction check: per question the run states (done, not found, failed, stale, missing) and saved output, the draft with each point's printed wording, cost estimate, what blocks publishing, warnings | Admin |
+| PATCH | `/admin/questions/{id}` | Correct a draft question's stem or diagram description | Admin |
+| PATCH | `/admin/sub-questions/{id}` | Correct a draft sub-question | Admin |
+| DELETE | `/admin/sub-questions/{id}` | Delete a sub-question the extraction invented (draft only) | Admin |
+| POST | `/admin/sub-questions/{id}/scheme-points` | Add a missing scheme point (draft only) | Admin |
+| PATCH | `/admin/scheme-points/{id}` | Correct a draft scheme point | Admin |
+| DELETE | `/admin/scheme-points/{id}` | Delete a draft scheme point | Admin |
+| POST | `/admin/papers/{id}/extract` | Start, resume or re-extract (`{"questions": [2], "confirm_replace": true}`) → one extraction job per paper; reuses saved results whose pages still match; 422 if the page map is incomplete; 409 if a job is open or corrections would be replaced without confirmation; 429 at the daily spending limit | Admin |
+| POST | `/admin/papers/{id}/publish` | Publish a checked paper: every request current and done, and the draft valid; refused (422) otherwise | Admin |
+| POST | `/admin/papers/{id}/unpublish` | Hide a paper from students (history kept) | Admin |
 | GET | `/admin/accepted-wordings` | Suggested wordings waiting for approval | Admin |
 | POST | `/admin/accepted-wordings/{id}/decision` | Approve or reject a wording | Admin |
 | GET | `/admin/users` | Accounts, filter pending teachers | Admin |
 | POST | `/admin/users/{id}/approve` | Approve a teacher account | Admin |
 | GET | `/admin/jobs` | Job list and failures | Admin |
 
-43 endpoints. **Open:** which endpoints the team will not build; they are
+49 endpoints. **Open:** which endpoints the team will not build; they are
 removed from this table before the final version.
 
 ## Screens

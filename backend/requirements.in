@@ -1,6 +1,7 @@
 # Direct dependencies. requirements.txt is generated from this file:
 #   uv pip compile requirements.in -o requirements.txt --python-version 3.12 --python-platform linux
 fastapi
+python-multipart      # file uploads (admin papers)
 uvicorn[standard]
 pydantic
 pydantic-settings

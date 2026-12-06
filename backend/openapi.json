@@ -2352,6 +2352,1286 @@
           }
         }
       }
+    },
+    "/api/admin/papers": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Admin Papers",
+        "description": "Every paper with its status, page counts and latest extraction job, newest first.",
+        "operationId": "list_admin_papers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminPaper"
+                  },
+                  "type": "array",
+                  "title": "Response List Admin Papers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Upload Paper",
+        "description": "Upload one paper (question PDF + scheme PDF). Both are checked and previewed; the paper\nstarts in `needs_pages` with no job. 422 codes: not_a_pdf, pdf_unreadable,\npdf_password_protected, too_many_pages, upload_too_slow.",
+        "operationId": "upload_paper",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_paper"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaper"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_paper or ref_prefix_clash"
+          },
+          "413": {
+            "description": "pdf_too_large"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/files": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replace Paper Files",
+        "description": "Replace both PDFs of an upload nothing depends on yet (no saved results, draft, job or\nattempts; never published). The page map and pages start again; a failure keeps the original.",
+        "operationId": "replace_paper_files",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_paper_files"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaper"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_replaceable"
+          },
+          "413": {
+            "description": "pdf_too_large"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/pages/{kind}/{page_no}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Admin Paper Page",
+        "description": "A page of the question or scheme PDF. `preview`: the best image so far (low resolution\nuntil the page is extracted); `full`: the 150 dpi page, rendered now if needed.",
+        "operationId": "get_admin_paper_page",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(question|scheme)$",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "page_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Page No"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(preview|full)$",
+              "default": "preview",
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page image.",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "busy: try again"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/page-map": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Save Page Map",
+        "description": "Save the Section A page map: rows \"1\"–\"8\", empty lists allowed while working.",
+        "operationId": "save_page_map",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/PageMapRow"
+                },
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMapOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "extraction_running or paper_frozen"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/extract": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Start Extraction",
+        "description": "Start, resume or re-extract (`questions`). Saved results whose pages still match are reused.\nPoll `GET /admin/papers/{id}` for the job's progress.",
+        "operationId": "start_extraction",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "extraction_running, paper_frozen, confirmation_required, ref_prefix_clash"
+          },
+          "429": {
+            "description": "daily_limit_reached"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Admin Paper",
+        "description": "One paper's status and latest job (for polling).",
+        "operationId": "get_admin_paper",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaper"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/extraction": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Extraction",
+        "description": "The extraction check: page map, estimate, each question's run states, the draft with each\npoint's printed wording, what blocks publishing and the review warnings.",
+        "operationId": "get_extraction",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/questions/{question_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Correct Question",
+        "description": "Correct a draft question's stem or diagram description.",
+        "operationId": "correct_question",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftQuestionText"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sub-questions/{sub_question_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Correct Sub Question",
+        "description": "Correct a draft sub-question (prompt, marks, task, answer type, scheme kind, rule, notes).",
+        "operationId": "correct_sub_question",
+        "parameters": [
+          {
+            "name": "sub_question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sub Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubQuestionPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftSubQuestion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete Sub Question",
+        "description": "Delete a sub-question the extraction invented, with its points (draft only).",
+        "operationId": "delete_sub_question",
+        "parameters": [
+          {
+            "name": "sub_question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sub Question Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "in_use or not_editable"
+          }
+        }
+      }
+    },
+    "/api/admin/sub-questions/{sub_question_id}/scheme-points": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Add Scheme Point",
+        "description": "Add a missing scheme point to a draft sub-question.",
+        "operationId": "add_scheme_point",
+        "parameters": [
+          {
+            "name": "sub_question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sub Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSchemePoint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftPoint"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_code"
+          }
+        }
+      }
+    },
+    "/api/admin/scheme-points/{point_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Correct Scheme Point",
+        "description": "Correct a draft scheme point; renaming its code updates the pairs and notes that name it.",
+        "operationId": "correct_scheme_point",
+        "parameters": [
+          {
+            "name": "point_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Point Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchemePointPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftPoint"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete Scheme Point",
+        "description": "Delete a draft scheme point (refused while a pair or note names it).",
+        "operationId": "delete_scheme_point",
+        "parameters": [
+          {
+            "name": "point_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Point Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "in_use or not_editable"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/publish": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Publish Paper",
+        "description": "Publish a checked paper (or an unpublished one again). 422 `publish_blocked` while anything\nin the extraction check's `problems` remains.",
+        "operationId": "publish_paper",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaper"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_ready"
+          }
+        }
+      }
+    },
+    "/api/admin/papers/{paper_id}/unpublish": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Unpublish Paper",
+        "description": "Hide a paper from the library. Students' answers, verdicts and reviews stay.",
+        "operationId": "unpublish_paper",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Paper Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaper"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_published"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2432,6 +3712,184 @@
         ],
         "title": "AcceptedWordingOut",
         "description": "A wording a teacher suggested. `wording` is the exact stored text: it starts as student text,\nso the admin sees it unchanged before approving (render it as plain text)."
+      },
+      "AdminJob": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress",
+            "description": "e.g. \"5 of 8 questions extracted\""
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Safe code, e.g. \"Retry: 1 requests failed\", \"GiveUp: daily_cap\""
+          },
+          "paused_for_budget": {
+            "type": "boolean",
+            "title": "Paused For Budget",
+            "description": "Stopped at the site's daily spending limit; Start resumes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "progress",
+          "attempts",
+          "max_attempts",
+          "error",
+          "paused_for_budget"
+        ],
+        "title": "AdminJob",
+        "description": "The paper's latest extraction job."
+      },
+      "AdminPaper": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "paper_code": {
+            "type": "string",
+            "title": "Paper Code"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "total_marks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Marks"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_pages",
+              "extracting",
+              "needs_check",
+              "published",
+              "unpublished",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "question_pdf": {
+            "type": "string",
+            "title": "Question Pdf",
+            "description": "The uploaded file's name, for display only"
+          },
+          "scheme_pdf": {
+            "type": "string",
+            "title": "Scheme Pdf"
+          },
+          "question_page_count": {
+            "type": "integer",
+            "title": "Question Page Count"
+          },
+          "scheme_page_count": {
+            "type": "integer",
+            "title": "Scheme Page Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "year",
+          "paper_code",
+          "section",
+          "total_marks",
+          "status",
+          "question_pdf",
+          "scheme_pdf",
+          "question_page_count",
+          "scheme_page_count",
+          "created_at",
+          "published_at",
+          "job"
+        ],
+        "title": "AdminPaper"
       },
       "AdminUserOut": {
         "properties": {
@@ -2964,6 +4422,74 @@
         "title": "AttemptStatus",
         "description": "For polling while marking: every 1 s for 5 s, then every 2 s, until nothing is queued or marking."
       },
+      "Body_replace_paper_files": {
+        "properties": {
+          "question_pdf": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Question Pdf"
+          },
+          "scheme_pdf": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Scheme Pdf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_pdf",
+          "scheme_pdf"
+        ],
+        "title": "Body_replace_paper_files"
+      },
+      "Body_upload_paper": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Source"
+          },
+          "year": {
+            "type": "integer",
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year"
+          },
+          "paper_code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Paper Code",
+            "default": "4551/2"
+          },
+          "total_marks": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Total Marks",
+            "default": 60
+          },
+          "question_pdf": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Question Pdf"
+          },
+          "scheme_pdf": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Scheme Pdf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "year",
+          "question_pdf",
+          "scheme_pdf"
+        ],
+        "title": "Body_upload_paper"
+      },
       "CreateReviewRequest": {
         "properties": {
           "reason": {
@@ -3018,6 +4544,366 @@
         ],
         "title": "DecisionRequest"
       },
+      "DraftNote": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "point_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Id",
+            "description": "A point code of this sub-question, or null"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "DraftNote"
+      },
+      "DraftPoint": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "mandatory_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mandatory Terms"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair"
+          },
+          "printed_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Text",
+            "description": "As printed on the scheme (read-only); null for a point the admin added or renamed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "position",
+          "text",
+          "alternatives",
+          "mandatory_terms",
+          "pair",
+          "printed_text"
+        ],
+        "title": "DraftPoint"
+      },
+      "DraftQuestion": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "null until this question's draft is written"
+          },
+          "stem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stem"
+          },
+          "diagram_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagram Description"
+          },
+          "question_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Question Pages",
+            "description": "From the page map"
+          },
+          "scheme_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Scheme Pages"
+          },
+          "question_run": {
+            "$ref": "#/components/schemas/ExtractionRunState"
+          },
+          "scheme_run": {
+            "$ref": "#/components/schemas/ExtractionRunState"
+          },
+          "sub_questions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftSubQuestion"
+            },
+            "type": "array",
+            "title": "Sub Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "number",
+          "id",
+          "stem",
+          "diagram_description",
+          "question_pages",
+          "scheme_pages",
+          "question_run",
+          "scheme_run",
+          "sub_questions"
+        ],
+        "title": "DraftQuestion"
+      },
+      "DraftQuestionText": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "stem": {
+            "type": "string",
+            "title": "Stem"
+          },
+          "diagram_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagram Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "stem",
+          "diagram_description"
+        ],
+        "title": "DraftQuestionText"
+      },
+      "DraftRule": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "any_n",
+              "all"
+            ],
+            "title": "Type"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "n"
+        ],
+        "title": "DraftRule",
+        "description": "As stored: a draft may still have \"any n\" without n (publishing refuses it)."
+      },
+      "DraftSubQuestion": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "answer_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "drawing",
+              "table",
+              "graph",
+              "calculation"
+            ],
+            "title": "Answer Type"
+          },
+          "scheme_kind": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "sample",
+              "any_relevant",
+              "f_plus_p"
+            ],
+            "title": "Scheme Kind"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/DraftRule"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/DraftNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "extraction_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extraction Warnings"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/DraftPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "ref",
+          "label",
+          "position",
+          "prompt",
+          "marks",
+          "task",
+          "answer_type",
+          "scheme_kind",
+          "rule",
+          "notes",
+          "extraction_warnings",
+          "points"
+        ],
+        "title": "DraftSubQuestion"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -3050,6 +4936,231 @@
         ],
         "title": "ErrorResponse",
         "description": "Every error response: `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`."
+      },
+      "ExtractRequest": {
+        "properties": {
+          "questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions",
+            "description": "Re-extract these questions (forget their results)"
+          },
+          "confirm_replace": {
+            "type": "boolean",
+            "title": "Confirm Replace",
+            "description": "Required when a question with a draft would be rebuilt (see estimate.would_replace)",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExtractRequest"
+      },
+      "ExtractionEstimate": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "requests_to_make": {
+            "type": "integer",
+            "title": "Requests To Make",
+            "description": "Missing, failed, stale or re-extracted requests"
+          },
+          "requests_reused": {
+            "type": "integer",
+            "title": "Requests Reused",
+            "description": "Saved results reused at no cost"
+          },
+          "pages_to_send": {
+            "type": "integer",
+            "title": "Pages To Send"
+          },
+          "estimated_usd": {
+            "type": "string",
+            "title": "Estimated Usd",
+            "description": "Normal case: one call per request"
+          },
+          "worst_case_usd": {
+            "type": "string",
+            "title": "Worst Case Usd",
+            "description": "Retry exposure: up to 6 calls per request (gateway retry × 3 job attempts)"
+          },
+          "would_replace": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Would Replace",
+            "description": "Questions whose draft (and corrections) would be rebuilt"
+          },
+          "spend_last_24h_usd": {
+            "type": "string",
+            "title": "Spend Last 24H Usd",
+            "description": "All model spend on the site, every purpose"
+          },
+          "ceiling_usd": {
+            "type": "string",
+            "title": "Ceiling Usd"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "requests_to_make",
+          "requests_reused",
+          "pages_to_send",
+          "estimated_usd",
+          "worst_case_usd",
+          "would_replace",
+          "spend_last_24h_usd",
+          "ceiling_usd",
+          "basis"
+        ],
+        "title": "ExtractionEstimate",
+        "description": "What the next run would cost. An estimate, never a model call."
+      },
+      "ExtractionReview": {
+        "properties": {
+          "paper": {
+            "$ref": "#/components/schemas/AdminPaper"
+          },
+          "page_map": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PageMapRow"
+            },
+            "type": "object",
+            "title": "Page Map"
+          },
+          "incomplete": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Incomplete"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtractionEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while the page map is incomplete"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "What blocks publishing"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Review warnings that don't block publishing"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paper",
+          "page_map",
+          "incomplete",
+          "estimate",
+          "problems",
+          "warnings",
+          "questions"
+        ],
+        "title": "ExtractionReview"
+      },
+      "ExtractionRunState": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "not_found",
+              "failed",
+              "stale",
+              "missing"
+            ],
+            "title": "State",
+            "description": "stale: the page selection changed since this result was saved"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "The model output as saved, with diagrams, warnings and each point's printed_text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "error",
+          "model",
+          "result"
+        ],
+        "title": "ExtractionRunState"
       },
       "IssueCount": {
         "properties": {
@@ -3137,6 +5248,113 @@
           "queued"
         ],
         "title": "MarkWrittenResponse"
+      },
+      "NewSchemePoint": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z]{1,2}[0-9]{1,2}$",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Alternatives"
+          },
+          "mandatory_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Mandatory Terms"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{1,2}[0-9]{1,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair",
+            "description": "F + P: on an explanation, the code of its fact"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "NewSchemePoint"
+      },
+      "PageMapOut": {
+        "properties": {
+          "page_map": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PageMapRow"
+            },
+            "type": "object",
+            "title": "Page Map",
+            "description": "\"1\"–\"8\"; pages sorted, duplicates removed"
+          },
+          "incomplete": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Incomplete",
+            "description": "Questions still missing pages from either PDF"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page_map",
+          "incomplete"
+        ],
+        "title": "PageMapOut"
+      },
+      "PageMapRow": {
+        "properties": {
+          "question_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Question Pages",
+            "description": "1-based pages of the question PDF"
+          },
+          "scheme_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Scheme Pages",
+            "description": "1-based pages of the scheme PDF"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_pages",
+          "scheme_pages"
+        ],
+        "title": "PageMapRow"
       },
       "PaperDetail": {
         "properties": {
@@ -3573,6 +5791,39 @@
           "sub_questions"
         ],
         "title": "QuestionOut"
+      },
+      "QuestionPatch": {
+        "properties": {
+          "stem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stem"
+          },
+          "diagram_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagram Description",
+            "description": "null clears it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "QuestionPatch"
       },
       "RegisterRequest": {
         "properties": {
@@ -4137,6 +6388,37 @@
         ],
         "title": "ReviewedPoint"
       },
+      "RuleChange": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "any_n",
+              "all"
+            ],
+            "title": "Type"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "RuleChange"
+      },
       "SaveAnswerRequest": {
         "properties": {
           "body": {
@@ -4151,6 +6433,82 @@
           "body"
         ],
         "title": "SaveAnswerRequest"
+      },
+      "SchemePointPatch": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{1,2}[0-9]{1,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "Renaming updates the pairs and notes that name it"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "alternatives": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternatives"
+          },
+          "mandatory_terms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mandatory Terms"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{1,2}[0-9]{1,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair",
+            "description": "null clears it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SchemePointPatch"
       },
       "SchemePointReveal": {
         "properties": {
@@ -4202,6 +6560,42 @@
           "paper_id"
         ],
         "title": "StartAttemptRequest"
+      },
+      "StartOut": {
+        "properties": {
+          "paper_id": {
+            "type": "integer",
+            "title": "Paper Id"
+          },
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_pages",
+              "extracting",
+              "needs_check",
+              "published",
+              "unpublished",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/ExtractionEstimate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paper_id",
+          "job_id",
+          "status",
+          "estimate"
+        ],
+        "title": "StartOut"
       },
       "StudyPages": {
         "properties": {
@@ -4308,6 +6702,112 @@
           "topic"
         ],
         "title": "SubQuestionOut"
+      },
+      "SubQuestionPatch": {
+        "properties": {
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "answer_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "drawing",
+                  "table",
+                  "graph",
+                  "calculation"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Type"
+          },
+          "scheme_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "sample",
+                  "any_relevant",
+                  "f_plus_p"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheme Kind"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DraftNote"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SubQuestionPatch"
       },
       "SubQuestionStatus": {
         "properties": {
