@@ -86,7 +86,9 @@ Messages carry only the code and a fixed sentence, never PDF text.
 ### Upload: `POST /admin/papers` (multipart)
 
 Fields: `source` (1–100 chars), `year` (2000–2100), `paper_code` (default `4551/2`),
-`total_marks` (default 60), `question_pdf`, `scheme_pdf` (files). Section is always `A`.
+`total_marks` (default 60), `question_pdf`, `scheme_pdf` (files). Section is always `A`. A
+source whose ref prefix wouldn't be valid (fewer than two letters, e.g. "123") → 422
+`invalid_source`, since the prefix names every sub-question.
 
 1. Stream each file into `papers/.incoming/{uuid}/{kind}.pdf`: more than **50 MB** → 413
    `pdf_too_large`; not starting with `%PDF-` → 422 `not_a_pdf`.
@@ -334,9 +336,79 @@ Fake extraction and temporary files; MySQL where row locks matter.
 - End-to-end mock smoke: upload synthetic PDFs → assign pages → worker → draft → correct →
   publish → student library → unpublish.
 
-## Handoffs
+## Contract for the admin screens (Amirul)
 
-- **Amirul:** screens against `openapi.json` (contract summary in the handoff note).
-- **Reece:** the image now installs poppler; CI unchanged (PDF tests skip without poppler).
-- **VM check (with Khayyum's approval of the paid run):** upload a real paper and time it
-  (< 45 s), assign pages, extract one paper live (≈ $0.60), check, publish, see it as a student.
+Generated client: `backend/openapi.json` (operation ids in brackets). All routes are under
+`/api/admin`, need an admin session, and answer errors as `{"error": {"code", "message"}}`;
+show `message` as is.
+
+**Papers list** (`GET /papers` [list_admin_papers]): `AdminPaper[]` with `status`, page counts,
+and `job` (`status`, `progress` e.g. "5 of 8 questions extracted", `error`, `paused_for_budget`).
+Poll one paper with `GET /papers/{id}` [get_admin_paper] (every 2 s while `status` is
+`extracting`). Statuses: `needs_pages` (assign pages), `extracting`, `needs_check` (check and
+publish), `failed` (see the extraction check; Start again resumes; `paused_for_budget` means
+"daily spending limit reached; resume tomorrow"), `published`, `unpublished`.
+
+**Upload form** ("one row per paper, + Add another paper"): one `POST /papers` [upload_paper]
+per row, multipart: `source`, `year`, optional `paper_code`/`total_marks`, files `question_pdf`,
+`scheme_pdf`. Send the rows one after another and show each row's own result. Takes up to about
+45 s per row (keep a spinner). 201 → `AdminPaper`, then go to Assign pages. Errors per row:
+409 `duplicate_paper` (message names the existing paper) or `ref_prefix_clash`; 413
+`pdf_too_large`; 422 `not_a_pdf`, `pdf_unreadable`, `pdf_password_protected`, `too_many_pages`,
+`upload_too_slow`, `invalid_source`. **Wrong file uploaded?** `PUT /papers/{id}/files`
+[replace_paper_files] with both files, allowed until extraction starts (409 `not_replaceable`).
+
+**Assign pages:** thumbnails from `GET /papers/{id}/pages/{kind}/{n}` [get_admin_paper_page]
+(`kind` = `question` | `scheme`, `n` = 1…page count; low resolution); the large viewer may add
+`?size=full` (150 dpi, about 2 s the first time; 503 `busy` → retry). Save with
+`PUT /papers/{id}/page-map` [save_page_map], body `{"1": {"question_pages": [...],
+"scheme_pages": [...]}, …, "8": {...}}` (always all eight rows; empty lists allowed) →
+`{page_map, incomplete}`. Enable **Start extraction** when `incomplete` is empty. Show the
+estimate from `GET /papers/{id}/extraction` → `estimate` (`estimated_usd` as "about $0.60",
+`worst_case_usd` as "up to … if requests keep failing", `requests_reused`, and
+`spend_last_24h_usd` of `ceiling_usd`). Highlight questions whose run state is `not_found`.
+
+**Start / re-extract:** `POST /papers/{id}/extract` [start_extraction] with `{}` (start or
+resume) or `{"questions": [2]}` (re-extract). If `estimate.would_replace` is non-empty, or the
+answer is 409 `confirmation_required`, ask "Re-extracting Question 2 may replace your corrections
+to it. Continue?" and send again with `"confirm_replace": true`. Other answers: 202
+`{job_id, status, estimate}`; 409 `extraction_running` / `paper_frozen`; 422
+`page_map_incomplete`; 429 `daily_limit_reached`.
+
+**Extraction check** (`GET /papers/{id}/extraction` [get_extraction]): `questions[8]`, each with
+`question_pages`/`scheme_pages` (show those page images on the left), `question_run` /
+`scheme_run` (`state`, `error`, `result` = the saved model output), and `sub_questions` with
+`points` (each with read-only `printed_text` beside the editable fields). `problems` = what
+blocks Publish (show as a list); `warnings` and each sub-question's `extraction_warnings` = to
+check. Edits (draft only; 409 `not_editable` once published or while extracting):
+
+| Edit | Call [operation id] |
+|---|---|
+| Stem, diagram description | `PATCH /questions/{id}` [correct_question] |
+| Prompt, marks, task, answer type, scheme kind, rule `{type, n}`, notes | `PATCH /sub-questions/{id}` [correct_sub_question] |
+| Remove an invented sub-question | `DELETE /sub-questions/{id}` [delete_sub_question] |
+| Add a missing point | `POST /sub-questions/{id}/scheme-points` [add_scheme_point] |
+| Point code, text, alternatives, mandatory terms, pair | `PATCH /scheme-points/{id}` [correct_scheme_point] |
+| Remove a point | `DELETE /scheme-points/{id}` [delete_scheme_point] (409 `in_use` while a pair or note names it) |
+
+Send only the fields that changed. After each edit, re-fetch the extraction check (problems
+change). **Publish** `POST /papers/{id}/publish` [publish_paper]: 422 `publish_blocked` (show
+`problems`), 409 `not_ready`. **Unpublish** `POST /papers/{id}/unpublish` [unpublish_paper].
+Both are safe to repeat.
+
+## Handoffs and remaining checks
+
+- **Amirul:** the screens above; nothing in `papers/` or `summary/` changed. A published uploaded
+  paper shows sharp Section A pages and low-resolution previews of the other pages in Practice.
+- **Reece:** `backend/Dockerfile` now installs `poppler-utils`; `python-multipart` was added to
+  the requirements. CI needs no change (real-poppler tests skip without it). Security tests: the
+  new `/api/admin/*` routes are covered by the route-auth test; add them to the 403 list.
+- **VM check, before the checkpoint counts as done** (Khayyum approves the paid run first):
+  1. Upload the largest real PDF pair (Kedah 2025: 45 + 31 pages) and time it: must finish
+     under 45 s. If not, lower `PREVIEW_DPI` and repeat.
+  2. Assign pages for a sixth paper, check the estimate, start, watch progress to `needs_check`
+     (≈ 16 requests, ≈ $0.60, within the day's $3.00 ceiling together with marking).
+  3. Check and correct the draft against the scans; publish; practise it as a student; unpublish
+     and publish again.
+  4. Restart `worker-ingestion` during a run once: the job resumes after the lease (≤ 6 min)
+     and makes only the missing requests.
