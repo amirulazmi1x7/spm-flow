@@ -6,12 +6,16 @@ run one after the other. With MySQL at READ COMMITTED (core/db.py), the second
 request then sees what the first committed. See docs/plans/practice-marking-flow.md.
 """
 
+from collections import defaultdict
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError, Conflict, Unprocessable
-from app.core.schemas import PaperRef
+from app.core.config import get_settings
+from app.core.errors import AppError, Conflict, TooManyRequests, Unprocessable
+from app.core.schemas import PaperRef, TextbookPageRef
 from app.jobs import queue
+from app.llm.usage import DAY, site_spend_reached
 from app.models import Answer, Attempt, Paper, SubQuestion
 from app.models.base import utcnow
 from app.practice import repository as repo
@@ -25,14 +29,19 @@ from app.practice.schemas import (
     AttemptStatus,
     MarkQueued,
     MarkWrittenResponse,
+    PointExplanation,
     PointResult,
     ReviewBadge,
+    SchemePointReveal,
     SubQuestionStatus,
+    TextbookPassage,
 )
 
 FAILURE_MESSAGE = "Marking is unavailable right now. Your answer is saved; try again in a few minutes."
 MARK_JOB = "mark_answer"
 MARK_PRIORITY = 10  # marking outranks extraction
+NO_EXPLANATION = "No explanation has been prepared for this point yet."
+RELATED_PAGES_BELOW = " The related textbook pages are below."
 
 # --- attempts ---------------------------------------------------------------------------------
 
@@ -107,32 +116,64 @@ def writable_attempt(db: Session, student_id: int, attempt_id: int) -> Attempt:
 
 # --- marking requests ---------------------------------------------------------------------------
 
+class MarkingAllowance:
+    """The student's daily marking allowance and the site's spending ceiling
+    (docs/plans/marking-limits.md). Read once per request, after the attempt row is locked."""
+
+    def __init__(self, db: Session, student_id: int):
+        settings = get_settings()
+        self.limit = settings.marking_daily_per_student
+        self.used = repo.marking_requests_since(db, student_id, utcnow() - DAY)
+        self.site_paused = site_spend_reached(db, settings.site_daily_cost_usd)
+
+    def take(self) -> None:
+        """Use one slot for a new marking job, or refuse with 429 `daily_limit_reached`."""
+        if self.site_paused:
+            raise TooManyRequests("Marking is paused for today. Your answer is saved; try again tomorrow.",
+                                  code="daily_limit_reached")
+        if self.used >= self.limit:
+            raise TooManyRequests(f"You've reached today's marking limit ({self.limit} answers). Your answer "
+                                  "is saved; try again tomorrow.", code="daily_limit_reached")
+        self.used += 1
+
+
 def request_marking(db: Session, student_id: int, attempt_id: int, sub_question_id: int) -> MarkQueued:
     """Queue the latest version for marking; while it is queued or marking, return its job."""
     attempt = writable_attempt(db, student_id, attempt_id)
     sub = repo.sub_question_in_paper(db, attempt.paper_id, sub_question_id)
-    queued, _ = _queue_marking(db, attempt, sub)
+    queued, _ = _queue_marking(db, attempt, sub, MarkingAllowance(db, student_id))
     db.commit()
     return queued
 
 
 def mark_written(db: Session, student_id: int, attempt_id: int) -> MarkWrittenResponse:
-    """Queue every answered, unmarked text sub-question; skip the rest. Returns the new jobs only."""
+    """Queue every answered, unmarked text sub-question; skip the rest. Returns the new jobs only.
+
+    Stops at the daily allowance or the site ceiling; 429 only if it could queue none of them.
+    """
     attempt = writable_attempt(db, student_id, attempt_id)
-    created = []
+    allowance = MarkingAllowance(db, student_id)
+    created, refused = [], None
     for sub in repo.paper_sub_questions(db, attempt.paper_id):
         try:
-            queued, new = _queue_marking(db, attempt, sub)
+            queued, new = _queue_marking(db, attempt, sub, allowance)
+        except TooManyRequests as exc:  # nothing more can be queued today
+            refused = exc
+            break
         except AppError:  # blank, not text, or already marked
             continue
         if new:
             created.append(queued)
+    if refused is not None and not created:
+        raise refused
     db.commit()
     return MarkWrittenResponse(queued=created)
 
 
-def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[MarkQueued, bool]:
-    """The answer and its job change in the caller's transaction. Returns (job, created now)."""
+def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion,
+                   allowance: MarkingAllowance) -> tuple[MarkQueued, bool]:
+    """The answer and its job change in the caller's transaction. Returns (job, created now).
+    Only a new job uses the allowance; an open one is returned as it is."""
     if sub.answer_type != "text":
         raise Unprocessable("Only written answers are marked by the app.", code="not_markable")
     answer = repo.latest_answer(db, attempt.id, sub.id)
@@ -152,6 +193,7 @@ def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[Mar
     if answer.marking_status in ("queued", "marking"):  # no open job: shouldn't happen
         raise Conflict("This answer is being marked.", code="being_marked")
     # draft, or failed: mark this version (again)
+    allowance.take()
     answer.marking_status = "queued"
     job = queue.enqueue(db, MARK_JOB, {"answer_id": answer.id}, priority=MARK_PRIORITY)
     return MarkQueued(job_id=job.id, answer_id=answer.id, sub_question_id=sub.id,
@@ -180,20 +222,27 @@ def attempt_status(db: Session, student_id: int, attempt_id: int) -> AttemptStat
 
 
 def answer_result(db: Session, user_id: int, role: str, answer_id: int) -> AnswerResult:
-    """Verdicts per scheme point. The scheme wording is shown for hit and close; a miss gets its hint."""
+    """Verdicts per scheme point. The scheme wording is shown for hit and close; a miss gets its hint.
+
+    Every point lists its related textbook pages (the top `scheme_point_pages` links, which the
+    marker also sees): found by search at ingestion, not checked to support the point.
+    """
     answer, attempt = repo.readable_answer(db, answer_id, user_id, role)
     sub = db.get_one(SubQuestion, answer.sub_question_id)
+    rows = repo.verdicts_with_points(db, answer.id)
+    pages = textbook_pages(db, [point.id for _, point, _ in rows])
     points = []
-    for verdict, point, review in repo.verdicts_with_points(db, answer.id):
+    for verdict, point, review in rows:
         shown = verdict.verdict in ("hit", "close")
+        point_pages = pages.get(point.id, [])
         points.append(PointResult(
             verdict_id=verdict.id, code=point.code, verdict=verdict.verdict, issue=verdict.issue,
             quote=verdict.quote, reason=verdict.reason, intended_term=verdict.intended_term,
             note=verdict.note, awarded=verdict.awarded,
             counted=verdict.awarded or (review is not None and review.status == "awarded"),
             expected=point.text if shown else None,
-            hint=None if shown else point.hint,
-            textbook_pages=[],  # from scheme_point_pages, once the textbook is loaded (Dec 4)
+            hint=None if shown else miss_hint(point.hint, point_pages),
+            textbook_pages=point_pages,
             review=None if review is None else ReviewBadge(
                 review_request_id=review.id, status=review.status, teacher_comment=review.teacher_comment,
                 decided_at=review.decided_at),
@@ -204,6 +253,54 @@ def answer_result(db: Session, user_id: int, role: str, answer_id: int) -> Answe
         marks_awarded=answer.marks_awarded, scheme_kind=sub.scheme_kind, rule_type=sub.rule_type,
         rule_n=sub.rule_n, points=points,
     )
+
+
+def textbook_pages(db: Session, point_ids: list[int]) -> dict[int, list[TextbookPageRef]]:
+    """Each point's related pages: best link first, then page order, each page once."""
+    pages: dict[int, list[TextbookPageRef]] = defaultdict(list)
+    seen: dict[int, set[tuple[int, int]]] = defaultdict(set)
+    for point_id, form, page in repo.linked_pages(db, point_ids):
+        if (form, page) not in seen[point_id]:
+            seen[point_id].add((form, page))
+            pages[point_id].append(TextbookPageRef(form=form, printed_page=page))  # type: ignore[arg-type]
+    return pages
+
+
+def miss_hint(prepared: str | None, pages: list[TextbookPageRef]) -> str | None:
+    """The prepared hint; without one, a pointer to the first related page (never the scheme text);
+    without a page, None (the student can still reveal the scheme point)."""
+    if prepared and prepared.strip():
+        return prepared
+    if pages:
+        return f"Read Form {pages[0].form}, page {pages[0].printed_page} of your textbook, then try again."
+    return None
+
+
+# --- feedback on one point ------------------------------------------------------------------------
+
+def reveal_scheme_point(db: Session, student_id: int, verdict_id: int) -> SchemePointReveal:
+    """The full scheme point of the student's own verdict (after the hint). No model call."""
+    verdict, point = repo.owned_verdict(db, verdict_id, student_id)
+    return SchemePointReveal(verdict_id=verdict.id, code=point.code, text=point.text,
+                             alternatives=list(point.alternatives or []))
+
+
+def point_explanation(db: Session, student_id: int, verdict_id: int) -> PointExplanation:
+    """The explanation prepared at ingestion and the point's related passages. No model call.
+
+    A prepared explanation is shown as it is, including one that only restates the point (no
+    supporting passage was found for it). Only a point with no explanation gets the fallback.
+    """
+    verdict, point = repo.owned_verdict(db, verdict_id, student_id)
+    passages = [TextbookPassage(chunk_id=chunk.id, form=chunk.form, printed_page=page,  # type: ignore[arg-type]
+                                chapter_title=chapter_title or f"Chapter {chunk.chapter}",
+                                section_code=chunk.section_code, text=chunk.content)
+                for chunk, page, chapter_title in repo.linked_chunks(db, point.id)]
+    explanation = point.explanation
+    if not (explanation and explanation.strip()):
+        explanation = NO_EXPLANATION + (RELATED_PAGES_BELOW if passages else "")
+    return PointExplanation(verdict_id=verdict.id, code=point.code, explanation=explanation,
+                            passages=passages)
 
 
 # --- the student's view -----------------------------------------------------------------------

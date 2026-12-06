@@ -22,6 +22,7 @@ from itertools import product
 from app.llm.text import normalise_spacing
 
 FP_PAIRING_STRICT = False  # True: an explanation (P) scores only with its matching fact (F)
+# A change in this file that can change a verdict needs marking/cache.MARKING_LOGIC_VERSION bumped.
 
 # Real terms that differ by a letter or two. A "misspelling" that is another member of the group
 # is a wrong term (❌), not a spelling slip (⚠️). The mark is the same; only the feedback differs.

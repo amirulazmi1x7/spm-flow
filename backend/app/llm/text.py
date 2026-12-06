@@ -23,5 +23,8 @@ def wrap_untrusted(tag: str, text: str, attrs: str = "") -> str:
 
 
 def normalise_spacing(text: str) -> str:
-    """Plain quotes and dashes, and single spaces. Case and symbols are kept."""
+    """Plain quotes and dashes, and single spaces. Case and symbols are kept.
+
+    Marking's quote check uses this: a change here needs marking/cache.MARKING_LOGIC_VERSION bumped.
+    """
     return " ".join(text.translate(_TYPOGRAPHY).split())

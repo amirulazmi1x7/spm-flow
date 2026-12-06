@@ -61,14 +61,21 @@ class MarkingResult:
 
 def mark_sub_question(db: Session, sub_question_id: int, answer_text: str, *, model: str | None = None,
                       gateway: LlmGateway | None = None, mock_reply: MockReply | None = None,
-                      user_id: int | None = None) -> MarkingResult:
+                      user_id: int | None = None, context: MarkingContext | None = None) -> MarkingResult:
     """Mark `answer_text` against the sub-question's scheme.
 
     `model` overrides the configured marking model; `user_id` goes to the usage log only. Nothing
     may be pending in `db`: the gateway logs each call in its own transaction. Raises `LlmError`
     when the gateway gives up (timeout, server error, invalid reply twice).
+
+    `context`: the already loaded `load_context(db, sub_question_id, answer_text)`. The worker
+    passes the one it computed the cache key from, so the key describes exactly what was marked.
+    Without it (the evaluation runner, everyone else) the context is loaded here.
     """
-    context = load_context(db, sub_question_id, answer_text)
+    if context is None:
+        context = load_context(db, sub_question_id, answer_text)
+    elif context.answer != answer_text[:ANSWER_LIMIT]:
+        raise ValueError("the marking context was loaded for a different answer")
     if not context.points:
         raise ValueError(f"sub-question {sub_question_id} has no scheme points")
     gateway = gateway or _gateway_for(db.get_bind())

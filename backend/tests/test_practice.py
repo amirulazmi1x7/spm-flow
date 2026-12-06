@@ -310,7 +310,7 @@ def test_result_shows_each_point_with_the_quote_and_a_hint_for_a_miss(sign_in, i
     assert (miss["verdict"], miss["expected"], miss["awarded"], miss["counted"]) == (
         "miss", None, False, False)
     assert miss["hint"].startswith("What builds up in the muscles")
-    assert (hit["textbook_pages"], hit["review"]) == ([], None)
+    assert (hit["textbook_pages"], hit["review"]) == ([{"form": 4, "printed_page": 902}], None)
 
 
 def test_result_before_marking_has_no_points(sign_in, ids):

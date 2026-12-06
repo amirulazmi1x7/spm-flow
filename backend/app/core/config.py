@@ -4,11 +4,12 @@ Every setting has a safe default for local development and tests, so a fresh
 clone runs without any configuration. Production values are set on the VM.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +32,12 @@ class Settings(BaseSettings):
     llm_explanation_model: str = "gemini-3.5-flash-lite"
     llm_extraction_paper_model: str = "gemini-3.5-flash"
     llm_extraction_textbook_model: str = "gemini-3.5-flash"
+
+    # Spending limits (docs/plans/marking-limits.md); "day" = the last 24 hours.
+    # Mark requests (new marking jobs) per student; failed jobs don't count.
+    marking_daily_per_student: int = Field(default=60, ge=0)
+    # Total model spend on the site (llm_calls.cost_usd, every purpose) that pauses marking.
+    site_daily_cost_usd: Decimal = Field(default=Decimal("3.00"), ge=0)
 
     # Page images, uploaded PDFs and the content pack. A Docker volume in
     # docker-compose (/data), which deploys never delete.
