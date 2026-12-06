@@ -18,7 +18,7 @@ from collections.abc import Callable, Mapping
 
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.jobs import queue
 from app.jobs.handlers import GiveUp, Handler, Retry, default_handlers
 
@@ -84,12 +84,20 @@ def parse_types(raw: str) -> set[str]:
     return types
 
 
+def check_startup(types: set[str], settings: Settings) -> None:
+    """Fail at start-up, not on every job, on a configuration a job type can't run with."""
+    if "mark_answer" in types:
+        from app.marking.config import marking_config
+
+        marking_config(settings)  # ValueError: LLM_MARKING_PROMPT_VERSION names no prompt file
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--types", type=parse_types, required=True,
                         help="comma-separated job types this worker runs")
     args = parser.parse_args(argv)
-    get_settings()  # fail at startup on a bad config, like the API
+    check_startup(args.types, get_settings())  # fail at startup on a bad config, like the API
 
     from app.core.db import get_sessionmaker
 

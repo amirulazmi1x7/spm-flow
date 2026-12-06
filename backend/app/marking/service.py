@@ -4,7 +4,8 @@ The interface the worker (`marking/handler.py`) and the evaluation runner call. 
 a stable ref (e.g. `demo26-1b`) to its `sub_question_id` first, and calls this directly: it is
 never cached (the marking cache belongs in the worker path), so evaluations measure the model.
 
-One model call through the gateway (purpose `marking`, temperature 0): the context is loaded from
+One model call through the gateway (purpose `marking`, temperature 0, which Gemini 3.5 Flash-Lite
+ignores): the prompt version and thinking level come from `marking/config.py`, the context is loaded from
 the database, the reply is validated by `marking/schemas.py` inside the gateway (so a bad reply
 gets the gateway's single retry), and `marking/rules.py` decides what scores. In mock mode
 (`MODEL_PROVIDER=mock`) `default_mock_reply` stands in for the model; everything else is the same.
@@ -23,13 +24,12 @@ from app.llm import LlmGateway
 from app.marking.build_prompt import (
     ANSWER_LIMIT,
     PASSAGE_RANKS,
-    PROMPT_VERSION,
-    SYSTEM_INSTRUCTION,
     MarkingContext,
     Passage,
     PointContext,
     build_prompt,
 )
+from app.marking.config import MarkingConfig, marking_config
 from app.marking.rules import apply_pairing, count_marks, judge_point
 from app.marking.schemas import response_model
 from app.models import AcceptedWording, Question, SchemePoint, SchemePointPage, SubQuestion, TextbookChunk
@@ -61,7 +61,8 @@ class MarkingResult:
 
 def mark_sub_question(db: Session, sub_question_id: int, answer_text: str, *, model: str | None = None,
                       gateway: LlmGateway | None = None, mock_reply: MockReply | None = None,
-                      user_id: int | None = None, context: MarkingContext | None = None) -> MarkingResult:
+                      user_id: int | None = None, context: MarkingContext | None = None,
+                      config: MarkingConfig | None = None) -> MarkingResult:
     """Mark `answer_text` against the sub-question's scheme.
 
     `model` overrides the configured marking model; `user_id` goes to the usage log only. Nothing
@@ -71,6 +72,10 @@ def mark_sub_question(db: Session, sub_question_id: int, answer_text: str, *, mo
     `context`: the already loaded `load_context(db, sub_question_id, answer_text)`. The worker
     passes the one it computed the cache key from, so the key describes exactly what was marked.
     Without it (the evaluation runner, everyone else) the context is loaded here.
+
+    `config`: the prompt version and thinking level (marking/config.py). The worker passes the one
+    it computed the cache key from. Without it, it comes from the gateway's settings, so a runner
+    that builds its own `Settings` selects them exactly as the worker does.
     """
     if context is None:
         context = load_context(db, sub_question_id, answer_text)
@@ -79,11 +84,12 @@ def mark_sub_question(db: Session, sub_question_id: int, answer_text: str, *, mo
     if not context.points:
         raise ValueError(f"sub-question {sub_question_id} has no scheme points")
     gateway = gateway or _gateway_for(db.get_bind())
+    config = config or marking_config(gateway.settings)
     mock = (mock_reply or default_mock_reply)(context) if gateway.settings.model_provider == "mock" else None
     reply = gateway.generate("marking", build_prompt(context),
                              response_model([p.code for p in context.points], context.answer),
-                             system_instruction=SYSTEM_INSTRUCTION, user_id=user_id, model=model,
-                             mock_response=mock)
+                             system_instruction=config.system_instruction, user_id=user_id, model=model,
+                             mock_response=mock, thinking_level=config.thinking)
 
     judged = {p.point_id: p for p in reply.data.points}
     decisions = []
@@ -104,7 +110,7 @@ def mark_sub_question(db: Session, sub_question_id: int, answer_text: str, *, mo
     return MarkingResult(
         marks_awarded=count_marks([p.awarded for p in points], rule_type=context.rule_type,
                                   rule_n=context.rule_n, marks=context.marks),
-        model=reply.model, prompt_version=PROMPT_VERSION, points=points,
+        model=reply.model, prompt_version=config.prompt_version, points=points,
     )
 
 

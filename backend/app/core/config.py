@@ -9,8 +9,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Gemini 3.x thinking levels (docs/plans/marking-evaluation.md). Thinking can't be turned fully off
+# on these models; `minimal` is the lowest level. `thinking_budget` is deprecated there: never sent.
+ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 
 
 class Settings(BaseSettings):
@@ -32,6 +36,11 @@ class Settings(BaseSettings):
     llm_explanation_model: str = "gemini-3.5-flash-lite"
     llm_extraction_paper_model: str = "gemini-3.5-flash"
     llm_extraction_textbook_model: str = "gemini-3.5-flash"
+    # Marking prompt (marking/prompts/vN.md) and thinking level. The worker and the evaluation both
+    # read them through marking/config.marking_config; both are part of the marking cache key.
+    # Thinking unset (or empty) sends no thinking setting: the model's own default.
+    llm_marking_prompt_version: str = Field(default="marking-v1", pattern=r"^marking-v[1-9][0-9]*$")
+    llm_marking_thinking: ThinkingLevel | None = None
 
     # Spending limits (docs/plans/marking-limits.md); "day" = the last 24 hours.
     # Mark requests (new marking jobs) per student; failed jobs don't count.
@@ -58,6 +67,11 @@ class Settings(BaseSettings):
     # Password for the demo accounts. Unset: they get no usable password, so a
     # password from git can never sign anyone in. On the VM: long and random.
     demo_password: SecretStr | None = None
+
+    @field_validator("llm_marking_thinking", mode="before")
+    @classmethod
+    def _empty_thinking_is_unset(cls, value: object) -> object:
+        return None if value == "" else value  # docker-compose passes "" when it isn't set
 
 
 @lru_cache

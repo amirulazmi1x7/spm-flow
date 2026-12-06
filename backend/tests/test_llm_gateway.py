@@ -171,6 +171,45 @@ def test_marking_keeps_the_short_timeout(vertex_transport, calls):
     assert requests[0].extensions["timeout"]["read"] == 30
 
 
+
+def thinking_level_sent(generation_config: dict) -> str:
+    # Like `mime_type` above, google-genai 3.6.1 writes the proto field name inside camelCase
+    # `thinkingConfig`; Vertex's proto3 JSON parser accepts both spellings.
+    config = generation_config["thinkingConfig"]
+    return config.get("thinkingLevel", config.get("thinking_level"))
+
+
+def test_a_thinking_level_is_sent_as_a_level_and_never_as_a_budget(vertex_transport, calls):
+    requests = []
+    llm = vertex_transport(lambda request: requests.append(request) or vertex_response('{"awarded": false}'))
+    llm.generate("marking", "prompt", Verdict, thinking_level="low")
+    llm.generate("marking", "prompt", Verdict)
+    asked, default = (json.loads(r.content)["generationConfig"] for r in requests)
+    assert thinking_level_sent(asked) == "LOW"
+    assert not {"thinkingBudget", "thinking_budget"} & set(asked["thinkingConfig"])
+    assert "thinkingConfig" not in default  # unset: the model's own default, as before
+
+
+def test_an_unsupported_thinking_level_is_refused_not_replaced(vertex_transport, calls):
+    requests = []
+
+    def refuse(request):
+        requests.append(request)
+        return httpx.Response(400, json={"error": {"message": "private"}})
+
+    llm = vertex_transport(refuse)
+    llm.session_factory = calls
+    with pytest.raises(LlmError, match="^vertex_http_400$"):
+        llm.generate("marking", "prompt", Verdict, thinking_level="high")
+    assert len(requests) == 1
+    assert thinking_level_sent(json.loads(requests[0].content)["generationConfig"]) == "HIGH"
+
+
+def test_mock_ignores_the_thinking_level(calls):
+    llm = LlmGateway(Settings(model_provider="mock"), calls)
+    result = llm.generate("marking", "prompt", Verdict, mock_response={"awarded": True}, thinking_level="low")
+    assert result.data.awarded is True and result.model == "mock"
+
 def test_sdk_imports_stay_in_gateway():
     app = Path(__file__).resolve().parents[1] / "app"
     offenders = [

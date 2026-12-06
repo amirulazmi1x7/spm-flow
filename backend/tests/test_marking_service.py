@@ -19,15 +19,17 @@ from app.llm import LlmError, LlmGateway, LlmResult
 from app.marking.build_prompt import (
     NO_PASSAGES,
     PASSAGE_LIMIT,
-    SYSTEM_INSTRUCTION,
     WORDING_LIMIT,
     MarkingContext,
     Passage,
     PointContext,
     build_prompt,
 )
+from app.marking.config import load_system_instruction
 from app.marking.service import load_context, mark_sub_question
 from app.models import AcceptedWording, LlmCall, SchemePoint, SchemePointPage, SubQuestion
+
+SYSTEM_INSTRUCTION = load_system_instruction("marking-v1")
 
 
 @pytest.fixture
@@ -131,6 +133,7 @@ def test_the_model_override_and_user_reach_the_gateway_but_not_the_prompt(seeded
                                    gateway=Recording(Settings(model_provider="vertex"), seeded))
     assert (seen["purpose"], seen["model"], seen["user_id"]) == ("marking", "gemini-3.5-flash", 42)
     assert seen["system_instruction"] == SYSTEM_INSTRUCTION and seen["mock_response"] is None
+    assert seen["thinking_level"] is None  # unset by default: the model's own default
     assert "42" not in seen["prompt"] and "student" not in seen["prompt"].split("<student_answer>")[0].lower()
     assert result.model == "gemini-3.5-flash"
 

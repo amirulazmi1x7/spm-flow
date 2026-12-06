@@ -10,9 +10,12 @@ from functools import partial
 import pytest
 from sqlalchemy import func, select
 
+from app.core.config import Settings, get_settings
 from app.jobs.worker import run_once
-from app.llm import LlmError
+from app.llm import LlmError, LlmGateway
 from app.marking import cache
+from app.marking import config as marking_config_module
+from app.marking.config import marking_config
 from app.marking.handler import mark_answer_handler
 from app.marking.service import default_mock_reply, load_context, mark_sub_question
 from app.models import (
@@ -206,13 +209,14 @@ def test_a_scheme_edit_or_changed_textbook_links_change_the_key(submit, seeded, 
 def test_provider_model_logic_version_and_scoring_settings_change_the_key(seeded, ids, monkeypatch):
     with seeded() as db:
         context = load_context(db, ids["1b"], "Oxygen debt")
-    key = partial(cache.marking_key, context, sub_question_id=ids["1b"], answer_text="Oxygen debt")
+    config = marking_config(get_settings())
+    key = partial(cache.marking_key, context, config, sub_question_id=ids["1b"], answer_text="Oxygen debt")
     base = key(provider="mock", model="mock")
     assert base == key(provider="mock", model="mock")
     assert len({base, key(provider="vertex", model="mock"),
                 key(provider="vertex", model="gemini-3.5-flash-lite"),
                 key(provider="vertex", model="gemini-3.5-flash")}) == 4
-    assert cache.marking_key(context, sub_question_id=ids["1a"], answer_text="Oxygen debt",
+    assert cache.marking_key(context, config, sub_question_id=ids["1a"], answer_text="Oxygen debt",
                              provider="mock", model="mock") != base
     with monkeypatch.context() as m:
         m.setattr(cache, "MARKING_LOGIC_VERSION", "marking-logic-2")
@@ -220,8 +224,25 @@ def test_provider_model_logic_version_and_scoring_settings_change_the_key(seeded
     with monkeypatch.context() as m:
         m.setattr(cache, "FP_PAIRING_STRICT", True)
         assert key(provider="mock", model="mock") != base
-    assert cache.marking_key(replace(context, marks=4), sub_question_id=ids["1b"], answer_text="Oxygen debt",
-                             provider="mock", model="mock") != base
+    assert cache.marking_key(replace(context, marks=4), config, sub_question_id=ids["1b"],
+                             answer_text="Oxygen debt", provider="mock", model="mock") != base
+
+
+def test_prompt_version_prompt_text_and_thinking_change_the_key(seeded, ids):
+    with seeded() as db:
+        context = load_context(db, ids["1b"], "Oxygen debt")
+    config = marking_config(get_settings())
+
+    def key(c):
+        return cache.marking_key(context, c, sub_question_id=ids["1b"], answer_text="Oxygen debt",
+                                 provider="vertex", model="gemini-3.5-flash-lite")
+
+    base = key(config)
+    assert key(replace(config)) == base
+    variants = [replace(config, prompt_version="marking-v2"),
+                replace(config, system_instruction=config.system_instruction + " Be strict."),
+                replace(config, thinking="minimal"), replace(config, thinking="low")]
+    assert len({base, *map(key, variants)}) == 5
 
 
 def test_the_lookup_model_follows_the_provider():
@@ -250,8 +271,8 @@ def test_a_scheme_change_during_marking_keeps_the_old_inputs_key(submit, seeded,
 
     first = submit(A, "1b", "Oxygen debt", handler_marker=edited_meanwhile)
     assert marked_text == [before.points[0].text]  # the model got the context the key was taken from
-    old_key = cache.marking_key(before, sub_question_id=ids["1b"], answer_text="Oxygen debt",
-                                provider="mock", model="mock")
+    old_key = cache.marking_key(before, marking_config(get_settings()), sub_question_id=ids["1b"],
+                                answer_text="Oxygen debt", provider="mock", model="mock")
     assert stored(seeded, first)[0].marking_key == old_key  # the inputs it was marked with
     submit(B, "1b", "Oxygen debt")
     assert marker.calls == 2  # never reused for the corrected scheme
@@ -262,3 +283,47 @@ def test_a_context_for_another_answer_is_refused(seeded, ids):
         context = load_context(db, ids["1b"], "Oxygen debt")
         with pytest.raises(ValueError, match="different answer"):
             mark_sub_question(db, ids["1b"], "oxygen debt", context=context)
+
+
+class RecordingGateway(LlmGateway):
+    """The real mock-mode gateway, recording what each call was asked to send."""
+
+    def __init__(self, settings, session_factory):
+        super().__init__(settings, session_factory)
+        self.sent = []
+
+    def generate(self, purpose, prompt, response_schema, **kw):
+        self.sent.append((kw["system_instruction"], kw["thinking_level"]))
+        return super().generate(purpose, prompt, response_schema, **kw)
+
+
+@pytest.fixture
+def prompt_files(tmp_path, monkeypatch):
+    """prompts/v1.md (the real one) and a made-up v2.md, for selecting a version."""
+    (tmp_path / "v1.md").write_text(marking_config_module.load_system_instruction("marking-v1"))
+    (tmp_path / "v2.md").write_text("Synthetic test prompt v2.")
+    monkeypatch.setattr(marking_config_module, "PROMPTS", tmp_path)
+    marking_config_module.load_system_instruction.cache_clear()
+    yield
+    marking_config_module.load_system_instruction.cache_clear()
+
+
+def test_the_worker_and_a_direct_call_send_the_same_prompt_and_thinking(submit, seeded, ids, monkeypatch,
+                                                                         prompt_files):
+    settings = Settings(model_provider="mock", llm_marking_prompt_version="marking-v2",
+                        llm_marking_thinking="low")
+    monkeypatch.setattr("app.marking.handler.get_settings", lambda: settings)
+    worker_gateway, direct_gateway = RecordingGateway(settings, seeded), RecordingGateway(settings, seeded)
+
+    answer_id = submit(A, "1b", "Oxygen debt", handler_marker=CountingMarker(gateway=worker_gateway))
+    with seeded() as db:
+        direct = mark_sub_question(db, ids["1b"], "Oxygen debt", gateway=direct_gateway)
+        context = load_context(db, ids["1b"], "Oxygen debt")
+
+    assert worker_gateway.sent == direct_gateway.sent == [("Synthetic test prompt v2.", "low")]
+    assert direct.prompt_version == "marking-v2"
+    answer, verdicts = stored(seeded, answer_id)
+    assert {v[8] for v in verdicts} == {"marking-v2"}  # prompt_version column
+    expected_key = cache.marking_key(context, marking_config(settings), sub_question_id=ids["1b"],
+                                     answer_text="Oxygen debt", provider="mock", model="mock")
+    assert answer.marking_key == expected_key  # the key names what was sent

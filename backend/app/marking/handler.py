@@ -10,8 +10,9 @@ When the model gateway gives up (`LlmError`, after its own single retry), the ha
 most two model calls. A worker crash is still retried after its lease expires.
 
 **Marking cache** (marking/cache.py, docs/plans/feedback-and-cache.md): `run` loads the marking
-context once, computes the cache key from it and passes the same context to the marker, so the
-key always describes the inputs that produced the result. On a hit the source answer's AI
+context and the marking configuration (prompt version, thinking: marking/config.py) once, computes
+the cache key from them and passes the same two to the marker, so the key always describes the
+inputs that produced the result. On a hit the source answer's AI
 verdicts are copied (no model call); either way `apply` stores the verdicts with their key, and
 commits only with the job's completion, so a worker that lost its lease stores neither.
 
@@ -31,13 +32,14 @@ from app.jobs.handlers import Apply, GiveUp, Handler
 from app.llm import LlmError
 from app.llm.usage import site_spend_reached
 from app.marking.cache import cached_result, marking_key, selected_model
+from app.marking.config import marking_config
 from app.marking.service import MarkingResult, load_context, mark_sub_question
 from app.models import Answer, Attempt, PointVerdict, SchemePoint
 from app.models.base import utcnow
 
 log = logging.getLogger("worker")
 
-Marker = Callable[..., MarkingResult]  # (db, sub_question_id, answer_text, *, user_id, context) → result
+Marker = Callable[..., MarkingResult]  # (db, sub_question_id, answer_text, *, user_id, context, config)
 LEASE_SECONDS = 120  # the slowest real marking: two 30 s calls, plus margin
 IN_PROGRESS = ("queued", "marking")
 
@@ -52,9 +54,10 @@ def mark_answer_handler(marker: Marker = mark_sub_question, *, lease_seconds: in
         student_id = db.scalar(select(Attempt.student_id).where(Attempt.id == answer.attempt_id))
         settings = get_settings()
         context = load_context(db, sub_question_id, body)  # once: for the key and for the marker
+        config = marking_config(settings)  # likewise
 
         def key_for(model: str) -> str:
-            return marking_key(context, sub_question_id=sub_question_id, answer_text=body,
+            return marking_key(context, config, sub_question_id=sub_question_id, answer_text=body,
                                provider=settings.model_provider, model=model)
 
         key = key_for(selected_model(settings))
@@ -69,7 +72,7 @@ def mark_answer_handler(marker: Marker = mark_sub_question, *, lease_seconds: in
             log.info("answer %s: marking cache hit (answer %s)", answer_id, source_id)
         else:
             try:  # user_id: usage log only
-                result = marker(db, sub_question_id, body, user_id=student_id, context=context)
+                result = marker(db, sub_question_id, body, user_id=student_id, context=context, config=config)
             except LlmError as exc:
                 raise GiveUp(exc.code) from None
             key = key_for(result.model)  # the model that actually marked
