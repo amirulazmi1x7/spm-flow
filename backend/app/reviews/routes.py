@@ -9,16 +9,20 @@ from app.core.db import get_db
 from app.core.deps import CurrentUser, require_role
 from app.reviews import service
 from app.reviews.schemas import (
+    AcceptedWordingOut,
     CreateReviewRequest,
     DecisionRequest,
     ReviewDetail,
     ReviewQueueItem,
     ReviewRequestOut,
+    WordingDecisionRequest,
+    WordingStatus,
 )
 
 router = APIRouter(tags=["reviews"])
 student = require_role("student")
 teacher = require_role("teacher")  # approved teachers only (require_role checks)
+admin = require_role("admin")
 
 
 @router.post("/verdicts/{verdict_id}/review-requests", status_code=status.HTTP_201_CREATED,
@@ -58,3 +62,23 @@ def decide_review_request(request_id: int, body: DecisionRequest, user: CurrentU
     """Keep or award the point, with a comment. Award recounts the answer's marks; the AI verdict is kept.
     409 `already_decided` if the request is not waiting."""
     return service.decide(db, user, request_id, body)
+
+
+# --- admin: accepted wordings ------------------------------------------------------
+
+
+@router.get("/admin/accepted-wordings", response_model=list[AcceptedWordingOut], tags=["admin"])
+def list_accepted_wordings(status: WordingStatus = "pending", user: CurrentUser = Depends(admin),
+                           db: Session = Depends(get_db)) -> list[AcceptedWordingOut]:
+    """Wordings teachers suggested, with their scheme point. Pending ones (the default) oldest first;
+    approved or rejected ones newest first. `wording` is the exact text: show it as plain text."""
+    return service.list_wordings(db, status)
+
+
+@router.post("/admin/accepted-wordings/{wording_id}/decision", response_model=AcceptedWordingOut,
+             tags=["admin"])
+def decide_accepted_wording(wording_id: int, body: WordingDecisionRequest, user: CurrentUser = Depends(admin),
+                            db: Session = Depends(get_db)) -> AcceptedWordingOut:
+    """Approve or reject a pending wording. Only approved wordings are used in marking.
+    409 `already_decided` if it is not pending."""
+    return service.decide_wording(db, user, wording_id, body)

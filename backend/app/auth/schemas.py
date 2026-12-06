@@ -1,5 +1,7 @@
 """Sign-in contract: the shapes Hazim's real auth/ keeps and Amirul's client uses."""
 
+from datetime import datetime
+
 from pydantic import Field
 
 from app.core.deps import Role
@@ -25,3 +27,13 @@ class UserOut(ApiModel):
     email: str
     role: Role
     approved: bool  # teachers start false; students and admins are always true
+
+
+class AdminUserOut(ApiModel):
+    """One account as the admin sees it (no password hash, no sessions)."""
+
+    id: int
+    email: str
+    role: Role
+    approved: bool
+    created_at: datetime

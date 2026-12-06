@@ -5,6 +5,7 @@ request, and the answer's `marks_awarded` is recounted with it. The AI verdict s
 for the evaluation.
 """
 
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,7 @@ from app.models import AcceptedWording, Answer, ReviewRequest, SubQuestion
 from app.models.base import utcnow
 from app.reviews import repository as repo
 from app.reviews.schemas import (
+    AcceptedWordingOut,
     DecisionRequest,
     ReviewDetail,
     ReviewedPoint,
@@ -24,6 +26,8 @@ from app.reviews.schemas import (
     ReviewQueueItem,
     ReviewRequestOut,
     ReviewSubQuestion,
+    WordingDecisionRequest,
+    WordingPoint,
 )
 
 # --- student -----------------------------------------------------------------------
@@ -105,6 +109,46 @@ def recount_marks(db: Session, answer: Answer, sub: SubQuestion) -> int:
     return count_marks(counted, rule_type=sub.rule_type, rule_n=sub.rule_n, marks=sub.marks)
 
 
+# --- admin: accepted wordings ------------------------------------------------------
+
+
+def list_wordings(db: Session, status: str) -> list[AcceptedWordingOut]:
+    return [_wording_out(row) for row in repo.wording_rows(db, status)]
+
+
+def decide_wording(db: Session, admin: CurrentUser, wording_id: int,
+                   body: WordingDecisionRequest) -> AcceptedWordingOut:
+    """Approve or reject a pending wording, once. Only approved wordings reach marking."""
+    if repo.wording_row(db, wording_id) is None:
+        raise NotFound("This wording was not found.")
+    new_status = "approved" if body.decision == "approve" else "rejected"
+    # Conditional update: if two admins decide at once, only the first one wins.
+    changed = db.execute(
+        update(AcceptedWording)
+        .where(AcceptedWording.id == wording_id, AcceptedWording.status == "pending")
+        .values(status=new_status, decided_by=admin.id, decided_at=utcnow())
+    ).rowcount
+    if changed == 0:
+        db.rollback()
+        raise Conflict("This wording has already been decided.", code="already_decided")
+    db.commit()
+    db.expire_all()
+    row = repo.wording_row(db, wording_id)
+    assert row is not None  # noqa: S101 - just updated
+    return _wording_out(row)
+
+
+def approved_wordings(db: Session, scheme_point_ids: list[int]) -> dict[int, list[str]]:
+    """Approved accepted wordings per scheme point, for the marking prompt (`<accepted_wordings>`)
+    and the scheme version hash. Pending and rejected wordings are never returned; a wording
+    approved twice for the same point is returned once. Points without any are left out."""
+    found: dict[int, list[str]] = {}
+    for point_id, wording in repo.approved_wordings(db, scheme_point_ids):
+        if wording not in found.setdefault(point_id, []):
+            found[point_id].append(wording)
+    return found
+
+
 # --- shapes ------------------------------------------------------------------------
 
 
@@ -161,3 +205,16 @@ def _detail(db: Session, row: repo.ReviewRow) -> ReviewDetail:
                   for c in repo.passages(db, point.id)],
         teacher_comment=request.teacher_comment,
     )
+
+
+def _wording_out(row: repo.WordingRow) -> AcceptedWordingOut:
+    wording, point, sub, question, paper, suggested_by_email = row
+    return AcceptedWordingOut(
+        id=wording.id, wording=wording.wording, status=wording.status,  # type: ignore[arg-type]
+        point=WordingPoint(
+            scheme_point_id=point.id, code=point.code, text=point.text,
+            paper=PaperRef(id=paper.id, source=paper.source, year=paper.year, paper_code=paper.paper_code,
+                           section=paper.section),
+            question_number=question.number, sub_question_label=sub.label, sub_question_prompt=sub.prompt),
+        suggested_by_email=suggested_by_email, review_request_id=wording.review_request_id,
+        created_at=wording.created_at, decided_at=wording.decided_at)
