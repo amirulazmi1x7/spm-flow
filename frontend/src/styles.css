@@ -280,3 +280,10 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
   .split.point-detail { height: auto; grid-template-columns: 1fr; }
   .point-detail .pane.paper { border-right: 0; border-top: 1px solid var(--line); }
 }
+
+/* Review requests (docs/plans/review-requests.md) */
+.review-form h2 { margin-top: 0; }
+.review-form-foot { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
+.review-form-foot .tiny { white-space: nowrap; }
+.table-scroll { overflow-x: auto; }
+.review-list { min-width: 640px; }

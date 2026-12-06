@@ -1,9 +1,10 @@
 // Point detail (spec: docs/plans/point-detail.md). Two panes: the left one scrolls through
-// header → why this point → your answer → all points → Ask; the textbook viewer stays on the right.
-// Route: /student/answers/:answerId/points/:verdictId
-import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
-import { Link, useParams } from "react-router";
+// header → why this point → (request a review) → your answer → all points → Ask; the textbook
+// viewer stays on the right. The review request form: docs/plans/review-requests.md.
+// Route: /student/answers/:answerId/points/:verdictId (?review=1 opens the request form)
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent, ReactNode, RefObject } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
@@ -23,6 +24,9 @@ type Loaded = {
   questionTitle: string | null; // "1b", when the paper could be loaded
   prompt: string | null;
 };
+
+type ReviewOut = Schemas["ReviewRequestOut"];
+type Notice = { kind: "sent" } | { kind: "already"; message: string } | null;
 
 type Async<T> = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: T };
 
@@ -60,6 +64,12 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
   const [study, setStudy] = useState<PageRef[] | null>(null); // null until loaded (or failed → [])
   const [askPages, setAskPages] = useState<PageRef[]>([]);
   const [picked, setPicked] = useState<PageRef | null>(null);
+  // Review request (docs/plans/review-requests.md).
+  const [params, setParams] = useSearchParams();
+  const [form, setForm] = useState<{ open: false } | { open: true; scroll: boolean }>({ open: false });
+  const [notice, setNotice] = useState<Notice>(null);
+  const [focusButton, setFocusButton] = useState(false);
+  const requestButton = useRef<HTMLButtonElement>(null);
 
   async function loadExplanation() {
     setExplain({ status: "loading" });
@@ -121,6 +131,44 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
     // loadExplanation only uses verdictId, which is fixed for this component (keyed by the route).
   }, [answerId, verdictId]);
 
+  // ?review=1 (from Results): open the form once the point is known, then drop the parameter.
+  const loaded = load.status === "ok";
+  useEffect(() => {
+    if (!loaded || load.status !== "ok" || params.get("review") === null) return;
+    if (!load.point.counted && !load.point.review) setForm({ open: true, scroll: true });
+    const next = new URLSearchParams(params);
+    next.delete("review");
+    setParams(next, { replace: true });
+  }, [loaded, load, params, setParams]);
+
+  useEffect(() => {
+    if (!focusButton) return;
+    requestButton.current?.focus();
+    setFocusButton(false);
+  }, [focusButton]);
+
+  function setReview(review: Point["review"], result?: Result) {
+    setLoad((l) => {
+      if (l.status !== "ok") return l;
+      const fresh = result?.points.find((p) => p.verdict_id === verdictId);
+      return result && fresh ? { ...l, result, point: fresh } : { ...l, point: { ...l.point, review } };
+    });
+  }
+
+  function onSent(res: ReviewOut) {
+    setForm({ open: false });
+    setReview({ review_request_id: res.id, status: res.status, teacher_comment: res.teacher_comment, decided_at: res.decided_at });
+    setNotice({ kind: "sent" });
+  }
+
+  /** 409 already_requested: show the existing request. Throws if the reload fails (the form keeps the message). */
+  async function onAlreadyRequested(serverMessage: string) {
+    const result = await unwrap(api.GET("/api/answers/{answer_id}/result", { params: { path: { answer_id: answerId } } }));
+    setReview(null, result);
+    setForm({ open: false });
+    setNotice({ kind: "already", message: serverMessage });
+  }
+
   async function showSchemePoint() {
     setReveal({ status: "loading" });
     try {
@@ -176,7 +224,29 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
         </p>
 
         {/* 2. Why this point */}
-        <WhyCard point={point} reveal={reveal} onReveal={showSchemePoint} explain={explain} />
+        <WhyCard
+          point={point}
+          reveal={reveal}
+          onReveal={showSchemePoint}
+          explain={explain}
+          formOpen={form.open}
+          onRequestReview={() => setForm({ open: true, scroll: false })}
+          requestButton={requestButton}
+          notice={notice}
+        />
+        {form.open && (
+          <RequestReview
+            verdictId={point.verdict_id}
+            unrevealedMiss={point.verdict === "miss" && reveal.status === "idle"}
+            scroll={form.scroll}
+            onSent={onSent}
+            onAlreadyRequested={onAlreadyRequested}
+            onCancel={() => {
+              setForm({ open: false });
+              setFocusButton(true);
+            }}
+          />
+        )}
 
         {/* 3. Your answer */}
         <section className="card" aria-labelledby="your-answer">
@@ -217,11 +287,19 @@ function WhyCard({
   reveal,
   onReveal,
   explain,
+  formOpen,
+  onRequestReview,
+  requestButton,
+  notice,
 }: {
   point: Point;
   reveal: Async<Schemas["SchemePointReveal"]>;
   onReveal: () => void;
   explain: Async<Explanation>;
+  formOpen: boolean;
+  onRequestReview: () => void;
+  requestButton: RefObject<HTMLButtonElement>;
+  notice: Notice;
 }) {
   const verdictLabel = point.verdict === "hit" ? "Correct:" : point.verdict === "close" ? "Close:" : "Not awarded:";
   const heading =
@@ -325,12 +403,14 @@ function WhyCard({
       {point.review ? (
         <ReviewStatus review={point.review} />
       ) : (
-        !point.counted && (
-          <Link className="btn sm ghost" to={`/student/points/${point.verdict_id}/review`} style={{ marginTop: 10 }}>
+        !point.counted &&
+        !formOpen && (
+          <button type="button" ref={requestButton} className="btn sm ghost" onClick={onRequestReview} style={{ marginTop: 10 }}>
             Request teacher review
-          </Link>
+          </button>
         )
       )}
+      {notice && <NoticeLine notice={notice} />}
     </section>
   );
 }
@@ -347,6 +427,128 @@ function ReviewStatus({ review }: { review: NonNullable<Point["review"]> }) {
       <span className={`pill ${review.status === "awarded" ? "ok" : review.status === "kept" ? "" : "info"}`}>{label}</span>
       {review.teacher_comment && <> · "{review.teacher_comment}"</>}
     </p>
+  );
+}
+
+/** One-off line under the review status, right after sending. Takes focus when it appears. */
+function NoticeLine({ notice }: { notice: NonNullable<Notice> }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <p ref={ref} className="small" role="status" tabIndex={-1} style={{ marginTop: 6, marginBottom: 0 }}>
+      {notice.kind === "sent" ? "Sent." : notice.message} You'll find it in <Link to="/student/reviews">My review requests</Link>.
+    </p>
+  );
+}
+
+// --- 2b. request a teacher review -----------------------------------------------------------------
+
+const REASON_MAX = 1000;
+
+function RequestReview({
+  verdictId,
+  unrevealedMiss,
+  scroll,
+  onSent,
+  onAlreadyRequested,
+  onCancel,
+}: {
+  verdictId: number;
+  unrevealedMiss: boolean;
+  scroll: boolean;
+  onSent: (res: ReviewOut) => void;
+  onAlreadyRequested: (message: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false); // the point can't be requested (already awarded, not found)
+  const section = useRef<HTMLElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (scroll) section.current?.scrollIntoView({ block: "start" });
+    box.current?.focus({ preventScroll: scroll });
+  }, [scroll]);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const text = reason.trim();
+    if (!text || sending || blocked) return;
+    setSending(true);
+    setError(null);
+    try {
+      const res = await unwrap(
+        api.POST("/api/verdicts/{verdict_id}/review-requests", { params: { path: { verdict_id: verdictId } }, body: { reason: text } }),
+      );
+      onSent(res);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "already_requested") {
+        try {
+          await onAlreadyRequested(err.message);
+          return; // the form is gone
+        } catch {
+          setError(err.message);
+        }
+      } else if (err instanceof ApiError && (err.code === "already_awarded" || err.status === 404)) {
+        // Defensive: the button only shows for points that aren't counted.
+        setError(err.message);
+        setBlocked(true);
+      } else if (err instanceof ApiError && err.status === 422) {
+        setError(`Write a reason of up to ${REASON_MAX} characters.`);
+      } else {
+        setError("Couldn't send your request. Try again in a minute.");
+      }
+      setSending(false);
+    }
+  }
+
+  return (
+    <section ref={section} className="card review-form" aria-labelledby="request-review">
+      <h2 id="request-review">Request a teacher review</h2>
+      <p className="small">
+        A teacher will look at this point and decide whether to keep the mark or award it. Your mark stays the same until then.
+      </p>
+      {unrevealedMiss && (
+        <p className="small muted">
+          Want to compare with the scheme first? Use <b>Show the scheme point</b> above.
+        </p>
+      )}
+      <form onSubmit={send}>
+        <label className="field" htmlFor="review-reason">Why do you think you earned this point?</label>
+        <textarea
+          id="review-reason"
+          ref={box}
+          rows={4}
+          maxLength={REASON_MAX}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          aria-describedby="review-help review-count"
+        />
+        <div className="review-form-foot">
+          <span id="review-help" className="small muted">
+            Explain in a sentence or two. Teachers decide faster when they know what you meant.
+          </span>
+          <span id="review-count" className="tiny muted">
+            {reason.length}/{REASON_MAX}
+          </span>
+        </div>
+        {error && (
+          <p className="flag" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="row">
+          <button type="submit" className="btn" disabled={!reason.trim() || sending || blocked}>
+            {sending ? "Sending…" : "Send to a teacher"}
+          </button>
+          <button type="button" className="btn quiet" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 

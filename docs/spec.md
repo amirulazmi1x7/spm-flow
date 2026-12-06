@@ -336,7 +336,7 @@ Mock-ups: open `docs/mockups/html/index.html`.
 | 4 | Textbook viewer | Student | Inside `student-04-point.html`; standalone view: no mock-up yet | Reads the textbook page(s) for a topic or a scheme point, with the passage highlighted |
 | 5 | Results | Student | `docs/mockups/html/student-03-results.html` | Sees marks per sub-question and ✅ / ⚠️ / ❌ per scheme point; rewrites and marks again |
 | 6 | Point detail | Student | `docs/mockups/html/student-04-point.html` | Reads the explanation and textbook pages; reveals the full scheme point after the hint; asks a follow-up question ("Ask about this question") |
-| 7 | Request review / My review requests | Student | `docs/mockups/html/student-05-request.html` (list of requests: no mock-up yet) | Requests a teacher review of one point with a reason; sees decisions |
+| 7 | Request review / My review requests | Student | `docs/mockups/html/student-05-request.html` (list of requests: no mock-up yet); plan `docs/plans/review-requests.md` | Requests a teacher review of one point with a reason, in a form on Point detail (opened from Results with `?review=1`); sees decisions in My review requests (`/student/reviews`), a table linking to each point |
 | 8 | Practice summary | Student | `docs/mockups/html/student-06-summary.html` | Sees points by topic with evidence counts, first try vs. after feedback, suggested chapters, disclaimer |
 | 9 | Review queue | Teacher | `docs/mockups/html/teacher-01-queue.html` | Picks a review request (filter by status) |
 | 10 | Review a point | Teacher | `docs/mockups/html/teacher-02-review.html` | Keeps or awards the point with a comment; can suggest the wording as an accepted wording |
