@@ -48,6 +48,9 @@ class Answer(IdMixin, TimestampMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow,
                                                  server_default=sa.func.now())
     marked_at: Mapped[datetime | None]
+    # Marking-cache key of the inputs this version was marked with (marking/cache.py); set only
+    # together with a complete result, so a keyed answer's verdicts can be reused.
+    marking_key: Mapped[str | None] = mapped_column(sa.String(64), index=True)
 
 
 class PointVerdict(IdMixin, TimestampMixin, Base):

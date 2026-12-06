@@ -1,8 +1,6 @@
-"""Request validation and role checks on student routes (no seed needed).
+"""Request validation and role checks on the student routes (every former stub is now real).
 
-Every former stub route is now real and tested in its own module (the last two, the
-scheme-point reveal and the explanation, in test_point_detail.py). Sign-in itself is tested
-in test_auth.py.
+Sign-in itself is tested in test_auth.py.
 """
 
 from collections.abc import Iterator
@@ -45,8 +43,7 @@ def signed_in(make_client, email: str = "student@demo.test") -> TestClient:
     assert client.post("/api/auth/login", json={"email": email, "password": PASSWORD}).status_code == 200
     return client
 
-# --- request validation and roles -----------------------------------------------------
-
+# --- student routes ---------------------------------------------------------------------
 
 def test_too_long_answer_is_rejected(make_client):
     response = signed_in(make_client).put("/api/attempts/101/answers/23", json={"body": "x" * 3001})

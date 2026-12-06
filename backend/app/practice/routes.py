@@ -1,8 +1,9 @@
 """Attempts, answers, marking and results (HTTP only; the logic is in practice/service.py).
 
-Real: attempts, autosave, Mark, Mark all written, status, results, the scheme-point reveal and
-the point explanation (docs/plans/point-detail.md); marking runs in the
-worker (marking/service.py, docs/plans/real-marking.md). Another student's record → 404.
+Real: attempts, autosave, Mark, Mark all written, status and results; marking runs in the
+worker (marking/service.py, docs/plans/real-marking.md). The scheme-point reveal and the
+explanation read prepared content only (docs/plans/feedback-and-cache.md). Another student's
+record → 404.
 """
 
 from fastapi import APIRouter, Depends, status
@@ -60,7 +61,7 @@ def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = D
                     db: Session = Depends(get_db)):
     """Queue marking for the latest version. 429 `daily_limit_reached` when the student's limit is used up."""
     # Repeated while queued or marking: the same job. 422 empty_answer / not_markable;
-    # 409 already_marked / attempt_closed. The daily limit comes with real marking.
+    # 409 already_marked / attempt_closed; 429 daily_limit_reached (allowance or site ceiling).
     return service.request_marking(db, user.id, attempt_id, sub_question_id)
 
 
@@ -69,6 +70,7 @@ def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = D
 def mark_written(attempt_id: int, user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
     """Queue marking for every answered, unmarked text sub-question (one job each)."""
     # Skips blank, non-text, marked and already queued answers; returns only the jobs it created.
+    # Stops at the daily allowance or site ceiling; 429 daily_limit_reached if it could queue none.
     return service.mark_written(db, user.id, attempt_id)
 
 

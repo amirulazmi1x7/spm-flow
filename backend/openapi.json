@@ -3323,14 +3323,7 @@
             "title": "Code"
           },
           "explanation": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Explanation"
           },
           "passages": {

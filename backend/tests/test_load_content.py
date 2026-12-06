@@ -187,3 +187,27 @@ def test_inconsistent_papers_are_rejected(break_it, message):
 ])
 def test_sub_question_ref(prefix, number, label, ref):
     assert sub_question_ref(prefix, number, label) == ref
+
+
+# --- textbook image paths ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("image", ["../outside.svg", "form4/missing.svg", "/etc/hosts", "form4"])
+def test_a_textbook_image_outside_the_pack_or_missing_loads_nothing(db_session, volume, tmp_path, image):
+    pack = tmp_path / "pack"
+    shutil.copytree(SEED_DIR, pack)
+    (pack / "outside.svg").write_text("<svg/>")  # next to textbook/, not inside it
+    pages = json.loads((pack / "textbook/pages.json").read_text())
+    pages[1]["image"] = image
+    (pack / "textbook/pages.json").write_text(json.dumps(pages))
+    with pytest.raises(ValueError, match="textbook/pages.json: image .* is not a file inside textbook/"):
+        load_content(db_session, pack)
+    assert set(counts(db_session).values()) == {0}
+
+
+def test_textbook_images_land_on_the_volume_by_printed_page(db_session, volume):
+    from app.core import files
+
+    load_content(db_session, SEED_DIR)
+    page = db_session.scalar(select(TextbookPage).where(TextbookPage.printed_page == 902))
+    assert page.image_path == "textbook/form4/902.svg"
+    assert files.resolve(page.image_path) == (volume / "textbook/form4/902.svg").resolve()

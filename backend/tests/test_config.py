@@ -33,3 +33,21 @@ def test_production_refuses_a_short_demo_password(monkeypatch):
             get_settings()
     finally:
         get_settings.cache_clear()
+
+
+# Settings with a fixed value everywhere: not passed through docker-compose on purpose.
+NOT_IN_COMPOSE = {"SESSION_COOKIE_NAME", "SESSION_TTL_HOURS"}
+
+
+def test_every_setting_reaches_the_containers_through_docker_compose():
+    # docker-compose passes an explicit list (x-backend-env) to the backend and both workers, so a
+    # setting missing there is silently ignored on the VM even when its .env sets it.
+    from pathlib import Path
+
+    from app.core.config import Settings
+
+    compose = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text(encoding="utf-8")
+    block = compose.split("x-backend-env: &backend-env\n", 1)[1].split("\n\n", 1)[0]
+    passed = {line.strip().split(":", 1)[0] for line in block.splitlines() if line.strip()}
+    expected = {name.upper() for name in Settings.model_fields} - NOT_IN_COMPOSE
+    assert expected - passed == set()

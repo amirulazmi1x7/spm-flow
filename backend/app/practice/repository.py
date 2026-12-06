@@ -5,13 +5,17 @@ Ownership lives here: `owned_attempt` returns an attempt only to its student, an
 Anything else is "not found" (404), never "forbidden", so IDs reveal nothing.
 """
 
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFound
+from app.marking.build_prompt import PASSAGE_RANKS
 from app.models import (
     Answer,
     Attempt,
+    Job,
     Paper,
     PointVerdict,
     Question,
@@ -109,24 +113,45 @@ def owned_verdict(db: Session, verdict_id: int, student_id: int) -> tuple[PointV
     """The verdict and its scheme point, if the verdict is on one of the student's answers."""
     found = db.execute(select(PointVerdict, SchemePoint)
                        .join(SchemePoint, PointVerdict.scheme_point_id == SchemePoint.id)
-                       .join(Answer, PointVerdict.answer_id == Answer.id)
-                       .join(Attempt, Answer.attempt_id == Attempt.id)
+                       .join(Answer, Answer.id == PointVerdict.answer_id)
+                       .join(Attempt, Attempt.id == Answer.attempt_id)
                        .where(PointVerdict.id == verdict_id, Attempt.student_id == student_id)).first()
     if found is None:
-        raise NotFound("Point not found.")
+        raise NotFound("Verdict not found.")
     return found[0], found[1]
 
 
-def point_passages(db: Session, point_id: int, limit: int) -> list[tuple[SchemePointPage, TextbookChunk]]:
-    """The point's textbook links with their chunks, best rank first, then by chunk id."""
-    rows = db.execute(select(SchemePointPage, TextbookChunk)
-                      .join(TextbookChunk, SchemePointPage.chunk_id == TextbookChunk.id)
-                      .where(SchemePointPage.scheme_point_id == point_id)
-                      .order_by(SchemePointPage.rank, SchemePointPage.chunk_id).limit(limit))
-    return [(link, chunk) for link, chunk in rows]
+def linked_pages(db: Session, point_ids: list[int]) -> list[tuple[int, int, int]]:
+    """(scheme point, form, printed page) of each point's top links (the ones the marker sees),
+    per point in rank order, then page order. May repeat a page."""
+    if not point_ids:
+        return []
+    rows = db.execute(select(SchemePointPage.scheme_point_id, TextbookChunk.form,
+                             SchemePointPage.printed_page)
+                      .join(TextbookChunk, TextbookChunk.id == SchemePointPage.chunk_id)
+                      .where(SchemePointPage.scheme_point_id.in_(point_ids),
+                             SchemePointPage.rank <= PASSAGE_RANKS)
+                      .order_by(SchemePointPage.scheme_point_id, SchemePointPage.rank, TextbookChunk.form,
+                                SchemePointPage.printed_page))
+    return [(point_id, form, page) for point_id, form, page in rows]
 
 
-def chapter_title(db: Session, form: int, chapter: int) -> str | None:
-    """The DSKP chapter title for (form, chapter), from its first topic by section code."""
-    return db.scalar(select(Topic.chapter_title).where(Topic.form == form, Topic.chapter == chapter)
-                     .order_by(Topic.section_code).limit(1))
+def linked_chunks(db: Session, point_id: int) -> list[tuple[TextbookChunk, int, str | None]]:
+    """(chunk, printed page, chapter title) of the point's top links, in rank order (a chunk is
+    linked to a point at most once: uq_scheme_point_pages)."""
+    rows = db.execute(select(TextbookChunk, SchemePointPage.printed_page, Topic.chapter_title)
+                      .join(SchemePointPage, SchemePointPage.chunk_id == TextbookChunk.id)
+                      .outerjoin(Topic, Topic.id == TextbookChunk.topic_id)
+                      .where(SchemePointPage.scheme_point_id == point_id,
+                             SchemePointPage.rank <= PASSAGE_RANKS)
+                      .order_by(SchemePointPage.rank, TextbookChunk.id))
+    return [(chunk, page, chapter_title) for chunk, page, chapter_title in rows]
+
+
+def marking_requests_since(db: Session, student_id: int, since: datetime) -> int:
+    """The student's marking jobs created since `since`, except failed ones (the allowance)."""
+    return db.scalar(select(func.count(Job.id))
+                     .join(Answer, Answer.id == Job.payload["answer_id"].as_integer())
+                     .join(Attempt, Attempt.id == Answer.attempt_id)
+                     .where(Job.type == "mark_answer", Job.status != "failed", Job.created_at >= since,
+                            Attempt.student_id == student_id)) or 0

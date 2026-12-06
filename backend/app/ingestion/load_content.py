@@ -12,7 +12,7 @@ Pack layout (every file optional except where a paper needs its pages):
     accounts.json               [{email, role, approved}]   (demo seed only)
     papers/<name>.json          one paper in the trial-paper format (ingestion/trial_paper.py)
     papers/<name>/<kind>-<NNN>.<ext>   its page images, kind = question | scheme, NNN = PDF page
-    textbook/pages.json         [{form, printed_page, pdf_page, image}]   image: path inside the pack
+    textbook/pages.json         [{form, printed_page, pdf_page, image}]   image: path inside textbook/
     textbook/chunks.json        [{key, form, chapter, section_code, type, content,
                                   page_start, page_end, learning_standards}]
     textbook/scheme_point_pages.json   [{ref, point, chunk_key, printed_page, rank}]
@@ -134,6 +134,14 @@ def _read(path: Path, row: type[_Row]) -> list:
     return [row.model_validate(item) for item in json.loads(path.read_text(encoding="utf-8"))]
 
 
+def _pack_file(folder: Path, relative: str, where: str) -> Path:
+    """A file named in a pack file, which must stay inside `folder` (no `..`, absolute path or link out)."""
+    path = (folder / relative).resolve()
+    if not path.is_relative_to(folder.resolve()) or not path.is_file():
+        raise ValueError(f"{where}: image {relative!r} is not a file inside {folder.name}/")
+    return path
+
+
 def _copy_to_volume(source: Path, relative: str) -> str:
     target = files.files_root() / relative
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -242,7 +250,7 @@ def load_textbook(db: Session, pack: Path, report: Report) -> None:
                                                          TextbookPage.printed_page == row.printed_page))
         report.count("textbook pages", loaded=exists is None)
         if exists is None:
-            source = folder / row.image
+            source = _pack_file(folder, row.image, "textbook/pages.json")
             relative = files.textbook_page_path(row.form, row.printed_page)
             relative = str(Path(relative).with_suffix(source.suffix))
             db.add(TextbookPage(form=row.form, printed_page=row.printed_page, pdf_page=row.pdf_page,
