@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.health import router as health_router
 from app.core.schemas import ErrorResponse
+from app.ingestion.routes import router as ingestion_router
 from app.papers.routes import router as papers_router
 from app.practice.routes import router as practice_router
 from app.reviews.routes import router as reviews_router
@@ -31,6 +32,7 @@ FEATURE_ROUTERS: list[APIRouter] = [
     summary_router,
     reviews_router,
     ask_router,
+    ingestion_router,
 ]
 
 # Every feature route can answer with the shared error shape (core/errors.py).

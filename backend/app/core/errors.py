@@ -50,6 +50,11 @@ class Conflict(AppError):
     code = "conflict"
 
 
+class PayloadTooLarge(AppError):
+    status_code = 413
+    code = "too_large"
+
+
 class TooManyRequests(AppError):
     status_code = 429
     code = "rate_limited"

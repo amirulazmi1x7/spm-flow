@@ -104,7 +104,8 @@ def _points(raw_points: list[SchemePagePoint], where: str) -> tuple[list[dict], 
             else:
                 warnings.append(f"{where} {code}: removed mandatory term {term!r} (not in the printed text)")
         points.append({"id": code, "text": text, "alternatives": alternatives,
-                       "mandatory_terms": mandatory, "pair": p.pair})
+                       "mandatory_terms": mandatory, "pair": p.pair,
+                       "printed_text": p.printed_text})  # shown in review; not stored in the tables
     for point in points:
         if point["pair"] in renamed:
             point["pair"] = renamed[point["pair"]]
