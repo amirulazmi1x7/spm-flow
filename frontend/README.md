@@ -7,12 +7,14 @@ React 18 + TypeScript, built with Vite, routed with React Router 7. Owner: Amiru
 Whole app (what the VM runs), from the repository root:
 
 ```bash
-STUB_AUTH=true docker compose up --build
+docker compose up --build
 ```
 
-Open http://localhost:8080. With `STUB_AUTH=true` any password works for the
-demo accounts: `student@demo.test`, `teacher@demo.test`,
-`pending.teacher@demo.test`, `admin@demo.test`.
+Open http://localhost:8080. Sign-in is real: the demo accounts
+(`student@demo.test`, `teacher@demo.test`, `pending.teacher@demo.test`,
+`admin@demo.test`) use the `DEMO_PASSWORD` from your `.env`. It is set when the
+accounts are first created, so set it before the first start (or start with a
+fresh database volume).
 
 Fast reload while working on screens (needs the stack above running for the API):
 
@@ -51,7 +53,7 @@ to show on screen.
 | `src/App.tsx` | Routes; `/student`, `/teacher`, `/admin` each load lazily behind `RequireRole` |
 | `src/auth/` | Who is signed in (`/api/auth/me`), the role check on entry |
 | `src/layouts/AppLayout.tsx` | Header, section tabs, sign out |
-| `src/pages/<role>/` | Each section's screens |
+| `src/pages/<role>/` | Each section's screens (student: `Library`, `Practice`) |
 | `src/styles.css` | Base copied from `docs/mockups/html/style.css`, so screens match the mock-ups |
 
 The frontend only hides screens; the backend checks the role on every request.

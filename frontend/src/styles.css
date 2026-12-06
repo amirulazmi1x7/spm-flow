@@ -194,3 +194,23 @@ label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px;
   main { padding: 18px 16px 48px; }
   .g2, .g3, .g-side, .split { grid-template-columns: 1fr; }
 }
+
+/* Practice screen */
+.practice .toolbar { top: -20px; margin-top: -20px; padding-top: 20px; }
+.practice .page-caption { max-width: 640px; margin: 0 auto 10px; }
+.practice .page-image { max-width: 640px; padding: 0; overflow: hidden; }
+.practice .page-image img { display: block; width: 100%; height: auto; }
+.practice .page-image p { padding: 40px; text-align: center; }
+.practice .qpill { cursor: pointer; font: inherit; font-size: 13px; min-width: 28px; justify-content: center; }
+.practice .stem { white-space: pre-line; color: var(--muted); }
+.practice .answer-block p.small { margin: 0 0 8px; white-space: pre-line; }
+.practice textarea[readonly] { background: var(--bg); }
+.practice .answer-foot { margin-top: 8px; min-height: 30px; }
+.practice .answer-block.state-marked { border-color: var(--hit-soft); }
+.practice .answer-block.state-failed { border-color: var(--miss-soft); }
+.practice .form-error { margin: 8px 0 0; }
+@media (max-width: 720px) {
+  .split.practice { height: auto; }
+  .practice .pane.paper { max-height: 60vh; }
+}
+table.list td .pill, table.list td .btn { white-space: nowrap; }
