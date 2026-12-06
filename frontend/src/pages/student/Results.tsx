@@ -369,7 +369,8 @@ function PointRow({ point, answerId }: { point: Point; answerId: number }) {
         {teacherAwarded && <span className="pill ok" style={{ marginLeft: 8 }}>Awarded by a teacher</span>}
       </div>
 
-      {point.verdict !== "hit" && <div className="scheme">{point.reason}</div>}
+      {/* On a miss the reason can give the answer away, so MissHint shows it only after the reveal. */}
+      {point.verdict === "close" && <div className="scheme">{point.reason}</div>}
       {point.verdict === "close" && point.intended_term && (
         <div className="scheme">
           It is spelled <span className="expect">{point.intended_term}</span>.
@@ -384,7 +385,7 @@ function PointRow({ point, answerId }: { point: Point; answerId: number }) {
       {point.note && <div className="scheme">{point.note}</div>}
       {point.textbook_pages.length > 0 && (
         <div className="scheme">
-          Textbook:{" "}
+          Related textbook pages:{" "}
           {point.textbook_pages.map((pg, i) => (
             <span key={`${pg.form}-${pg.printed_page}`}>
               {i > 0 && ", "}
@@ -439,6 +440,7 @@ function MissHint({ point }: { point: Point }) {
       {reveal.status === "error" && <span className="flag">{reveal.message}</span>}
       {reveal.status === "ok" && (
         <div style={{ marginTop: 4 }}>
+          {point.reason && <div>{point.reason}</div>}
           Scheme point: <span className="expect">"{reveal.text}"</span>
           {reveal.alternatives.length > 0 && <> · also accepted: {reveal.alternatives.map((a) => `"${a}"`).join(", ")}</>}
         </div>

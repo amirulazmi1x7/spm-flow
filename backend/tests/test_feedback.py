@@ -110,7 +110,7 @@ def test_a_missing_explanation_gets_the_fallback_with_or_without_pages(marked, s
         db.commit()
     body = client.get(url).json()
     assert body["explanation"] == ("No explanation has been prepared for this point yet. "
-                                   "The related textbook pages are below.")
+                                   "See the related textbook pages.")
     assert len(body["passages"]) == 1
 
     with seeded() as db:
