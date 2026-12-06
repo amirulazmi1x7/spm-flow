@@ -24,6 +24,25 @@ one JSON object per line.
 If one file per case suits you better, use `eval/cases/<id>.json` with the
 same fields instead.
 
+### Our case files (marking and Ask)
+
+- **Marking cases** (`input.sub_question_id` and `input.answer`): `expected` maps each scheme point id
+  (`P1`, `F1`, `E1`…) to `hit` or `miss`. Every point of the sub-question is listed.
+  `passed` means every point matches; `score` is the share of points that match.
+- **Ask cases** (`input.sub_question_id` and `input.question`): `criteria` lists what a good answer must
+  meet. `notes.expected_chunks` names the textbook chunks the answer should cite. Refusals have
+  `notes.covered: false`.
+- **Tags:** `loose-wording`, `rejected-term`, `misspelling`, `confusable-term`, `f-plus-p`, `compare`,
+  `shotgun`, `wrong-term-usage`, `l2-english`, `security`, `known-rule-gap`, `ask`.
+- **`known-rule-gap`** marks cases where the scoring rule and the scheme's intent disagree (for example
+  `mrsm25-1a-ii`, where "any 2" can credit two unrelated points). `notes.intended_marks` is the intended
+  mark. Report these separately from model error.
+- **Fairness pairs:** cases sharing a `pair` id are the same answer in polished and second-language
+  English. They must get identical labels and sit in the same split.
+- **Split:** each case has `split` set to `dev` or `test`. `dev.jsonl` is for tuning. `test.jsonl` is
+  the held-out set and is run only for the final results. Tune on `dev` alone.
+- `python eval/validate_cases.py` checks the format, refs, point ids, chunk keys, pairs and split.
+
 ## Running
 
 Write a script (for example `eval/run_eval.py` or `eval/run_eval.ts`) that runs
