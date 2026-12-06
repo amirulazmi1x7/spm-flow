@@ -17,9 +17,11 @@ from app.ask.prompt import (
     mock_output,
 )
 from app.ask.schemas import AskResponse, AskSentence, StudyPages
+from app.core.config import get_settings
 from app.core.errors import ServiceUnavailable, TooManyRequests
 from app.core.schemas import TextbookPageRef, TopicOut
 from app.llm.gateway import LlmError, LlmGateway
+from app.llm.usage import site_spend_reached
 from app.models import AskMessage, Topic
 from app.models.base import utcnow
 from app.retrieval.index import SearchHit
@@ -82,7 +84,7 @@ def _check_limits(db: Session, student_id: int) -> None:
     if repo.asks_since(db, student_id, now - limits.DAY) >= limits.PER_STUDENT_DAILY:
         raise TooManyRequests("You've reached today's limit for questions. Try again tomorrow.",
                               code="daily_limit_reached")
-    if repo.model_cost_since(db, now - limits.DAY) >= limits.SITE_DAILY_COST_USD:
+    if site_spend_reached(db, get_settings().site_daily_cost_usd):
         raise TooManyRequests("Ask is paused for today. Try again tomorrow.", code="daily_limit_reached")
 
 

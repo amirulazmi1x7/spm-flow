@@ -5,7 +5,6 @@ A sub-question is visible only if its paper is published; anything else is "not 
 
 from collections import defaultdict
 from datetime import datetime
-from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -13,7 +12,6 @@ from sqlalchemy.orm import Session
 from app.core.errors import NotFound
 from app.models import (
     AskMessage,
-    LlmCall,
     Paper,
     Question,
     SchemePoint,
@@ -82,7 +80,3 @@ def asks_since(db: Session, student_id: int, since: datetime) -> int:
     return db.scalar(select(func.count(AskMessage.id))
                      .where(AskMessage.student_id == student_id, AskMessage.created_at >= since)) or 0
 
-
-def model_cost_since(db: Session, since: datetime) -> Decimal:
-    return Decimal(db.scalar(select(func.coalesce(func.sum(LlmCall.cost_usd), 0))
-                             .where(LlmCall.created_at >= since)) or 0)
