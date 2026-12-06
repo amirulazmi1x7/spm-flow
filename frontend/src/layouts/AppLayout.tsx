@@ -1,6 +1,7 @@
 // The shared page frame: logo, the section's tabs, who is signed in, sign out.
-// Each section (student, teacher, admin) passes its own tabs.
-import { NavLink, Outlet, useNavigate } from "react-router";
+// Each section (student, teacher, admin) passes its own tabs, and which of its
+// pages use the full width (`wide`, e.g. the two-pane practice screen).
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth, useUser } from "../auth/AuthContext";
 
 export interface Tab {
@@ -10,8 +11,9 @@ export interface Tab {
   end?: boolean;
 }
 
-export function AppLayout({ tabs }: { tabs: Tab[] }) {
+export function AppLayout({ tabs, wide }: { tabs: Tab[]; wide?: (pathname: string) => boolean }) {
   const user = useUser();
+  const { pathname } = useLocation();
   const { signOut } = useAuth();
   const navigate = useNavigate();
 
@@ -40,7 +42,7 @@ export function AppLayout({ tabs }: { tabs: Tab[] }) {
           </button>
         </div>
       </header>
-      <main>
+      <main className={wide?.(pathname) ? "wide" : undefined}>
         <Outlet />
       </main>
     </>
