@@ -1,6 +1,7 @@
 # Admin paper ingestion: upload, assign pages, extract, check, publish
 
-Status: agreed Dec 6, 2026 (feature freeze day). Builds the admin side of
+Status: agreed Dec 6, 2026 (feature freeze day). **Backend implemented and locally verified;
+deployment acceptance pending** (the VM checks at the end). Builds the admin side of
 [Section A extraction](section-a-extraction.md), which stays the source for the extraction
 pipeline itself (page map, the 16 requests, saved results, assembly, checks). This file covers
 what the admin's HTTP API and the ingestion worker add around it. Owner: Khayyum (backend);
@@ -125,7 +126,9 @@ back. The old folder is deleted after the commit. 200 → `AdminPaper`.
 Admin only, any status. `preview` (default) serves `image_path`. `full` renders the 150 dpi page
 first if it isn't there (one page, 30 s timeout, at most two renders at once in the API process,
 503 `busy` otherwise), under the paper's row lock so a file replacement can't interleave; then
-sets `image_path`. The scheme PDF itself is never served.
+sets `image_path`. The scheme PDF itself is never served. Sent with `Cache-Control: private,
+no-store` (not the library's one-hour cache): the same URL shows a new image after a full-size
+render or a file replacement, and the admin checks the draft against the current scans.
 
 ### Page map: `PUT /admin/papers/{id}/page-map`
 
@@ -311,6 +314,15 @@ columns, statuses or job types.
 - A requeued attempt starts at once (no backoff); 429s cost no tokens.
 - A deploy during extraction delays the resume by up to one lease (6 minutes).
 - The estimate is an average (± about 30%).
+- Found in review, deferred (the priority is proving the workflow on the VM, not more features):
+  - A draft paper with a mistyped source, year or paper code can't be deleted or renamed; it
+    keeps that identity and its ref prefix. Possible fix: `DELETE /admin/papers/{id}` under the
+    same conditions as file replacement.
+  - Previews are PNG, about 0.5 MB a scanned page at 50 dpi (about 40 MB for the Kedah page
+    picker). JPEG at quality 75 is about 130 KB and renders faster.
+  - An on-demand full-size render holds the paper's row lock while it renders (about 1.5 s).
+  - The gateway's 120 s limit applies per HTTP phase, not to the whole call; an extreme stall
+    could outlast the 360 s lease and repeat one request.
 
 ## Tests
 
@@ -401,9 +413,29 @@ Both are safe to repeat.
 - **Amirul:** the screens above; nothing in `papers/` or `summary/` changed. A published uploaded
   paper shows sharp Section A pages and low-resolution previews of the other pages in Practice.
 - **Reece:** `backend/Dockerfile` now installs `poppler-utils`; `python-multipart` was added to
-  the requirements. CI needs no change (real-poppler tests skip without it). Security tests: the
+  the requirements. Build the image and run the pipeline on this branch. CI today proves less
+  than the local runs: the real-poppler tests (`tests/test_pdf.py`, the real-poppler case of
+  `tests/test_smoke_admin_ingestion.py`) skip because the CI image has no poppler, and the
+  MySQL tests (`tests/test_admin_ingestion_mysql.py`, the MySQL queue tests) run only with
+  `TEST_MYSQL_URL` pointing at a test database. Adding `apt-get install poppler-utils` to the
+  test job and a MySQL service with `TEST_MYSQL_URL` makes CI cover both. Security tests: the
   new `/api/admin/*` routes are covered by the route-auth test; add them to the 403 list.
-- **VM check, before the checkpoint counts as done** (Khayyum approves the paid run first):
+
+### What is proven and what isn't
+
+Routine tests use the fake extraction on purpose: failures, retries, the budget pause and stale
+workers can be tested reliably with no spending. Proven locally (Dec 6): the full suite
+(507 passed, 2 MySQL-only skipped); the MySQL tests against a local MySQL; real poppler on
+synthetic PDFs; the real Kedah 2025 pair (36 + 10 MB, 45 + 31 pages) uploaded over HTTP in
+9.1 s on a laptop, one full page in 1.5 s.
+
+| Check | What remains unproven |
+|---|---|
+| Live extraction | Upload → rendered images → worker → Vertex with real model output on this new path (earlier runs used the batch script) |
+| VM walkthrough | Upload timing, memory, volume permissions, proxy timeouts, worker restart and resume on the real deployment |
+| CI coverage | Poppler and MySQL tests in Reece's pipeline (see above) |
+
+- **VM check, before the feature counts as done** (Khayyum approves the paid run first):
   1. Upload the largest real PDF pair (Kedah 2025: 45 + 31 pages) and time it: must finish
      under 45 s. If not, lower `PREVIEW_DPI` and repeat.
   2. Assign pages for a sixth paper, check the estimate, start, watch progress to `needs_check`
