@@ -401,8 +401,8 @@ function PointRow({ point, answerId }: { point: Point; answerId: number }) {
         <Link className="btn sm ghost" to={`/student/answers/${answerId}/points/${point.verdict_id}`}>
           Explain + textbook
         </Link>
-        {point.verdict !== "hit" && !point.review && (
-          <Link className="btn sm quiet" to={`/student/points/${point.verdict_id}/review`}>
+        {!point.counted && !point.review && (
+          <Link className="btn sm quiet" to={`/student/answers/${answerId}/points/${point.verdict_id}?review=1`}>
             Request teacher review
           </Link>
         )}

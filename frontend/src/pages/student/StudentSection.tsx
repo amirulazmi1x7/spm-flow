@@ -6,6 +6,7 @@ import Library from "./Library";
 import PointDetail from "./PointDetail";
 import Practice from "./Practice";
 import Results from "./Results";
+import ReviewRequests from "./ReviewRequests";
 import SummaryPage from "./Summary";
 
 const TABS = [
@@ -23,15 +24,11 @@ export default function StudentSection() {
       <Route element={<AppLayout tabs={TABS} wide={(p) => isPractice(p) || isPointDetail(p)} />}>
         <Route index element={<Library />} />
         <Route path="progress" element={<SummaryPage scope="all" />} />
-        <Route path="reviews" element={<Placeholder title="My review requests" mockup="student-05-request.html" />} />
+        <Route path="reviews" element={<ReviewRequests />} />
         <Route path="attempts/:attemptId" element={<Practice />} />
         <Route path="attempts/:attemptId/results" element={<Results />} />
         <Route path="attempts/:attemptId/summary" element={<SummaryPage scope="attempt" />} />
         <Route path="answers/:answerId/points/:verdictId" element={<PointDetail />} />
-        <Route
-          path="points/:verdictId/review"
-          element={<Placeholder title="Request a teacher review" mockup="student-05-request.html" />}
-        />
         <Route path="*" element={<Placeholder title="Page not found" mockup="index.html" note="This page doesn't exist." />} />
       </Route>
     </Routes>
