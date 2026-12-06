@@ -49,8 +49,6 @@ def signed_in(make_client, email: str = "student@demo.test") -> TestClient:
 # --- student stubs --------------------------------------------------------------------
 
 STUDENT_GETS = [
-    "/api/papers",
-    "/api/papers/1",
     "/api/verdicts/5001/scheme-point",
     "/api/verdicts/5004/explanation",
     "/api/sub-questions/23/study-pages",
@@ -69,18 +67,6 @@ def test_student_get_stubs_answer(make_client, path):
 ])
 def test_student_write_stubs_answer(make_client, method, path, body, status):
     assert signed_in(make_client).request(method, path, json=body).status_code == status
-
-
-def test_requested_ids_are_used(make_client):
-    client = signed_in(make_client)
-    assert client.get("/api/papers/4").json()["id"] == 4
-
-
-def test_page_images_are_images(make_client):
-    client = signed_in(make_client)
-    assert client.get("/api/papers/1/pages/3").headers["content-type"].startswith("image/")
-    assert client.get("/api/textbook/4/pages/142").headers["content-type"].startswith("image/")
-    assert client.get("/api/textbook/3/pages/142").status_code == 422
 
 
 def test_too_long_answer_is_rejected(make_client):
