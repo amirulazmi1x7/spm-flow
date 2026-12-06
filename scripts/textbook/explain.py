@@ -197,18 +197,21 @@ def parse(request: Request, text: str, finish_reason: str) -> tuple[dict[str, An
     words = len(explanation.split())
     if words > MAX_WORDS:
         raise CheckFailed("too_long", f"{words} words")
-    chunk_key, quote = None, ""
-    if data["passage"] is not None:
+    chunk_key, quote, passage_n, warnings = None, "", data["passage"], []
+    if passage_n is not None:
         quote = " ".join(data["quote"].split())
         if len(quote.split()) < MIN_QUOTE_WORDS:
-            raise CheckFailed("quote_too_short")
-        passage = request.passages[data["passage"] - 1]
-        if normalise(quote) not in normalise(passage.content):
-            raise CheckFailed("quote_not_found", f"passage {data['passage']}")
-        chunk_key = passage.chunk_key
+            # Too short to show support (often just the term itself): kept, but as ungrounded.
+            warnings.append(f"short quote: passage {passage_n}")
+            quote, passage_n = "", None
+        else:
+            passage = request.passages[passage_n - 1]
+            if normalise(quote) not in normalise(passage.content):
+                raise CheckFailed("quote_not_found", f"passage {passage_n}")
+            chunk_key = passage.chunk_key
     said = normalise(explanation)
-    warnings = [f"missing term: {t}" for t in request.mandatory_terms if normalise(t) not in said]
-    return {"explanation": explanation, "passage": data["passage"], "chunk_key": chunk_key,
+    warnings += [f"missing term: {t}" for t in request.mandatory_terms if normalise(t) not in said]
+    return {"explanation": explanation, "passage": passage_n, "chunk_key": chunk_key,
             "quote": quote, "grounded": chunk_key is not None}, warnings
 
 

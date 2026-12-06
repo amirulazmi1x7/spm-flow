@@ -88,10 +88,15 @@ def test_a_two_word_quote_is_enough():
     assert data["grounded"] is True
 
 
+def test_a_one_word_quote_makes_it_ungrounded_not_failed():
+    data, warnings = xp.parse(_request(), _reply(quote="Glowcells"), "STOP")
+    assert (data["grounded"], data["passage"], data["chunk_key"], data["quote"]) == (False, None, None, "")
+    assert warnings == ["short quote: passage 1"]
+
+
 @pytest.mark.parametrize(("reply", "code"), [
     (_reply(quote="Glowcells release heat"), "quote_not_found"),
     (_reply(passage=2), "quote_not_found"),  # the quote is in passage 1, not 2
-    (_reply(quote="Glowcells"), "quote_too_short"),
     (_reply(passage=3), "schema_invalid"),
     (_reply(explanation="word " * 71), "too_long"),
     (_reply(explanation="   "), "empty"),
