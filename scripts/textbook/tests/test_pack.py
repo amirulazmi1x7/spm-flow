@@ -37,7 +37,8 @@ def backend_fields(class_name: str) -> list[str]:
     return [s.target.id for s in cls.body if isinstance(s, ast.AnnAssign)]
 
 
-@pytest.mark.parametrize("name", ["TopicRow", "TextbookPageRow", "ChunkRow", "LinkRow"])
+@pytest.mark.parametrize("name", ["TopicRow", "TextbookPageRow", "ChunkRow", "LinkRow",
+                                  "ExplanationRow"])
 def test_rows_mirror_load_content(name):
     assert list(getattr(pack, name).model_fields) == backend_fields(name)
 
@@ -76,8 +77,23 @@ def test_pages_outside_chunks():
     assert pack.pages_outside_chunks(pages, [chunk(start=23, end=24)]) == [(4, 24)]
 
 
+def test_explanation_rows_drop_grounded_and_need_a_linked_point():
+    row = {"ref": "zz-1a", "point": "F1", "explanation": "Widgets spin fast.", "grounded": False}
+    linked = {("zz-1a", "F1")}
+    assert pack.explanation_rows([row], linked) == [
+        {"ref": "zz-1a", "point": "F1", "explanation": "Widgets spin fast."}]
+    with pytest.raises(ValueError, match="not in the links"):
+        pack.explanation_rows([row | {"point": "F2"}], linked)
+    with pytest.raises(ValueError, match="duplicate"):
+        pack.explanation_rows([row, row], linked)
+    with pytest.raises(ValidationError):
+        pack.explanation_rows([row | {"explanation": ""}], linked)
+
+
 def test_pack_files_layout():
     files = pack.pack_files([1], [2], [3], [4])
     assert {str(p).replace("\\", "/"): v for p, v in files.items()} == {
         "topics.json": [1], "textbook/pages.json": [2], "textbook/chunks.json": [3],
         "textbook/scheme_point_pages.json": [4]}
+    with_explanations = pack.pack_files([1], [2], [3], [4], [5])
+    assert with_explanations[Path("textbook/scheme_point_explanations.json")] == [5]

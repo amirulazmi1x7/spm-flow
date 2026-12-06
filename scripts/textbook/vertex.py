@@ -75,6 +75,26 @@ def generate(client: Any, request: ex.Request) -> Reply:
     if request.user:
         parts.append(types.Part.from_text(text=request.user))
     response = client.models.generate_content(model=ex.MODEL, contents=parts, config=config(request))
+    return _reply(response)
+
+
+def generate_text(client: Any, *, model: str, system: str, user: str, schema: dict[str, Any],
+                  thinking: str, max_output_tokens: int, temperature: float) -> Reply:
+    """A text-only request with a JSON schema (step 08). Same Reply and no retries, as above."""
+    settings = types.GenerateContentConfig(
+        system_instruction=system,
+        response_mime_type="application/json",
+        response_json_schema=schema,
+        thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel[thinking]),
+        max_output_tokens=max_output_tokens,
+        temperature=temperature,
+    )
+    response = client.models.generate_content(
+        model=model, contents=[types.Part.from_text(text=user)], config=settings)
+    return _reply(response)
+
+
+def _reply(response: Any) -> Reply:
     usage = response.usage_metadata
     candidates = response.candidates or []
     reason = candidates[0].finish_reason if candidates else None
