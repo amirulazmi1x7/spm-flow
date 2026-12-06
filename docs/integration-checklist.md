@@ -58,7 +58,7 @@ marking run on `main`, and no VM run were found: those cells say *unknown* or
 | Admin upload → publish | Backend `ingestion/` (!34). Screens: placeholders or no route | `test_admin_papers`, `test_page_map`, `test_pdf`, `test_smoke_admin_ingestion`, `test_admin_ingestion_mysql` | L4 (incl. MySQL, real poppler, real upload) | #135 (MySQL and poppler skipped) | none | Live extraction via this path: never run. Screens 11–13, 17 · Amirul. VM check · Khayyum + Reece. A1–A9 |
 | Extraction leases, retries, resume | `extract_handler.py`, `extract_job.py`, `jobs/queue.py` (!34) | `test_extract_handler`, `test_extraction_job`, `test_job_queue`, `test_admin_ingestion_mysql` | L4 | #135 (MySQL skipped) | none | R3 |
 | Content-pack loading | `load_content`, `export_content_pack.py` (!17, !21, !32) | `test_load_content`, `test_load_content_mysql`, `test_content_pack` | L2 (incl. MySQL) | #135 (MySQL skipped) | unknown | Final pack · Hazim (+ Khayyum). Loaded on the VM · X4 |
-| Evaluation | Helpers `marking/evaluation.py` (!36); format and validator (!35). No runner, cases, results or `docs/evaluation.md` on `main` | `test_marking_evaluation`, `test_eval_cases` | none (no paid runs) | #135 | — | X1, X2 |
+| Evaluation | Helpers `marking/evaluation.py` (!36); format and validator (!35). Runner, cases, results and `docs/evaluation.md` currently absent from `main` | `test_marking_evaluation`, `test_eval_cases` | none (no paid runs) | #135 | — | X1, X2, X10 |
 | Deployment, CI | CI: lint, typecheck, backend tests, SAST, secret detection. Deploy section of `.gitlab-ci.yml` commented out | — | L1 (compose, Dec 1) | #135 | VM existence/access and deployment await Reece's confirmation | X3–X5 · Reece |
 
 ## 2. Walkthroughs
@@ -136,6 +136,7 @@ rows can be checked through the API only, recorded as "API only".
 | X7 | Screens 7, 9–15, 12 and 17 on `main`; reconcile the admin navigation for the out-of-scope Jobs tab | Amirul | — | Not implemented on `main` as of `8a5837e`; awaiting confirmation of in-progress work |
 | X8 | Human acceptance review | Reece, Hazim, Khayyum | S1–S10 on the VM | Pending ([checklist](plans/feedback-and-cache.md#deferred-human-acceptance-review)) |
 | X9 | Security remediation (below) | Khayyum, with staff | — | Pending |
+| X10 | Commit the required evaluation cases (`eval/cases.jsonl` or the split files, in the `eval/README.md` format, at least 15 cases including 3 or more `security` cases) and `eval/results.json` from the real-model run | Reece | The runner; the held-out run (X2) for the held-out results | Currently absent from `main`; to be committed (a status, not a decision to exclude them). Khayyum has not opened the held-out cases |
 
 ## 4. Security remediation (redacted)
 
@@ -168,7 +169,7 @@ wider analysis; this is only the status of one finding.
   in-progress work. The Jobs screen and `GET /admin/jobs` are outside this
   submission's scope, but the admin layout still has a Jobs tab and the
   `/admin/jobs` placeholder: please reconcile the navigation.
-- **Reece:** X2–X6. On the case format: `eval/README.md` says marking labels
+- **Reece:** X2–X6 and X10 (commit the required cases and results). On the case format: `eval/README.md` says marking labels
   are `hit` or `miss`, while `eval/validate_cases.py` also accepts `close`;
   please settle which. Awarded-mark agreement needs a human `expected_awarded`
   label. The handoff of the final marking configuration (X1) waits on the

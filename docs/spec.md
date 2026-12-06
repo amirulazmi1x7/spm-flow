@@ -401,8 +401,12 @@ On `main`: 6 implemented screens (1, 2, 3, 5, 6, 8), 1 embedded view (4),
 8 screens behind placeholder routes (7, 9, 10, 11, 13, 14, 15, 16), and 2
 planned screens without a route (12, 17).
 
-The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student); on `main`,
-all but screen 7 are implemented.
+The **main workflow** on `main` is the student journey: sign in (1) →
+paper library (2) → practice (3) → results (5) → point detail (6, with the
+embedded textbook viewer, 4) → practice summary (8). All six screens are
+implemented. The first version also put **request review / my review
+requests** (7) in the main workflow; it is a placeholder on `main` and stays
+**pending** (Amirul), as do the teacher screens that decide a review (9, 10).
 
 **States each screen handles:**
 
@@ -680,11 +684,16 @@ settings.
   are copied (with their original model and prompt version) and marks are
   recounted. **Teacher awards live on review requests and are never copied**,
   so an award stays with the answer the teacher reviewed. A hit makes no model
-  call and skips the spending check, but the job still counts toward the
-  student's marking allowance. `mark_sub_question`, which the evaluation
+  call, and the worker's spending check (made just before a model call) is
+  skipped for it. The request-time checks still apply first: a new Mark
+  request is refused with 429 when the site ceiling or the student's allowance
+  is reached, even if the answer would have been a cache hit, because the job
+  is never created; an accepted job counts toward the allowance whether or not
+  it hits the cache. `mark_sub_question`, which the evaluation
   calls, never reads the cache.
-- **Ask cache:** per sub-question and SHA-256 of the normalised question. A
-  hit makes no model call, adds no row and uses no limit.
+- **Ask cache:** per sub-question and SHA-256 of the normalised question. The
+  cache is checked before the limits, so a hit makes no model call, adds no
+  row, uses no limit and is served even at the ceiling.
 
 ### Limits and spending
 
@@ -773,9 +782,11 @@ disclaimers):
   set.
 - **On `main`:** the case format (`eval/README.md`), a format checker with no
   model calls (`eval/validate_cases.py`), and scoring and report helpers with
-  no model calls (`backend/app/marking/evaluation.py`). **Not on `main`:** the
-  case files (kept out of git), the runner, `eval/results.json` and
-  `docs/evaluation.md`.
+  no model calls (`backend/app/marking/evaluation.py`). **Currently absent
+  from `main`:** the case files, the runner, `eval/results.json` and
+  `docs/evaluation.md`. This is a status, not a decision to exclude them: the
+  required cases and results are to be committed by Reece (integration
+  checklist, release item X10).
 - **Two separate measures:** *verdict agreement* (each point's verdict against
   the human label; the case format labels points `hit` or `miss`) and
   *awarded-mark agreement*, which needs a human `expected_awarded` label.
@@ -804,7 +815,7 @@ claim that a criterion is met.
 | Practice screen | Question pages show on the left and answer boxes on the right with spellcheck off; text is saved without a save button and is still there after leaving and returning via the "Continue …" card; one active attempt per paper, and "Start fresh" creates a new one |
 | AI marking per scheme point | One model call per sub-question; output that fails validation is retried once, then shown as "couldn't be marked"; every awarded point has a quote found in the answer; a misspelled key term is not awarded and shows the correct spelling; marks are counted by code with the "any *n*" cap; `prompt_version` and model are stored per verdict; drawing/table/graph sub-questions show "not marked by the app"; re-marking an unchanged answer uses the cache; all branches are covered by fake-model tests in CI |
 | Mark one or all | **Mark** on a sub-question marks only that one; **Mark all written answers** creates one job per answered, unmarked sub-question and skips empty ones; the screen polls status (every 1 s for 5 s, then every 2 s) and shows marking… → marked |
-| Feedback per point | ✅ shows the quoted words; ⚠️ shows the expected wording; ❌ shows a hint first and the full scheme point only on request; the explanation is shown without a model call; the textbook viewer opens at the right printed page with the passage highlighted |
+| Feedback per point | ✅ shows the quoted words; ⚠️ shows the expected wording; ❌ shows a hint first and the full scheme point only on request; the explanation is shown without a model call; the textbook viewer opens at the right printed page, with the linked passage text shown beside the page image (the image itself is not highlighted) |
 | Rewrite and mark again | Editing a marked answer creates version n + 1; earlier versions and their verdicts are kept; the summary counts the first marked version and shows rewrites separately ("First try: 5/9 · After feedback: 9/9") |
 | Teacher review | A student can request a review with a reason on any point (no limit); the mark stays until a teacher decides; the teacher sees the full context listed under AI pipeline; "keep" and "award" both need a comment and show on the student's point and in "My review requests"; "award" updates the mark and the summary and keeps the AI verdict. Not built: turning a decision into an evaluation case |
 | Practice summary | Points earned by topic with evidence counts; a "not enough practice yet" state; suggested chapters; a disclaimer that real examiners vary and that F + P marking is slightly more lenient than SPM |
@@ -818,7 +829,7 @@ claim that a criterion is met.
 | Measure | Floor for your team size | Your count | Where to see them |
 |---|---|---|---|
 | Team size | — | 4 | — |
-| Screens in the main workflow | 6 | 6 planned; 5 implemented on `main` (2, 3, 5, 6, 8); Request review (7) pending (Amirul) | Screens table |
+| Screens in the main workflow | 6 | 6 implemented on `main`: Sign in / Register (1), Paper library (2), Practice (3), Results (5), Point detail (6), Practice summary (8). The textbook viewer (4) is embedded in Point detail and not counted. Request review (7) is pending (Amirul) and not counted | Screens table |
 | User roles | 3 | 3 (student, teacher, admin) | Roles section |
 | Tables or collections | 7 | 20 | Data model table |
 | Working API endpoints | 18 | 48 implemented in the backend; the screens on `main` use the auth and student endpoints only (teacher and admin screens pending) | API table; [integration checklist](integration-checklist.md) |
@@ -847,6 +858,10 @@ at the final review.
   submission's scope (Dec 6). Paper-level progress, errors and the budget
   pause remain on the admin paper endpoints.
 - Turning a teacher decision into an evaluation case: not built.
+
+**Recounted, not cut:** the main workflow is now counted as the implemented
+student journey (screens 1, 2, 3, 5, 6, 8). Request review (7), which the
+first version counted, is pending, not removed.
 
 **Changed:**
 
