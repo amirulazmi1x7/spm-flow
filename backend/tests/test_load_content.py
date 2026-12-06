@@ -112,6 +112,47 @@ def test_a_bad_pack_loads_nothing(db_session, volume, tmp_path):
     assert set(counts(db_session).values()) == {0}
 
 
+def write_explanations(pack, rows) -> None:
+    (pack / "textbook").mkdir(parents=True, exist_ok=True)
+    (pack / "textbook/scheme_point_explanations.json").write_text(json.dumps(rows))
+
+
+def test_pack_explanations_fill_empty_points_only(db_session, volume, tmp_path):
+    load_content(db_session, SEED_DIR)
+    point_ref = select(SubQuestion.ref, SchemePoint.code).join(SubQuestion)
+    empty = db_session.execute(point_ref.where(SchemePoint.explanation.is_(None))).first()
+    kept = db_session.execute(point_ref.where(SchemePoint.explanation.is_not(None))).first()
+    pack = tmp_path / "pack"
+    write_explanations(pack, [{"ref": r, "point": c, "explanation": f"Made-up text for {c}."}
+                              for r, c in (empty, kept)])
+
+    report = load_content(db_session, pack)
+    assert (report.loaded, report.skipped) == ({"explanations": 1}, {"explanations": 1})
+
+    def stored(ref, code):
+        return db_session.scalar(select(SchemePoint.explanation).join(SubQuestion)
+                                 .where(SubQuestion.ref == ref, SchemePoint.code == code))
+    assert stored(*empty) == f"Made-up text for {empty[1]}."
+    assert stored(*kept) != f"Made-up text for {kept[1]}."  # the paper's own is kept
+    assert load_content(db_session, pack).loaded == {}
+
+
+def test_an_explanation_for_an_unknown_point_loads_nothing(db_session, volume, tmp_path):
+    pack = tmp_path / "pack"
+    shutil.copytree(SEED_DIR, pack)
+    write_explanations(pack, [{"ref": "demo26-1b", "point": "P9", "explanation": "Made-up."}])
+    with pytest.raises(ValueError, match="scheme_point_explanations: no point demo26-1b P9"):
+        load_content(db_session, pack)
+    assert set(counts(db_session).values()) == {0}
+
+
+def test_an_empty_explanation_is_rejected(db_session, volume, tmp_path):
+    pack = tmp_path / "pack"
+    write_explanations(pack, [{"ref": "demo26-1a", "point": "P1", "explanation": ""}])
+    with pytest.raises(ValidationError):
+        load_content(db_session, pack)
+
+
 # --- the trial-paper format ------------------------------------------------------------------
 
 def seed_paper() -> dict:

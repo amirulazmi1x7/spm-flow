@@ -53,6 +53,12 @@ class LinkRow(_Row):
     rank: int
 
 
+class ExplanationRow(_Row):
+    ref: str
+    point: str
+    explanation: str = Field(min_length=1, max_length=1000)
+
+
 def topic_rows(books: Iterable[BookMap]) -> list[dict[str, Any]]:
     return [TopicRow(**row).model_dump() for book in books for row in topics(book)]
 
@@ -93,6 +99,22 @@ def link_rows(links: Iterable[dict[str, Any]], chunk_keys: set[str]) -> list[dic
     return out
 
 
+def explanation_rows(rows: Iterable[dict[str, Any]], linked: set[tuple[str, str]]
+                     ) -> list[dict[str, Any]]:
+    """scheme_point_explanations rows (step 08's explanations.jsonl without `grounded`); every
+    point must also be in the links, once."""
+    out, seen = [], set()
+    for row in rows:
+        key = (row["ref"], row["point"])
+        if key not in linked:
+            raise ValueError(f"explanation {key[0]} {key[1]}: point not in the links")
+        if key in seen:
+            raise ValueError(f"explanation {key[0]} {key[1]}: duplicate")
+        seen.add(key)
+        out.append(ExplanationRow(**{k: row[k] for k in ExplanationRow.model_fields}).model_dump())
+    return out
+
+
 def pages_outside_chunks(pages: Sequence[dict[str, Any]], chunks: Sequence[dict[str, Any]]
                          ) -> list[tuple[int, int]]:
     """Linked chunk pages must have an image; returns (form, page) of chunk pages without one."""
@@ -101,11 +123,15 @@ def pages_outside_chunks(pages: Sequence[dict[str, Any]], chunks: Sequence[dict[
     return sorted(need - have)
 
 
-def pack_files(topics_: list, pages: list, chunks: list, links: list) -> dict[Path, list]:
-    """Relative path in the pack → its JSON rows."""
-    return {
+def pack_files(topics_: list, pages: list, chunks: list, links: list,
+               explanations: list | None = None) -> dict[Path, list]:
+    """Relative path in the pack → its JSON rows. No explanations file before step 08 has run."""
+    files = {
         Path("topics.json"): topics_,
         Path("textbook/pages.json"): pages,
         Path("textbook/chunks.json"): chunks,
         Path("textbook/scheme_point_pages.json"): links,
     }
+    if explanations is not None:
+        files[Path("textbook/scheme_point_explanations.json")] = explanations
+    return files
