@@ -135,7 +135,8 @@ def main():
         errors += check_split(cases, dev, test)
     tags = Counter(t for c in cases for t in c.get("tags", []))
     print(f"{len(cases)} cases; tags: {dict(sorted(tags.items()))}")
-    print("ref and chunk checks:", "done" if refs is not None and keys is not None else "skipped (files not local)")
+    checked = refs is not None and keys is not None
+    print("ref and chunk checks:", "done" if checked else "skipped (files not local)")
     if errors:
         print("FAILED:")
         for e in errors:
