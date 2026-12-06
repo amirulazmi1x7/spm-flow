@@ -1,8 +1,5 @@
-"""Stub routes: they answer, their fixtures match the response models, and auth is real.
+"""Request validation and role checks on the student routes (every former stub is now real).
 
-FastAPI validates every stub's fixture against the route's response model
-(unknown fields are an error), so a fixture that drifts from the contract
-fails here. Delete a route's cases when the route becomes real.
 Sign-in itself is tested in test_auth.py.
 """
 

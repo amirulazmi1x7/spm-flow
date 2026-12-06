@@ -30,12 +30,15 @@ def main(argv: list[str] | None = None) -> int:
     if not args.db.is_file():
         parser.error(f"no extraction database at {args.db}")
 
+    import sqlite3
+
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
 
     from app.ingestion.content_pack import SnapshotMismatch, export_papers
 
-    engine = create_engine(f"sqlite:///file:{args.db.resolve()}?mode=ro&uri=true")  # read-only
+    read_only = f"{args.db.resolve().as_uri()}?mode=ro"  # percent-encoded, any platform
+    engine = create_engine("sqlite://", creator=lambda: sqlite3.connect(read_only, uri=True))
     try:
         with Session(engine) as db:
             exported = export_papers(db, args.files, args.approved, args.out)

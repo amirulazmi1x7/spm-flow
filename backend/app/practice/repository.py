@@ -134,17 +134,12 @@ def linked_pages(db: Session, point_ids: list[int]) -> list[tuple[int, int, int]
 
 
 def linked_chunks(db: Session, point_id: int) -> list[tuple[TextbookChunk, int, str | None]]:
-    """(chunk, printed page, chapter title) of the point's top links, in rank order, each chunk once."""
+    """(chunk, printed page, chapter title) of the point's top links, in rank order (a chunk is
+    linked to a point at most once: uq_scheme_point_pages)."""
     rows = db.execute(select(TextbookChunk, SchemePointPage.printed_page, Topic.chapter_title)
                       .join(SchemePointPage, SchemePointPage.chunk_id == TextbookChunk.id)
                       .outerjoin(Topic, Topic.id == TextbookChunk.topic_id)
                       .where(SchemePointPage.scheme_point_id == point_id,
                              SchemePointPage.rank <= PASSAGE_RANKS)
                       .order_by(SchemePointPage.rank, TextbookChunk.id))
-    seen: set[int] = set()
-    out = []
-    for chunk, page, chapter_title in rows:
-        if chunk.id not in seen:
-            seen.add(chunk.id)
-            out.append((chunk, page, chapter_title))
-    return out
+    return [(chunk, page, chapter_title) for chunk, page, chapter_title in rows]

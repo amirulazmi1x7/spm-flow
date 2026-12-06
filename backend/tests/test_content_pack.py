@@ -108,3 +108,29 @@ def test_the_script_reads_the_database_read_only(reviewed, tmp_path, capsys):
     (approved / f"{prefix}.json").write_text(json.dumps(snapshot))
     assert script.main(args) == 1
     assert f"{prefix}: questions[0].stem: differs" in capsys.readouterr().err
+
+
+def test_files_left_in_the_pack_by_an_earlier_export_stop_it(reviewed, tmp_path):
+    db_file, files, approved, prefix = reviewed
+    out = tmp_path / "pack"
+    with session(db_file) as db:
+        export_papers(db, files, approved, out)
+    (out / "papers/old99.json").write_text("{}")  # a paper no longer approved
+    (out / "papers" / prefix / "question-099.svg").write_text("<svg/>")  # a page no longer in the paper
+    with session(db_file) as db, pytest.raises(SnapshotMismatch) as stopped:
+        export_papers(db, files, approved, out)
+    assert stopped.value.problems == [
+        "papers/old99.json: already in the pack but not in this export; remove it first",
+        f"papers/{prefix}/question-099.svg: already in the pack but not in this export; remove it first",
+    ]
+    assert (out / "papers/old99.json").exists()  # reported, never deleted
+
+
+def test_an_empty_extraction_database_is_refused(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'empty.db'}")
+    Base.metadata.create_all(engine)
+    (tmp_path / "approved").mkdir()
+    with Session(engine) as db, pytest.raises(SnapshotMismatch) as stopped:
+        export_papers(db, tmp_path / "files", tmp_path / "approved", tmp_path / "pack")
+    assert stopped.value.problems == ["no papers in the extraction database"]
+    engine.dispose()

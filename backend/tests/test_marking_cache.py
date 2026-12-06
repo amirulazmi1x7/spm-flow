@@ -84,7 +84,8 @@ def stored(seeded, answer_id: int) -> tuple[Answer, list[tuple]]:
         answer = db.get_one(Answer, answer_id)
         verdicts = db.execute(select(PointVerdict.id, SchemePoint.code, PointVerdict.verdict,
                                      PointVerdict.issue, PointVerdict.quote, PointVerdict.awarded,
-                                     PointVerdict.reason, PointVerdict.model, PointVerdict.prompt_version)
+                                     PointVerdict.reason, PointVerdict.model, PointVerdict.prompt_version,
+                                     PointVerdict.note, PointVerdict.intended_term, PointVerdict.quote_found)
                               .join(SchemePoint).where(PointVerdict.answer_id == answer_id)
                               .order_by(SchemePoint.position)).all()
     return answer, [tuple(v) for v in verdicts]
@@ -104,7 +105,16 @@ def test_an_identical_answer_reuses_the_verdicts_without_a_model_call(submit, se
     assert copy.marking_key == source.marking_key is not None
     assert [v[1:] for v in copy_verdicts] == [v[1:] for v in source_verdicts]  # same decisions, model, prompt
     assert {v[0] for v in copy_verdicts}.isdisjoint(v[0] for v in source_verdicts)  # its own rows
-    assert copy_verdicts[0][7:] == ("mock", "marking-v1")  # provenance of the reused result
+    assert copy_verdicts[0][7:9] == ("mock", "marking-v1")  # provenance of the reused result
+
+
+def test_a_copy_keeps_notes_from_the_scoring_rules(submit, seeded, marker):
+    first = submit(A, "1c", "Regular aerobic training")  # a fact without its explanation (F + P)
+    second = submit(B, "1c", "Regular aerobic training")
+    source, copy = stored(seeded, first)[1], stored(seeded, second)[1]
+    assert marker.calls == 1
+    assert [v[1:] for v in copy] == [v[1:] for v in source]
+    assert any(v[9] for v in copy)  # a pairing note was copied, not recomputed away
 
 
 def test_case_and_symbols_are_part_of_the_answer(submit, seeded, marker):

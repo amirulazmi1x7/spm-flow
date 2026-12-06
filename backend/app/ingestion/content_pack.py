@@ -82,6 +82,8 @@ def export_papers(db: Session, files_dir: Path, approved_dir: Path, out_dir: Pat
                             f"({type(exc).__name__})")
     for extra in sorted({p.stem for p in approved_dir.glob("*.json")} - in_database):
         problems.append(f"{extra}: approved export has no paper in the database")
+    if not in_database:
+        problems.append("no papers in the extraction database")
 
     root = files_dir.resolve()
     images: dict[str, list[tuple[Path, str]]] = {}
@@ -98,6 +100,8 @@ def export_papers(db: Session, files_dir: Path, approved_dir: Path, out_dir: Pat
                 problems.append(f"{prefix}: page image {name} doesn't match {page.kind} page {page.page_no}")
             else:
                 images[prefix].append((source, name))
+    problems += _stale_files(out_dir / "papers", {prefix: {name for _, name in found_images}
+                                                  for prefix, found_images in images.items()})
     if problems:
         raise SnapshotMismatch(problems)
 
@@ -112,3 +116,18 @@ def export_papers(db: Session, files_dir: Path, approved_dir: Path, out_dir: Pat
         exported.append(ExportedPaper(prefix=prefix, sub_questions=len(subs),
                                       points=sum(len(s.points) for s in subs), images=len(images[prefix])))
     return exported
+
+
+def _stale_files(papers_dir: Path, expected: dict[str, set[str]]) -> list[str]:
+    """Files already in the pack's papers/ folder that this export wouldn't write. load_content
+    would load them (an extra paper, or extra pages), so they stop the export; nothing is deleted."""
+    if not papers_dir.is_dir():
+        return []
+    stale = []
+    for path in sorted(papers_dir.iterdir()):
+        if path.is_file() and not (path.suffix == ".json" and path.stem in expected):
+            stale.append(f"papers/{path.name}")
+        elif path.is_dir():
+            stale += [f"papers/{path.name}/{f.name}" for f in sorted(path.iterdir())
+                      if f.name not in expected.get(path.name, set())]
+    return [f"{name}: already in the pack but not in this export; remove it first" for name in stale]
