@@ -14,6 +14,10 @@ context once, computes the cache key from it and passes the same context to the 
 key always describes the inputs that produced the result. On a hit the source answer's AI
 verdicts are copied (no model call); either way `apply` stores the verdicts with their key, and
 commits only with the job's completion, so a worker that lost its lease stores neither.
+
+**Site ceiling** (docs/plans/marking-limits.md): before a model call (not before a cache hit) the
+day's model spend is checked again, since it may have risen while the job waited; at the ceiling
+the job fails at once (`GiveUp("daily_cap")`).
 """
 
 import logging
@@ -25,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.jobs.handlers import Apply, GiveUp, Handler
 from app.llm import LlmError
+from app.llm.usage import site_spend_reached
 from app.marking.cache import cached_result, marking_key, selected_model
 from app.marking.service import MarkingResult, load_context, mark_sub_question
 from app.models import Answer, Attempt, PointVerdict, SchemePoint
@@ -54,6 +59,8 @@ def mark_answer_handler(marker: Marker = mark_sub_question, *, lease_seconds: in
 
         key = key_for(selected_model(settings))
         hit = cached_result(db, key, context, exclude_answer_id=answer_id)
+        if hit is None and site_spend_reached(db, settings.site_daily_cost_usd):
+            raise GiveUp("daily_cap")  # spend rose while the job waited; a cache hit is still free
         _set_status(db, answer_id, "marking", ("queued",))
         db.commit()  # nothing may be pending during the model call
 

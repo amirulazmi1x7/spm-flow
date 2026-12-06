@@ -61,7 +61,7 @@ def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = D
                     db: Session = Depends(get_db)):
     """Queue marking for the latest version. 429 `daily_limit_reached` when the student's limit is used up."""
     # Repeated while queued or marking: the same job. 422 empty_answer / not_markable;
-    # 409 already_marked / attempt_closed. The daily limit comes with real marking.
+    # 409 already_marked / attempt_closed; 429 daily_limit_reached (allowance or site ceiling).
     return service.request_marking(db, user.id, attempt_id, sub_question_id)
 
 
@@ -70,6 +70,7 @@ def request_marking(attempt_id: int, sub_question_id: int, user: CurrentUser = D
 def mark_written(attempt_id: int, user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
     """Queue marking for every answered, unmarked text sub-question (one job each)."""
     # Skips blank, non-text, marked and already queued answers; returns only the jobs it created.
+    # Stops at the daily allowance or site ceiling; 429 daily_limit_reached if it could queue none.
     return service.mark_written(db, user.id, attempt_id)
 
 

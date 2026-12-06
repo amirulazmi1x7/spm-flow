@@ -5,7 +5,9 @@ Ownership lives here: `owned_attempt` returns an attempt only to its student, an
 Anything else is "not found" (404), never "forbidden", so IDs reveal nothing.
 """
 
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFound
@@ -13,6 +15,7 @@ from app.marking.build_prompt import PASSAGE_RANKS
 from app.models import (
     Answer,
     Attempt,
+    Job,
     Paper,
     PointVerdict,
     Question,
@@ -143,3 +146,12 @@ def linked_chunks(db: Session, point_id: int) -> list[tuple[TextbookChunk, int, 
                              SchemePointPage.rank <= PASSAGE_RANKS)
                       .order_by(SchemePointPage.rank, TextbookChunk.id))
     return [(chunk, page, chapter_title) for chunk, page, chapter_title in rows]
+
+
+def marking_requests_since(db: Session, student_id: int, since: datetime) -> int:
+    """The student's marking jobs created since `since`, except failed ones (the allowance)."""
+    return db.scalar(select(func.count(Job.id))
+                     .join(Answer, Answer.id == Job.payload["answer_id"].as_integer())
+                     .join(Attempt, Attempt.id == Answer.attempt_id)
+                     .where(Job.type == "mark_answer", Job.status != "failed", Job.created_at >= since,
+                            Attempt.student_id == student_id)) or 0

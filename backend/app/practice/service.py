@@ -11,9 +11,11 @@ from collections import defaultdict
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError, Conflict, Unprocessable
+from app.core.config import get_settings
+from app.core.errors import AppError, Conflict, TooManyRequests, Unprocessable
 from app.core.schemas import PaperRef, TextbookPageRef
 from app.jobs import queue
+from app.llm.usage import DAY, site_spend_reached
 from app.models import Answer, Attempt, Paper, SubQuestion
 from app.models.base import utcnow
 from app.practice import repository as repo
@@ -114,32 +116,64 @@ def writable_attempt(db: Session, student_id: int, attempt_id: int) -> Attempt:
 
 # --- marking requests ---------------------------------------------------------------------------
 
+class MarkingAllowance:
+    """The student's daily marking allowance and the site's spending ceiling
+    (docs/plans/marking-limits.md). Read once per request, after the attempt row is locked."""
+
+    def __init__(self, db: Session, student_id: int):
+        settings = get_settings()
+        self.limit = settings.marking_daily_per_student
+        self.used = repo.marking_requests_since(db, student_id, utcnow() - DAY)
+        self.site_paused = site_spend_reached(db, settings.site_daily_cost_usd)
+
+    def take(self) -> None:
+        """Use one slot for a new marking job, or refuse with 429 `daily_limit_reached`."""
+        if self.site_paused:
+            raise TooManyRequests("Marking is paused for today. Your answer is saved; try again tomorrow.",
+                                  code="daily_limit_reached")
+        if self.used >= self.limit:
+            raise TooManyRequests(f"You've reached today's marking limit ({self.limit} answers). Your answer "
+                                  "is saved; try again tomorrow.", code="daily_limit_reached")
+        self.used += 1
+
+
 def request_marking(db: Session, student_id: int, attempt_id: int, sub_question_id: int) -> MarkQueued:
     """Queue the latest version for marking; while it is queued or marking, return its job."""
     attempt = writable_attempt(db, student_id, attempt_id)
     sub = repo.sub_question_in_paper(db, attempt.paper_id, sub_question_id)
-    queued, _ = _queue_marking(db, attempt, sub)
+    queued, _ = _queue_marking(db, attempt, sub, MarkingAllowance(db, student_id))
     db.commit()
     return queued
 
 
 def mark_written(db: Session, student_id: int, attempt_id: int) -> MarkWrittenResponse:
-    """Queue every answered, unmarked text sub-question; skip the rest. Returns the new jobs only."""
+    """Queue every answered, unmarked text sub-question; skip the rest. Returns the new jobs only.
+
+    Stops at the daily allowance or the site ceiling; 429 only if it could queue none of them.
+    """
     attempt = writable_attempt(db, student_id, attempt_id)
-    created = []
+    allowance = MarkingAllowance(db, student_id)
+    created, refused = [], None
     for sub in repo.paper_sub_questions(db, attempt.paper_id):
         try:
-            queued, new = _queue_marking(db, attempt, sub)
+            queued, new = _queue_marking(db, attempt, sub, allowance)
+        except TooManyRequests as exc:  # nothing more can be queued today
+            refused = exc
+            break
         except AppError:  # blank, not text, or already marked
             continue
         if new:
             created.append(queued)
+    if refused is not None and not created:
+        raise refused
     db.commit()
     return MarkWrittenResponse(queued=created)
 
 
-def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[MarkQueued, bool]:
-    """The answer and its job change in the caller's transaction. Returns (job, created now)."""
+def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion,
+                   allowance: MarkingAllowance) -> tuple[MarkQueued, bool]:
+    """The answer and its job change in the caller's transaction. Returns (job, created now).
+    Only a new job uses the allowance; an open one is returned as it is."""
     if sub.answer_type != "text":
         raise Unprocessable("Only written answers are marked by the app.", code="not_markable")
     answer = repo.latest_answer(db, attempt.id, sub.id)
@@ -159,6 +193,7 @@ def _queue_marking(db: Session, attempt: Attempt, sub: SubQuestion) -> tuple[Mar
     if answer.marking_status in ("queued", "marking"):  # no open job: shouldn't happen
         raise Conflict("This answer is being marked.", code="being_marked")
     # draft, or failed: mark this version (again)
+    allowance.take()
     answer.marking_status = "queued"
     job = queue.enqueue(db, MARK_JOB, {"answer_id": answer.id}, priority=MARK_PRIORITY)
     return MarkQueued(job_id=job.id, answer_id=answer.id, sub_question_id=sub.id,

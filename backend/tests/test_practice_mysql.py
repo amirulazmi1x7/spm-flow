@@ -124,3 +124,17 @@ def test_a_repeated_click_sees_the_worker_finish_between_its_two_reads(seeded, s
     monkeypatch.setattr(service.queue, "open_job", worker_finishes_first)
     again = client.post(setup["mark_url"])
     assert (again.status_code, again.json()["error"]["code"]) == (409, "already_marked")
+
+
+def test_the_daily_allowance_counts_the_students_jobs_on_mysql(seeded, setup, monkeypatch):
+    # The count joins jobs.payload->answer_id (JSON) to answers: checked on MySQL, not only SQLite.
+    monkeypatch.setenv("MARKING_DAILY_PER_STUDENT", "1")
+    get_settings.cache_clear()
+    client = setup["sign_in"]()
+    assert client.post(setup["mark_url"]).status_code == 202
+    with seeded() as db:
+        other_sub = db.scalar(select(SubQuestion.id).where(SubQuestion.ref == "demo26-1a"))
+    url = f"/api/attempts/{setup['attempt']}/answers/{other_sub}"
+    assert client.put(url, json={"body": "Lactic acid fermentation"}).status_code == 200
+    refused = client.post(f"/api/attempts/{setup['attempt']}/sub-questions/{other_sub}/mark")
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "daily_limit_reached")
