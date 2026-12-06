@@ -22,6 +22,9 @@ from app.models import LlmCall
 
 Purpose = Literal["marking", "ask", "explanation", "extraction_paper", "extraction_textbook"]
 CallStatus = Literal["ok", "error", "timeout", "invalid_output"]
+# Gemini 3.x thinking levels (docs/plans/marking-evaluation.md). Thinking can't be turned fully off
+# on these models; `minimal` is the lowest level. `thinking_budget` is deprecated there: never sent.
+ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 
 # Per-request timeout. A full scanned page at high resolution takes far longer
 # than marking one short answer.
@@ -92,11 +95,17 @@ class LlmGateway:
         user_id: int | None = None,
         model: str | None = None,
         mock_response: dict[str, object] | str | None = None,
+        thinking_level: ThinkingLevel | None = None,
     ) -> LlmResult[ResponseT]:
         """Send one structured request, with at most one retry.
 
         The calling feature supplies its canned JSON in mock mode. Both modes
         run the same local schema validation.
+
+        `thinking_level`: sent as Vertex's thinking level; None sends no thinking
+        setting (the model's own default). A level the model doesn't support is
+        refused by Vertex (HTTP 400, no retry), never replaced by another. Mock
+        mode ignores it.
         """
         mock = self.settings.model_provider == "mock"
         if mock:
@@ -122,7 +131,7 @@ class LlmGateway:
                 else:
                     response = self._generate_vertex(
                         selected_model, prompt, response_schema, system_instruction, image_pngs,
-                        TIMEOUT_MS[purpose],
+                        TIMEOUT_MS[purpose], thinking_level,
                     )
                     usage = response.usage_metadata
                     if usage is not None:
@@ -185,6 +194,7 @@ class LlmGateway:
         system_instruction: str | None,
         image_pngs: Sequence[bytes],
         timeout_ms: int,
+        thinking_level: ThinkingLevel | None = None,
     ) -> types.GenerateContentResponse:
         parts = [types.Part.from_text(text=prompt)]
         parts.extend(types.Part.from_bytes(data=image, mime_type="image/png") for image in image_pngs)
@@ -194,6 +204,8 @@ class LlmGateway:
             response_mime_type="application/json",
             response_json_schema=response_schema.model_json_schema(),
             media_resolution=types.MediaResolution.MEDIA_RESOLUTION_HIGH if image_pngs else None,
+            thinking_config=(types.ThinkingConfig(thinking_level=types.ThinkingLevel(thinking_level.upper()))
+                             if thinking_level else None),
             http_options=types.HttpOptions(timeout=timeout_ms),
         )
         return self._vertex.models.generate_content(model=model, contents=parts, config=config)
