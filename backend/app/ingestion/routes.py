@@ -32,6 +32,9 @@ from app.papers.routes import IMAGE_HEADERS, IMAGE_RESPONSE
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 admin = require_role("admin")
+# The same URL shows a different image once a page is rendered at full size or the PDFs are
+# replaced, and the admin checks the draft against these scans: never serve a cached copy.
+ADMIN_IMAGE_HEADERS = {**IMAGE_HEADERS, "Cache-Control": "private, no-store"}
 
 
 def _upload(file: UploadFile) -> uploads.Upload:
@@ -79,7 +82,7 @@ def get_admin_paper_page(paper_id: int, kind: str = Path(pattern="^(question|sch
     """A page of the question or scheme PDF. `preview`: the best image so far (low resolution
     until the page is extracted); `full`: the 150 dpi page, rendered now if needed."""
     return FileResponse(service.page_image(db, paper_id, kind, page_no, full=size == "full"),
-                        headers=IMAGE_HEADERS)
+                        headers=ADMIN_IMAGE_HEADERS)
 
 
 @router.put("/papers/{paper_id}/page-map", response_model=PageMapOut,

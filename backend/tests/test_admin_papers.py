@@ -462,6 +462,10 @@ def test_the_pdfs_can_be_replaced_until_extraction_starts(sign_in, seeded):
     assert admin.get(f"/api/admin/papers/{paper_id}/extraction").json()["incomplete"] == list(range(1, 9))
     assert (volume() / files.paper_preview_path(paper_id, "question", 30)).is_file()
     assert incoming_is_empty()
+    page = admin.get(f"/api/admin/papers/{paper_id}/pages/question/30")  # same URL scheme, new scan
+    assert page.status_code == 200 and page.headers["cache-control"] == "private, no-store"
+    assert page.headers["x-content-type-options"] == "nosniff" and "sandbox" in page.headers[
+        "content-security-policy"]
 
     admin.put(f"/api/admin/papers/{paper_id}/page-map", json=FULL_MAP)
     admin.post(f"/api/admin/papers/{paper_id}/extract", json={})
