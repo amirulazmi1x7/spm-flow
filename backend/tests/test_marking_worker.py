@@ -1,19 +1,21 @@
-"""Fake marking and the worker: a queued answer is marked through the queue, and failures and
+"""Marking (mock model) and the worker: a queued answer is marked through the queue, and failures and
 expired leases end in a state the student sees.
 
 Uses the demo seed (demo26-1a: "Lactic acid fermentation", alternative "anaerobic respiration",
 1 mark). Failures and crashes are injected through `mark_answer_handler(marker=…)`.
 """
 
+from functools import partial
+
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.jobs import queue
 from app.jobs.worker import run_once
+from app.llm import LlmError
 from app.marking.handler import mark_answer_handler
-from app.marking.rules import count_marks
 from app.marking.service import MarkingResult, PointMark, mark_sub_question
-from app.models import Job, Paper, SubQuestion
+from app.models import Attempt, Job, LlmCall, Paper, SubQuestion
 
 
 @pytest.fixture
@@ -57,14 +59,14 @@ def crashing_marker(db, sub_question_id, answer_text, **_):
     raise Crash
 
 
-# --- fake marking ---------------------------------------------------------------------------------
+# --- mock marking ---------------------------------------------------------------------------------
 
-def test_fake_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
+def test_mock_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
     with seeded() as db:
         hit = mark_sub_question(db, ids["1a"], "It is LACTIC acid fermentation.")
         miss = mark_sub_question(db, ids["1a"], "Photosynthesis")
         alternative = mark_sub_question(db, ids["1a"], "anaerobic respiration")
-    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "fake", "fake-0")
+    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "mock", "marking-v1")
     (point,) = hit.points
     assert (point.code, point.verdict, point.issue, point.quote, point.quote_found, point.awarded) == (
         "P1", "hit", "none", "LACTIC", True, True)
@@ -74,23 +76,13 @@ def test_fake_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
     assert alternative.marks_awarded == 1
 
 
-def test_fake_marking_is_capped_by_the_rule_and_the_marks(seeded, ids):
+def test_mock_marking_is_capped_by_the_rule_and_the_marks(seeded, ids):
     answer = ("During the race the muscles use oxygen faster than it is supplied. Lactic acid accumulates "
               "and the athlete has an oxygen debt. Extra oxygen is needed to oxidise the lactic acid.")
     with seeded() as db:
         result = mark_sub_question(db, ids["1b"], answer)  # any 3 of 4 points, 3 marks
     assert [p.awarded for p in result.points] == [True, True, True, True]
     assert result.marks_awarded == 3
-
-
-@pytest.mark.parametrize("awarded,rule_type,rule_n,marks,expected", [
-    ([True, True, True, True], "any_n", 3, 3, 3),
-    ([True, False, True], "all", None, 3, 2),
-    ([True, True, True], "all", None, 2, 2),
-    ([False, False], "any_n", 1, 1, 0),
-])
-def test_count_marks(awarded, rule_type, rule_n, marks, expected):
-    assert count_marks(awarded, rule_type=rule_type, rule_n=rule_n, marks=marks) == expected
 
 
 # --- the worker -----------------------------------------------------------------------------------
@@ -186,3 +178,94 @@ def test_expiry_on_the_final_attempt_marks_the_answer_failed(seeded, ids, queued
     assert job_status(seeded, marked["job_id"]) == "failed"
     with seeded() as db:
         assert queue.open_job(db, "mark_answer", "answer_id", marked["answer_id"]) is None
+
+
+# --- model failures: GiveUp ------------------------------------------------------------------
+
+def test_a_model_timeout_fails_the_job_and_the_answer_after_one_attempt(seeded, ids, queued):
+    client, attempt, marked = queued
+
+    def timing_out(db, sub_question_id, answer_text, **_):
+        raise LlmError("timeout")  # the gateway already retried once
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=timing_out)})
+
+    assert answer_1a(client, attempt, ids)["marking_status"] == "failed"  # polling stops
+    status = client.get(f"/api/attempts/{attempt}/status").json()
+    assert status["still_marking"] is False
+    assert status["sub_questions"][0]["failure_message"].startswith("Marking is unavailable")
+    with seeded() as db:
+        job = db.get_one(Job, marked["job_id"])
+        assert (job.status, job.attempts, job.error) == ("failed", 1, "GiveUp: timeout")
+
+
+def test_a_persistently_invalid_reply_costs_two_calls_then_fails(seeded, ids, queued):
+    client, attempt, marked = queued
+    bad = {"points": [{"point_id": "P1", "verdict": "hit", "issue": "none", "quote": "not what they wrote",
+                       "intended_term": None, "reason": "Invented quote."}]}
+    marker = partial(mark_sub_question, mock_reply=lambda _: bad)
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=marker)})
+
+    assert answer_1a(client, attempt, ids)["marking_status"] == "failed"
+    with seeded() as db:
+        job = db.get_one(Job, marked["job_id"])
+        assert (job.status, job.attempts, job.error) == ("failed", 1, "GiveUp: invalid_output")
+        assert db.scalar(select(func.count()).select_from(LlmCall)) == 2
+        assert run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=marker)}) is None
+
+
+def test_the_usage_log_records_the_student_but_the_job_holds_no_answer_text(seeded, ids, queued):
+    client, attempt, marked = queued
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler()})
+    with seeded() as db:
+        (user_id,) = db.execute(select(LlmCall.user_id)).one()
+        assert user_id == db.get_one(Attempt, attempt).student_id
+        assert db.get_one(Job, marked["job_id"]).payload == {"answer_id": marked["answer_id"]}
+
+
+def test_a_note_longer_than_its_column_is_cut_not_fatal(seeded, ids, sign_in):
+    # MySQL refuses a value longer than point_verdicts.note (255): the result must still be stored.
+    from app.models import PointVerdict, SchemePoint
+
+    with seeded() as db:
+        p2 = db.scalar(select(SchemePoint).where(SchemePoint.sub_question_id == ids["1b"],
+                                                 SchemePoint.code == "P2"))
+        p2.mandatory_terms = ["very long mandatory term " * 12]
+        db.commit()
+    client = sign_in()
+    attempt = client.post("/api/attempts", json={"paper_id": ids["paper"]}).json()["id"]
+    body = {"body": "The muscles carry out fermentation."}
+    client.put(f"/api/attempts/{attempt}/answers/{ids['1b']}", json=body)
+    marked = client.post(f"/api/attempts/{attempt}/sub-questions/{ids['1b']}/mark").json()
+
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler()})
+    with seeded() as db:
+        verdicts = db.scalars(select(PointVerdict).where(PointVerdict.answer_id == marked["answer_id"]))
+        notes = [v.note for v in verdicts]
+    assert any(n and len(n) == 255 and n.endswith("…") for n in notes)
+
+
+def test_the_prompt_carries_no_student_identity(seeded, ids, queued):
+    from decimal import Decimal
+
+    from app.core.config import Settings
+    from app.llm import LlmGateway, LlmResult
+
+    prompts = []
+
+    class Recording(LlmGateway):
+        def generate(self, purpose, prompt, response_schema, **kw):
+            prompts.append(prompt + kw["system_instruction"])
+            data = response_schema.model_validate(kw["mock_response"])
+            return LlmResult(data, "mock", 0, 0, Decimal(0))
+
+    marker = partial(mark_sub_question, gateway=Recording(Settings(model_provider="mock"), seeded))
+    run_once(seeded, "w1", {"mark_answer": mark_answer_handler(marker=marker)})
+    (prompt,) = prompts
+    with seeded() as db:
+        from app.models import User
+        student = db.scalar(select(User).where(User.email == "student@demo.test"))
+        identity = [student.email, f"student {student.id}", f"user_id {student.id}"]
+    assert "Lactic acid fermentation" in prompt
+    assert not any(value in prompt for value in identity)

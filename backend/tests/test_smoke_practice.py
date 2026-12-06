@@ -60,6 +60,6 @@ def test_practise_mark_and_see_results_on_the_demo_seed(seeded, sign_in):
     for q in bulk:
         result = client.get(f"/api/answers/{q['answer_id']}/result").json()
         assert result["marking_status"] == "marked"
-        assert result["points"] and all(p["reason"].startswith("Fake marking") for p in result["points"])
+        assert result["points"] and all(p["reason"].startswith("Mock marking") for p in result["points"])
     progress = client.get(f"/api/attempts/{attempt['id']}").json()["progress"]
     assert (progress["marked"], progress["markable"]) == (3, 3)
