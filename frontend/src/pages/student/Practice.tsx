@@ -369,6 +369,11 @@ export default function Practice() {
                       ? `✓ Saved ${lastSaved.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`
                       : ""}
               </span>
+              {attempt.progress.marked > 0 && (
+                <Link className="btn quiet" to={`/student/attempts/${attempt.id}/results?q=${question?.number ?? 1}`}>
+                  Results
+                </Link>
+              )}
               {!closed && (
                 <button type="button" className="btn ghost" disabled={bulk.busy} onClick={markAllWritten}>
                   {bulk.busy ? "Starting…" : "Mark all written answers"}
@@ -399,6 +404,7 @@ export default function Practice() {
 
         {question ? (
           <QuestionBlock
+            attemptId={attempt.id}
             question={question}
             boxes={boxes}
             readOnly={closed}
@@ -454,6 +460,7 @@ function PageImage({ paperId, pageNo }: { paperId: number; pageNo: number }) {
 }
 
 interface QuestionProps {
+  attemptId: number;
   question: Question;
   boxes: Record<number, Box>;
   readOnly: boolean;
@@ -462,13 +469,14 @@ interface QuestionProps {
   onMark: (subId: number) => void;
 }
 
-function QuestionBlock({ question, boxes, readOnly, onEdit, onBlur, onMark }: QuestionProps) {
+function QuestionBlock({ attemptId, question, boxes, readOnly, onEdit, onBlur, onMark }: QuestionProps) {
   return (
     <>
       <h2 style={{ marginTop: 4 }}>Question {question.number}</h2>
       {question.stem && <p className="small stem">{question.stem}</p>}
       {question.sub_questions.map((sub) => (
         <SubQuestionBlock
+          attemptId={attemptId}
           key={sub.id}
           sub={sub}
           box={boxes[sub.id] ?? EMPTY_BOX}
@@ -483,6 +491,7 @@ function QuestionBlock({ question, boxes, readOnly, onEdit, onBlur, onMark }: Qu
 }
 
 interface SubProps {
+  attemptId: number;
   sub: SubQuestion;
   box: Box;
   readOnly: boolean;
@@ -498,7 +507,7 @@ const NOT_MARKED_NOTE: Record<string, string> = {
   calculation: "This part asks for a calculation.",
 };
 
-function SubQuestionBlock({ sub, box, readOnly, onEdit, onBlur, onMark }: SubProps) {
+function SubQuestionBlock({ attemptId, sub, box, readOnly, onEdit, onBlur, onMark }: SubProps) {
   const fieldId = `answer-${sub.id}`;
   const marks = `${sub.marks} mark${sub.marks === 1 ? "" : "s"}`;
 
@@ -551,7 +560,7 @@ function SubQuestionBlock({ sub, box, readOnly, onEdit, onBlur, onMark }: SubPro
         onBlur={() => onBlur(sub.id)}
       />
       <div className="spread answer-foot">
-        <SubStatus box={box} edited={edited} marks={sub.marks} />
+        <SubStatus box={box} edited={edited} marks={sub.marks} feedback={`/student/attempts/${attemptId}/results?sub=${sub.id}`} />
         {!readOnly && !alreadyMarked && (
           <button type="button" className="btn sm" disabled={!canMark} onClick={() => onMark(sub.id)}>
             {markLabel}
@@ -572,7 +581,7 @@ function SubQuestionBlock({ sub, box, readOnly, onEdit, onBlur, onMark }: SubPro
   );
 }
 
-function SubStatus({ box, edited, marks }: { box: Box; edited: boolean; marks: number }) {
+function SubStatus({ box, edited, marks, feedback }: { box: Box; edited: boolean; marks: number; feedback: string }) {
   if (box.status === "queued") return <span className="pill info">Waiting to be marked…</span>;
   if (box.status === "marking") return <span className="pill info">Marking…</span>;
   if (box.status === "marked") {
@@ -581,7 +590,7 @@ function SubStatus({ box, edited, marks }: { box: Box; edited: boolean; marks: n
         <span className="pill ok">
           {box.marksAwarded ?? 0} / {marks}
         </span>
-        {box.answerId != null && <Link to={`/student/answers/${box.answerId}`}>See feedback</Link>}
+        <Link to={feedback}>See feedback</Link>
         {edited && <span className="tiny muted">Edited: marking again makes version {(box.version ?? 1) + 1}</span>}
       </span>
     );

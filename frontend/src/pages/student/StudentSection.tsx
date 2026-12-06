@@ -4,6 +4,7 @@ import { AppLayout } from "../../layouts/AppLayout";
 import { Placeholder } from "../Placeholder";
 import Library from "./Library";
 import Practice from "./Practice";
+import Results from "./Results";
 
 const TABS = [
   { to: "/student", label: "Papers", end: true },
@@ -21,7 +22,12 @@ export default function StudentSection() {
         <Route path="progress" element={<Placeholder title="My progress" mockup="student-06-summary.html" />} />
         <Route path="reviews" element={<Placeholder title="My review requests" mockup="student-05-request.html" />} />
         <Route path="attempts/:attemptId" element={<Practice />} />
-        <Route path="answers/:answerId" element={<Placeholder title="Results" mockup="student-03-results.html" />} />
+        <Route path="attempts/:attemptId/results" element={<Results />} />
+        <Route path="points/:verdictId" element={<Placeholder title="Point detail" mockup="student-04-point.html" />} />
+        <Route
+          path="points/:verdictId/review"
+          element={<Placeholder title="Request a teacher review" mockup="student-05-request.html" />}
+        />
         <Route path="*" element={<Placeholder title="Page not found" mockup="index.html" note="This page doesn't exist." />} />
       </Route>
     </Routes>
