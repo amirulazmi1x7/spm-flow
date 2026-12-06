@@ -302,7 +302,7 @@ function SubResult({ attemptId, sub, answer, readOnly, focus, onChanged }: SubRe
         <>
           <RuleLine result={result.result} />
           {result.result.points.map((pt) => (
-            <PointRow key={pt.verdict_id} point={pt} />
+            <PointRow key={pt.verdict_id} point={pt} answerId={result.result.answer_id} />
           ))}
           <details className="your-answer">
             <summary className="tiny muted">Your answer (version {result.result.version})</summary>
@@ -340,7 +340,7 @@ function RuleLine({ result }: { result: Result }) {
 // --- one scheme point -----------------------------------------------------------------------------
 
 
-function PointRow({ point }: { point: Point }) {
+function PointRow({ point, answerId }: { point: Point; answerId: number }) {
   // The border colour shows the verdict; this label says it for screen readers.
   const verdictLabel = point.verdict === "hit" ? "Correct:" : point.verdict === "close" ? "Close:" : "Not awarded:";
   const title =
@@ -396,16 +396,16 @@ function PointRow({ point }: { point: Point }) {
         </div>
       )}
       {point.review && <ReviewLine review={point.review} />}
-      {point.verdict !== "hit" && !point.review && (
-        <div className="row" style={{ marginTop: 8 }}>
-          <Link className="btn sm ghost" to={`/student/points/${point.verdict_id}`}>
-            Explain + textbook
-          </Link>
+      <div className="row" style={{ marginTop: 8 }}>
+        <Link className="btn sm ghost" to={`/student/answers/${answerId}/points/${point.verdict_id}`}>
+          Explain + textbook
+        </Link>
+        {point.verdict !== "hit" && !point.review && (
           <Link className="btn sm quiet" to={`/student/points/${point.verdict_id}/review`}>
             Request teacher review
           </Link>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
