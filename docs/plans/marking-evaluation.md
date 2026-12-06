@@ -235,8 +235,8 @@ writes to; it must not be used against the application database.
 
 ## Experiment sequence and budget (after the labels and Hazim's pack)
 
-No paid call is made before the user approves the aggregate budget. Steps (N = dev marking cases,
-expected 20–25):
+**Aggregate budget: $3.00, approved by Khayyum on Dec 6** for all dev experiments below
+(gateway list-price estimates from `llm_calls`). Steps (N = dev marking cases, expected 20–25):
 
 | Step | What | Calls |
 |---|---|---|
@@ -274,8 +274,8 @@ no model calls; tokens ≈ characters / 4, so treat it as an estimate):
 | H (25 × the chosen model at low) | $0.06 (Flash-Lite) – $0.25 (Flash) | $0.41 |
 | **Total** | **≈ $0.45–0.65** | **≈ $1.10**; every call retried once: ≈ $2.20 |
 
-A proposed aggregate budget of **$3.00** covers the high case with every call retried, plus one
-repeated Flash run. Per-run `--max-cost`: $0.50 for a Flash-Lite run, $1.00 for a Flash run. The
+The approved aggregate budget of **$3.00** covers the high case with every call retried, plus
+one repeated Flash run. Per-run `--max-cost`: $0.50 for a Flash-Lite run, $1.00 for a Flash run. The
 first live runs replace these estimates with logged tokens; if the logged cost per call is more
 than twice the estimate, stop and re-estimate before continuing. Reece's held-out runs are not
 in this budget.
@@ -285,7 +285,7 @@ in this budget.
   mixed differences what they are.
 - Old prompt files and every run's output are kept. Human labels are never changed to suit the
   model; ambiguous labels go back to the labellers.
-- **Two different limits.** The aggregate experiment budget (to be approved) covers all steps.
+- **Two different limits.** The aggregate experiment budget ($3.00, approved) covers all steps.
   Each run also has its own `--max-cost` stop. The stop is checked between cases, after a case's
   calls are logged, so a run can overshoot its limit by at most the case in progress: two
   attempts of one call, about $0.03 at most at list price (Flash, high estimate). The runner adds up each run's logged cost
@@ -357,7 +357,8 @@ Each commit passes `ruff` and the backend tests.
   cost), mock, and live only with an explicit option; one case at a time; an isolated evaluation
   database built from a fixed content pack. It waits for Reece's answer on whether he has runner
   work; there will be one runner, and he keeps ownership of the independent evaluation.
-- **Any paid call**, until the user approves the aggregate budget.
+- **Any paid call** before the runner exists (the budget is approved; the runner, Reece's dev
+  cases and, for every step after the wiring pilot, Hazim's pack are not yet available).
 - **Any prompt change or model choice**, until Reece's labelled dev cases and Hazim's content pack
   are available.
 - **Questions for Reece:** does `expected` describe the app's post-rule verdict (e.g. a correctly
