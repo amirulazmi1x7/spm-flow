@@ -46,7 +46,8 @@ class Handler:
 
 
 def default_handlers() -> dict[str, Handler]:
-    """The handlers the worker process uses. Not yet: extract_paper (needs a heartbeat), embed_textbook."""
+    """The handlers the worker process uses. Not yet: embed_textbook."""
+    from app.ingestion.extract_handler import extract_paper_handler
     from app.marking.handler import mark_answer_handler
 
-    return {"mark_answer": mark_answer_handler()}
+    return {"mark_answer": mark_answer_handler(), "extract_paper": extract_paper_handler()}

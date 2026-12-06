@@ -144,3 +144,17 @@ def extract_question(llm: LlmGateway, kind: PageKind, number: int, pngs: list[by
                       else (SCHEME_PROMPT, SchemeExtract))
     return llm.generate("extraction_paper", prompt.format(n=number), schema, system_instruction=SYSTEM,
                         image_pngs=pngs, model=model, mock_response=mock_response)
+
+
+def mock_reply(kind: str, number: int) -> dict:
+    """The fake model's canned answer (MODEL_PROVIDER=mock): the right shape, obviously not a real
+    extraction. Used by the batch script's --mock and by the worker in mock mode."""
+    if kind == "question":
+        return {"found": True, "stem": f"[mock] Question {number}", "diagrams": [], "warnings": [],
+                "sub_questions": [{"label": "a", "prompt": "[mock] part a", "marks": 2, "task": "state",
+                                   "answer_type": "text"}]}
+    points = [{"id": f"P{n}", "printed_text": f"[mock] point {n}", "text": f"[mock] point {n}",
+               "alternatives": [], "mandatory_terms": [], "pair": None} for n in (1, 2)]
+    return {"found": True, "warnings": [], "sub_questions": [
+        {"label": "a", "marks": 2, "scheme_kind": "sample", "rule": {"type": "any_n", "n": 2},
+         "points": points, "notes": []}]}

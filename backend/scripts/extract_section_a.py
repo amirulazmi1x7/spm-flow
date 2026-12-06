@@ -39,19 +39,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 
-def mock_reply(kind: str, number: int) -> dict:
-    """A canned answer of the right shape; obviously not a real extraction."""
-    if kind == "question":
-        return {"found": True, "stem": f"[mock] Question {number}", "diagrams": [], "warnings": [],
-                "sub_questions": [{"label": "a", "prompt": "[mock] part a", "marks": 2, "task": "state",
-                                   "answer_type": "text"}]}
-    points = [{"id": f"P{n}", "printed_text": f"[mock] point {n}", "text": f"[mock] point {n}",
-               "alternatives": [], "mandatory_terms": [], "pair": None} for n in (1, 2)]
-    return {"found": True, "warnings": [], "sub_questions": [
-        {"label": "a", "marks": 2, "scheme_kind": "sample", "rule": {"type": "any_n", "n": 2},
-         "points": points, "notes": []}]}
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
@@ -83,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     from app.core.config import Settings, get_settings
     from app.core.db import make_engine
     from app.ingestion.extract_job import make_extract
+    from app.ingestion.extraction import mock_reply
     from app.ingestion.section_a_batch import MapFile, run_batch
     from app.llm import LlmGateway
 

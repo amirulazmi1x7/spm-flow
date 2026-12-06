@@ -6,7 +6,7 @@ docker-compose runs two of these from the backend image:
 
 Each round reclaims expired leases, claims one job (jobs/queue.py) and runs its handler
 (jobs/handlers.py); when the queue is empty it sleeps about a second. Types without a
-handler yet (extract_paper, embed_textbook) are left in the queue.
+handler yet (embed_textbook) are left in the queue.
 """
 
 import argparse
