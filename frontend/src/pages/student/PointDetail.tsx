@@ -274,7 +274,7 @@ function WhyCard({
 
       {point.verdict === "miss" && (
         <>
-          <p>{point.reason}</p>
+          {/* The reason can give the answer away, so on a miss it waits for the reveal. */}
           {point.hint && (
             <div className="hintbox">
               <b>Hint:</b> {point.hint}
@@ -291,6 +291,7 @@ function WhyCard({
               {reveal.message}
             </p>
           )}
+          {reveal.status === "ok" && point.reason && <p>{point.reason}</p>}
           {reveal.status === "ok" && (
             <p>
               Scheme point: <span className="expect">"{reveal.data.text}"</span>
@@ -591,7 +592,8 @@ function TextbookPane({
   const here = current ? passages.filter((p) => p.form === current.form && p.printed_page === current.printed_page) : [];
 
   return (
-    <section className="pane paper textbook" aria-label="Textbook">
+    <section className="pane paper textbook" aria-labelledby="related-pages">
+      <h2 id="related-pages">Related textbook pages</h2>
       {groups
         .filter((g) => g.pages.length > 0)
         .map((g) => (
@@ -645,11 +647,17 @@ function TextbookPane({
               <div className="tiny muted">
                 From the textbook, {p.section_code} {p.chapter_title}
               </div>
-              <p className="small">{p.text}</p>
+              <p className="small">{passageBody(p.text)}</p>
             </div>
           ))}
         </>
       )}
     </section>
   );
+}
+
+/** A chunk starts with a context header line ("Form 4 · Chapter 7 …"); the student sees the body. */
+function passageBody(content: string): string {
+  const newline = content.indexOf("\n");
+  return newline === -1 ? content : content.slice(newline + 1).trim();
 }

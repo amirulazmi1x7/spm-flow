@@ -41,7 +41,7 @@ FAILURE_MESSAGE = "Marking is unavailable right now. Your answer is saved; try a
 MARK_JOB = "mark_answer"
 MARK_PRIORITY = 10  # marking outranks extraction
 NO_EXPLANATION = "No explanation has been prepared for this point yet."
-RELATED_PAGES_BELOW = " The related textbook pages are below."
+SEE_RELATED_PAGES = " See the related textbook pages."  # right of it on desktop, below on a phone
 
 # --- attempts ---------------------------------------------------------------------------------
 
@@ -298,7 +298,7 @@ def point_explanation(db: Session, student_id: int, verdict_id: int) -> PointExp
                 for chunk, page, chapter_title in repo.linked_chunks(db, point.id)]
     explanation = point.explanation
     if not (explanation and explanation.strip()):
-        explanation = NO_EXPLANATION + (RELATED_PAGES_BELOW if passages else "")
+        explanation = NO_EXPLANATION + (SEE_RELATED_PAGES if passages else "")
     return PointExplanation(verdict_id=verdict.id, code=point.code, explanation=explanation,
                             passages=passages)
 
