@@ -1,9 +1,0 @@
-{
-  "verdict_id": 5004, "code": "P4",
-  "explanation": "You have the right idea: lactic acid builds up. Examiners look for two things: that the lactic acid reaches a high concentration, and the term muscle fatigue instead of \"tired\". Stronger: \"Lactic acid accumulates to a high concentration in the muscles, which causes muscle fatigue.\"",
-  "passages": [
-    {"chunk_id": 880, "form": 4, "printed_page": 142, "chapter_title": "Cellular Respiration",
-     "section_code": "7.3",
-     "text": "The muscle cells then obtain energy through lactic acid fermentation, and lactic acid accumulates. A high concentration of lactic acid causes muscle fatigue."}
-  ]
-}

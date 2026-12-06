@@ -167,5 +167,5 @@ class TextbookPassage(ApiModel):
 class PointExplanation(ApiModel):
     verdict_id: int
     code: str
-    explanation: str  # prepared at ingestion: no model call
+    explanation: str | None  # prepared at ingestion (no model call); None when not prepared
     passages: list[TextbookPassage]

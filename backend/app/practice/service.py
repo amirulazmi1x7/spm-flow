@@ -9,6 +9,7 @@ request then sees what the first committed. See docs/plans/practice-marking-flow
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ask.checks import chunk_body
 from app.core.errors import AppError, Conflict, Unprocessable
 from app.core.schemas import PaperRef
 from app.jobs import queue
@@ -25,14 +26,18 @@ from app.practice.schemas import (
     AttemptStatus,
     MarkQueued,
     MarkWrittenResponse,
+    PointExplanation,
     PointResult,
     ReviewBadge,
+    SchemePointReveal,
     SubQuestionStatus,
+    TextbookPassage,
 )
 
 FAILURE_MESSAGE = "Marking is unavailable right now. Your answer is saved; try again in a few minutes."
 MARK_JOB = "mark_answer"
 MARK_PRIORITY = 10  # marking outranks extraction
+MAX_PASSAGES = 3  # textbook passages per point on the point-detail screen
 
 # --- attempts ---------------------------------------------------------------------------------
 
@@ -204,6 +209,26 @@ def answer_result(db: Session, user_id: int, role: str, answer_id: int) -> Answe
         marks_awarded=answer.marks_awarded, scheme_kind=sub.scheme_kind, rule_type=sub.rule_type,
         rule_n=sub.rule_n, points=points,
     )
+
+
+def reveal_scheme_point(db: Session, student_id: int, verdict_id: int) -> SchemePointReveal:
+    """The full scheme point (shown after the hint). Spec: docs/plans/point-detail.md."""
+    verdict, point = repo.owned_verdict(db, verdict_id, student_id)
+    return SchemePointReveal(verdict_id=verdict.id, code=point.code, text=point.text,
+                             alternatives=list(point.alternatives or []))
+
+
+def point_explanation(db: Session, student_id: int, verdict_id: int) -> PointExplanation:
+    """The prepared explanation and the point's best textbook passages. No model call."""
+    verdict, point = repo.owned_verdict(db, verdict_id, student_id)
+    passages = []
+    for link, chunk in repo.point_passages(db, point.id, MAX_PASSAGES):
+        passages.append(TextbookPassage(
+            chunk_id=chunk.id, form=chunk.form, printed_page=link.printed_page,  # type: ignore[arg-type]
+            chapter_title=repo.chapter_title(db, chunk.form, chunk.chapter) or f"Chapter {chunk.chapter}",
+            section_code=chunk.section_code, text=chunk_body(chunk.content).strip()))
+    return PointExplanation(verdict_id=verdict.id, code=point.code, explanation=point.explanation,
+                            passages=passages)
 
 
 # --- the student's view -----------------------------------------------------------------------

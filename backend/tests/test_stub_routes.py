@@ -1,9 +1,8 @@
-"""Stub routes: they answer, their fixtures match the response models, and auth is real.
+"""Request validation and role checks on student routes (no seed needed).
 
-FastAPI validates every stub's fixture against the route's response model
-(unknown fields are an error), so a fixture that drifts from the contract
-fails here. Delete a route's cases when the route becomes real.
-Sign-in itself is tested in test_auth.py.
+Every former stub route is now real and tested in its own module (the last two, the
+scheme-point reveal and the explanation, in test_point_detail.py). Sign-in itself is tested
+in test_auth.py.
 """
 
 from collections.abc import Iterator
@@ -46,17 +45,7 @@ def signed_in(make_client, email: str = "student@demo.test") -> TestClient:
     assert client.post("/api/auth/login", json={"email": email, "password": PASSWORD}).status_code == 200
     return client
 
-# --- student stubs --------------------------------------------------------------------
-
-STUDENT_GETS = [
-    "/api/verdicts/5001/scheme-point",
-    "/api/verdicts/5004/explanation",
-]
-
-
-@pytest.mark.parametrize("path", STUDENT_GETS)
-def test_student_get_stubs_answer(make_client, path):
-    assert signed_in(make_client).get(path).status_code == 200
+# --- request validation and roles -----------------------------------------------------
 
 
 def test_too_long_answer_is_rejected(make_client):

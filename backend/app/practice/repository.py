@@ -9,7 +9,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFound
-from app.models import Answer, Attempt, Paper, PointVerdict, Question, ReviewRequest, SchemePoint, SubQuestion
+from app.models import (
+    Answer,
+    Attempt,
+    Paper,
+    PointVerdict,
+    Question,
+    ReviewRequest,
+    SchemePoint,
+    SchemePointPage,
+    SubQuestion,
+    TextbookChunk,
+    Topic,
+)
 
 
 def published_paper(db: Session, paper_id: int) -> Paper:
@@ -91,3 +103,30 @@ def verdicts_with_points(db: Session, answer_id: int) -> list[tuple[PointVerdict
                       .outerjoin(ReviewRequest, ReviewRequest.point_verdict_id == PointVerdict.id)
                       .where(PointVerdict.answer_id == answer_id).order_by(SchemePoint.position))
     return [(v, p, r) for v, p, r in rows]
+
+
+def owned_verdict(db: Session, verdict_id: int, student_id: int) -> tuple[PointVerdict, SchemePoint]:
+    """The verdict and its scheme point, if the verdict is on one of the student's answers."""
+    found = db.execute(select(PointVerdict, SchemePoint)
+                       .join(SchemePoint, PointVerdict.scheme_point_id == SchemePoint.id)
+                       .join(Answer, PointVerdict.answer_id == Answer.id)
+                       .join(Attempt, Answer.attempt_id == Attempt.id)
+                       .where(PointVerdict.id == verdict_id, Attempt.student_id == student_id)).first()
+    if found is None:
+        raise NotFound("Point not found.")
+    return found[0], found[1]
+
+
+def point_passages(db: Session, point_id: int, limit: int) -> list[tuple[SchemePointPage, TextbookChunk]]:
+    """The point's textbook links with their chunks, best rank first, then by chunk id."""
+    rows = db.execute(select(SchemePointPage, TextbookChunk)
+                      .join(TextbookChunk, SchemePointPage.chunk_id == TextbookChunk.id)
+                      .where(SchemePointPage.scheme_point_id == point_id)
+                      .order_by(SchemePointPage.rank, SchemePointPage.chunk_id).limit(limit))
+    return [(link, chunk) for link, chunk in rows]
+
+
+def chapter_title(db: Session, form: int, chapter: int) -> str | None:
+    """The DSKP chapter title for (form, chapter), from its first topic by section code."""
+    return db.scalar(select(Topic.chapter_title).where(Topic.form == form, Topic.chapter == chapter)
+                     .order_by(Topic.section_code).limit(1))

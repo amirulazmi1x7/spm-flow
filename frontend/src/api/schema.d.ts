@@ -987,7 +987,7 @@ export interface components {
             /** Code */
             code: string;
             /** Explanation */
-            explanation: string;
+            explanation: string | null;
             /** Passages */
             passages: components["schemas"]["TextbookPassage"][];
         };
