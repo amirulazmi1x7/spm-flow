@@ -136,6 +136,31 @@ Run after 06, then rerun 07: **06 → 08 → 07**.
 - `load_content` fills `scheme_points.explanation` only where it is empty: after a prompt
   change, already-loaded databases keep the old text.
 
+### Step 09: retrieval evaluation (free, no model calls)
+
+Top-5 page hits for the section chunks (step 04's `chunks`) against the one-chunk-per-page
+baseline (`chunks_per_page`), both ranked by the app's `search()` (design-notes §6). Needs
+step 04's output and `trials/scheme-points.csv`, so it runs where those are, not in CI.
+
+| Step | Command | Network | Writes |
+|---|---|---|---|
+| 09 | `scripts/textbook/.venv/Scripts/python scripts/textbook/09_retrieval_eval.py --sheet 30` | no | `content/textbook-work/retrieval_cases.jsonl` (never overwritten) |
+| 09 | `scripts/textbook/.venv/Scripts/python scripts/textbook/09_retrieval_eval.py` | first run only (model download) | `content/textbook-work/retrieval_eval.json` |
+
+- **Labelling.** `--sheet N` picks N scheme points spread over the 5 papers (`--seed`, default
+  9) with their text. A person fills each `expected_pages` with the **printed** page(s) that
+  teach the point, e.g. `[{"form": 4, "printed_page": 87}]` (several pages = any counts), or
+  sets `"no_page": true` if no page does. No AI drafts. Unlabelled and `no_page` cases are left
+  out of the rates and counted. A case may give `"query"` instead of `ref` + `point` (e.g. a
+  team-written Ask question); `"form"` filters the search. Format: `retrieval_eval.py`.
+- **Numbers**, per chunk set: `hit` = an expected page lies inside a top-5 chunk's page span;
+  `strict` = an expected page is a top-5 chunk's first page; MRR of the first hit; `pages
+  shown` = distinct pages the top 5 cover. A section chunk can span up to 5 pages, so `hit`
+  favours section chunks; read it next to `strict` and `pages shown`.
+- **Output** `retrieval_eval.json` has ids, pages and numbers only (no textbook or trial
+  text), so it can be copied into `eval/` for `docs/evaluation.md`. The sheet itself holds
+  scheme-point text and stays under `content/`. `--cases` and `--out` take other paths.
+
 ## Tests
 
 ```powershell
