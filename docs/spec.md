@@ -423,10 +423,12 @@ The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
     and close, and the untrusted-data notice. The user message is built per
     sub-question with tags: `<question>`, `<diagram>`, `<scheme kind=… rule=…>`
     (each examiner note sits under the point it names; notes for the whole
-    sub-question come once at the end; spelling-only notes are left out,
-    because code applies the strict spelling rule),
-    `<accepted_wordings>` (if any), `<textbook>` (only for `sample` /
-    `any_relevant`), `<student_answer>`. No student name, ID or school.
+    sub-question come once at the end; every note is kept, and the system
+    prompt states the app's spelling policy; mandatory terms are listed under
+    their point),
+    `<accepted_wordings>` (if any), `<textbook>` (for `sample`,
+    `any_relevant` and `f_plus_p`; "no passages linked" when there are none),
+    `<student_answer>`. No student name, ID or school.
     Temperature 0; no examples at first; thinking off vs. low compared on the
     evaluation (**Open**).
   - **Ask box:** use only the given passages; if they do not cover the
@@ -467,9 +469,12 @@ The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
     "quote", "intended_term", "reason" (≤ 25 words)}]}`.
   - Checks, in order: (1) **shape**: every point ID of the scheme exactly
     once, no extras, valid values; (2) **quotes**: each quote appears in the
-    answer (case and spaces ignored; small differences tolerated and logged;
-    quotes are never edited to match); failure → one retry of the
-    sub-question → still failing → "couldn't be marked"; (3) **spelling**: a
+    answer exactly, ignoring only spacing and typographic quotes and dashes
+    (case and symbols count: `TB` is not `tb`; no fuzzy matching; quotes are
+    never edited to match). Shape and quote checks run inside the gateway, so
+    a failure gets its single retry → still failing → "couldn't be marked";
+    a hit missing a reviewed mandatory term becomes close (not awarded, the
+    term named); (3) **spelling**: a
     misspelled key term is **not awarded** (⚠️ with the correct spelling); a
     different real term is `wrong_term` (❌), double-checked against known
     confusable terms built from the scheme points; (4) **F + P**: a correct P
@@ -514,7 +519,7 @@ The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
   | Slow | 30 s timeout per call → retry once → job fails → "Marking is unavailable right now; your answer is saved. Try again in a few minutes." |
   | Rate limit / server error | Wait and retry once |
   | Invalid JSON / wrong shape | Pydantic rejects it → retry once → otherwise fail as above |
-  | ✅ whose quote is not in the answer | Re-check once → otherwise "couldn't be marked" (never guessed) |
+  | ✅ whose quote is not in the answer | Invalid output: the gateway's single retry → otherwise "couldn't be marked" (never guessed). A normal attempt makes at most two calls; only a worker crash starts another attempt |
   | Unknown or extra point IDs | Rejected by validation |
   | Cost | Every call logged in `llm_calls`; daily limit per student and site-wide daily cap, with a clear message |
   | Extraction request slow or failing | 120 s timeout and one retry in `llm/`; requests run one at a time with a short pause; each result is saved as it finishes; a failed request doesn't stop the others. The job then retries the failed requests: `max_attempts` 3 = the first attempt plus up to two retries, so a request costs at most 6 calls |

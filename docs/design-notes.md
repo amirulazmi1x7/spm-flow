@@ -441,7 +441,7 @@ USER (built per sub-question)
   reject: …
 </scheme>
 <accepted_wordings>…wrapped…</accepted_wordings>        (only if any)
-<textbook>…wrapped passages…</textbook>                  (only for sample / any_relevant)
+<textbook>…wrapped passages…</textbook>                  (not for exact schemes)
 <student_answer>…wrapped…</student_answer>
 ```
 
@@ -474,9 +474,10 @@ content prepared at ingestion (expected wording, hint, textbook pages).
 
 ### What code decides after the call
 1. **Shape:** every point ID given, each exactly once, no extras, valid values.
-2. **Quotes:** each quote appears in the answer (case and spaces ignored; small
-   differences tolerated and logged). Failure → one retry of the sub-question →
-   still failing → "couldn't be marked".
+2. **Quotes:** each quote appears in the answer exactly, ignoring only spacing
+   and typographic quotes and dashes (case and symbols count; no fuzzy
+   matching). Failure → the gateway's single retry → still failing →
+   "couldn't be marked" (docs/plans/real-marking.md).
 3. **Spelling (strict, decided):** a misspelled **key term is not awarded**,
    whatever the scheme says. The point is shown as ⚠️ with the correct
    spelling: "Right idea, but *glycolisis* is misspelled: write *glycolysis*.
@@ -702,7 +703,7 @@ tables in total, above the floor of 7.
 | Model slow | 30 s timeout per call → retry once → job fails → "Marking is unavailable right now; your answer is saved. Try again in a few minutes." |
 | Rate limit / server error | Wait and retry once |
 | Invalid JSON / wrong shape | Validate with Pydantic → retry once → otherwise fail as above |
-| ✅ whose quote is not in the answer | Re-check that point once → otherwise "couldn't be marked" |
+| ✅ whose quote is not in the answer | Invalid output → the gateway's single retry → otherwise "couldn't be marked" |
 | Unknown or extra point IDs | Rejected by validation; the scheme's point list is the only allowed set |
 | Cost | Every call logged; a daily limit per student and a site-wide daily cap, with a clear message when reached |
 
@@ -818,7 +819,7 @@ sequenceDiagram
   W->>DB: load scheme points, notes, accepted wordings, linked textbook passages
   W->>M: prompt (answer and context wrapped as untrusted) → JSON verdicts
   M-->>W: verdicts per point
-  W->>W: validate JSON · check quotes · re-check failures once · count marks
+  W->>W: validate JSON · check quotes (one gateway retry) · apply rules · count marks
   W->>DB: save verdicts + marks_awarded; job done
   S->>B: GET /api/answers/{id}/result
   B-->>S: verdicts, quotes, hints, textbook pages

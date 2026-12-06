@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.jobs import queue
-from app.jobs.handlers import Handler, default_handlers
+from app.jobs.handlers import GiveUp, Handler, default_handlers
 
 log = logging.getLogger("worker")
 
@@ -33,7 +33,8 @@ def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[
 
     The handler's result commits only together with the job's completion (`queue.finish`);
     if this claim's lease was lost meanwhile, the result is rolled back. An exception from the
-    handler requeues the job, or fails it after its last attempt (the handler's `on_failed`).
+    handler requeues the job, or fails it after its last attempt (the handler's `on_failed`);
+    `GiveUp` fails it at once. A crash (lease expiry) is still retried by `reclaim_expired`.
     """
     with sessions() as db:
         queue.reclaim_expired(db, {t: h.on_failed for t, h in handlers.items()})
@@ -53,12 +54,14 @@ def run_once(sessions: Callable[[], Session], worker_id: str, handlers: Mapping[
             log.info("job %s (%s) done", claim.job_id, claim.type)
         except Exception as exc:
             db.rollback()
-            # Only the exception class: a message (from the marker or the database) can quote
-            # the student's answer.
-            status = queue.fail(db, claim, type(exc).__name__, handler.on_failed)
+            # Only the exception class (or GiveUp's safe code): a message (from the marker or the
+            # database) can quote the student's answer.
+            give_up = exc if isinstance(exc, GiveUp) else None
+            error = f"GiveUp: {give_up.code}" if give_up else type(exc).__name__
+            status = queue.fail(db, claim, error, handler.on_failed, final=give_up is not None)
             db.commit()
             log.warning("job %s (%s) attempt %s failed (%s): %s", claim.job_id, claim.type,
-                        claim.attempt, status or "lease lost", type(exc).__name__)
+                        claim.attempt, status or "lease lost", error)
         return claim.job_id
 
 

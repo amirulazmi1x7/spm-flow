@@ -1,5 +1,9 @@
 # Practice and marking flow (real endpoints, fake marking)
 
+*Dec 3: the fake marker below was replaced by real marking; see
+[real-marking.md](real-marking.md). The queue, worker and routes are unchanged, except that a
+model failure now fails the job at once (`GiveUp`).*
+
 ## Problem
 
 The student practice routes return fixture data and the worker does nothing. Dec 2 needs one real
@@ -94,7 +98,7 @@ answers. It runs in one transaction and returns only the jobs it created.
 - Only `mark_answer` is wired. `extract_paper` needs a heartbeat (it runs longer than a lease and
   saves progress as it goes) and is added later.
 
-`error` holds only the exception class name (or "lease expired …"): an exception's message can
+`error` holds only the exception class name, `GiveUp: <code>`, or "lease expired …": an exception's message can
 quote the student's answer, so it is never stored.
 
 ## Fake marking (the interface for Reece)
