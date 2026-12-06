@@ -369,7 +369,9 @@ tests/marking/       fake-model tests for every branch; unit tests for rules.py
 - Ask for **evidence** (an exact quote) and check it in code.
 - Keep the prompt **short**: include textbook passages only when the scheme
   kind needs them; apply length limits before wrapping.
-- **Temperature 0**; store the prompt version and model with each verdict.
+- **Temperature 0** where the model honours it (Gemini 3.5 Flash-Lite ignores
+  custom temperature; see Settings below); store the prompt version and model
+  with each verdict.
 - **Version every change** (`v1.md`, `v2.md`, …) and record what changed and
   why in `docs/evaluation.md`.
 
@@ -496,9 +498,17 @@ content prepared at ingestion (expected wording, hint, textbook pages).
    sub-question's marks.
 
 ### Settings
-- **Temperature 0** for repeatable marking and evaluation.
-- **Thinking:** compare off vs. low on the evaluation set; keep it only if it
-  clearly helps.
+- **Temperature 0** is sent. It does not make marking repeatable on the
+  default model: the Gemini 3.5 Flash-Lite model page (Vertex AI, read Dec 6)
+  says custom temperature values are ignored (default 1.0); Gemini 3.5 Flash
+  honours 0. The evaluation therefore runs its baseline twice and reads every
+  comparison against that run-to-run variation
+  (`docs/plans/marking-evaluation.md`).
+- **Thinking:** cannot be turned fully off on Gemini 3.x (`minimal` is the
+  lowest level, documented as near-off). Compare **minimal vs. low** on the
+  evaluation set with the level pinned on both models (the defaults differ:
+  Flash-Lite minimal, Flash medium); keep a higher level only if it clearly
+  helps. Set with `LLM_MARKING_THINKING`.
 - **No examples in the prompt at first;** add 2–3 short worked examples only if
   the evaluation shows a specific weakness.
 - Store `prompt_version` and the model with every verdict.
