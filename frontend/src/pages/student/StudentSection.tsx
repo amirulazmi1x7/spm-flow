@@ -5,6 +5,7 @@ import { Placeholder } from "../Placeholder";
 import Library from "./Library";
 import Practice from "./Practice";
 import Results from "./Results";
+import SummaryPage from "./Summary";
 
 const TABS = [
   { to: "/student", label: "Papers", end: true },
@@ -19,10 +20,11 @@ export default function StudentSection() {
     <Routes>
       <Route element={<AppLayout tabs={TABS} wide={isPractice} />}>
         <Route index element={<Library />} />
-        <Route path="progress" element={<Placeholder title="My progress" mockup="student-06-summary.html" />} />
+        <Route path="progress" element={<SummaryPage scope="all" />} />
         <Route path="reviews" element={<Placeholder title="My review requests" mockup="student-05-request.html" />} />
         <Route path="attempts/:attemptId" element={<Practice />} />
         <Route path="attempts/:attemptId/results" element={<Results />} />
+        <Route path="attempts/:attemptId/summary" element={<SummaryPage scope="attempt" />} />
         <Route path="points/:verdictId" element={<Placeholder title="Point detail" mockup="student-04-point.html" />} />
         <Route
           path="points/:verdictId/review"

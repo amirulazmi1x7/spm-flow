@@ -51,8 +51,6 @@ def signed_in(make_client, email: str = "student@demo.test") -> TestClient:
 STUDENT_GETS = [
     "/api/verdicts/5001/scheme-point",
     "/api/verdicts/5004/explanation",
-    "/api/attempts/101/summary",
-    "/api/me/summary",
 ]
 
 

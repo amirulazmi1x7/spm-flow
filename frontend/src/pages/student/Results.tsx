@@ -12,6 +12,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
+import { ISSUE_TITLE } from "./issues";
 
 type Attempt = Schemas["AttemptDetail"];
 type AnswerOut = Schemas["AnswerOut"];
@@ -172,6 +173,9 @@ export default function Results() {
           </table>
           <Link className="btn sm quiet" style={{ width: "100%", justifyContent: "center", marginTop: 10 }} to={`/student/attempts/${attempt.id}`}>
             ← Back to practice
+          </Link>
+          <Link className="btn sm" style={{ width: "100%", justifyContent: "center", marginTop: 8 }} to={`/student/attempts/${attempt.id}/summary`}>
+            Practice summary →
           </Link>
         </nav>
 
@@ -335,17 +339,6 @@ function RuleLine({ result }: { result: Result }) {
 
 // --- one scheme point -----------------------------------------------------------------------------
 
-const ISSUE_TITLE: Record<Point["issue"], string> = {
-  none: "",
-  absent: "not in your answer",
-  loose_wording: "close, not awarded: everyday wording",
-  missing_qualifier: "close, not awarded: a key detail is missing",
-  wrong_term: "wrong term",
-  misspelled_key_term: "spelling, not awarded",
-  incorrect: "incorrect",
-  contradiction: "contradicts another part of your answer",
-  rejected_wording: "the scheme rejects this wording",
-};
 
 function PointRow({ point }: { point: Point }) {
   // The border colour shows the verdict; this label says it for screen readers.
