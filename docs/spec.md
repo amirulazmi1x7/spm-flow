@@ -20,11 +20,11 @@ yet; it is listed again under [Open items](#open-items).*
 
 | Part | Technology and version | Notes |
 |---|---|---|
-| Frontend | React + TypeScript (Node 20 in CI). Exact versions: **Open**, pinned in `frontend/package.json` | One app with three sections (`/student`, `/teacher`, `/admin`), each with its own layout, a role check on entry, and code loaded only when needed. Answer boxes have spellcheck off |
-| Backend | Python + FastAPI (Python 3.12 in CI). Pydantic for all model output schemas; argon2 for password hashing; `fastembed` for local embeddings. Exact versions: **Open**, pinned in `backend/requirements.txt` | Organised by feature (see [Backend modules](#backend-modules)). Two worker processes from the same image: `worker-marking` and `worker-ingestion` |
-| Database | MySQL (version **Open**). SQLite for most unit tests; MySQL for the job-queue tests in CI | Also holds the job queue and the textbook embeddings (one column per chunk, loaded into memory at start; 2,000–4,000 chunks). **No Redis** |
-| Model provider and model | Gemini on Vertex AI | **Marking:** Flash-Lite or Flash, chosen by the evaluation (**Open**). **Explanations and Ask box:** Flash-Lite. **Trial-paper extraction:** the strongest Gemini vision model the budget allows (model and price **Open**). **Textbook extraction:** Gemini Flash (vision). **Embeddings:** local `bge-small-en-v1.5` via `fastembed`, compared with Vertex embeddings in the retrieval evaluation. **No local model for marking** (proposed; team to confirm, **Open**) |
-| Hosting | GCP Compute Engine VM running `docker compose` (five containers), about 4 GB RAM (e2-medium class) | VM size and monthly cost against the $50 credit: **Open**. Deployed from `main` by a GitLab CI/CD job using Workload Identity Federation (no stored secret). The VM's service account calls Vertex AI. Files live on a Docker volume that deploys never delete |
+| Frontend | React 18.3.1 + TypeScript 5.6.3, built with Vite 6.4.6 (Node 20 in CI); pins in `frontend/package.json` | One app with three sections (`/student`, `/teacher`, `/admin`), each with its own layout, a role check on entry, and code loaded only when needed. Answer boxes have spellcheck off |
+| Backend | Python 3.12 + FastAPI 0.165.0, SQLAlchemy 2.1.9 (synchronous, PyMySQL), Pydantic 2.14.4 for all model output schemas, Alembic 1.20.1, `google-genai` 3.6.1, argon2 for password hashing, `fastembed` 0.9.1 for local embeddings; pins in `backend/requirements.txt` | Organised by feature (see [Backend modules](#backend-modules)). Two worker processes from the same image: `worker-marking` and `worker-ingestion` |
+| Database | MySQL 8.4 (`docker-compose.yml`). SQLite for most tests; the MySQL-only tests run when `TEST_MYSQL_URL` points at a test database | Also holds the job queue and the textbook embeddings (one column per chunk; the backend builds an in-memory index on first search). **No Redis** |
+| Model provider and model | Gemini on Vertex AI; a fake model (`MODEL_PROVIDER=mock`) for tests and for running without credentials | **Marking:** interim default `gemini-3.5-flash-lite` with prompt `marking-v1` and no thinking setting (the model's default); the final model, prompt and thinking level are **pending** the development evaluation (see [Marking configuration](#marking-configuration)). **Explanations and Ask box:** `gemini-3.5-flash-lite`. **Trial-paper and textbook extraction:** `gemini-3.5-flash` (vision). **Embeddings:** local `bge-small-en-v1.5` via `fastembed`. **No local model** for marking or any other model call: the gateway supports only Vertex and the fake model |
+| Hosting | Planned: a GCP Compute Engine VM running `docker compose` (five containers), about 4 GB RAM (e2-medium class), Vertex AI called with the VM's service account | **VM existence, access and deployment status await Reece's confirmation.** This repository has **no active deploy job**: the deploy section of `.gitlab-ci.yml` is commented out (as of `8a5837e`). Files live on the Docker volumes `files_data` and `mysql_data` |
 
 ### Architecture
 
@@ -54,21 +54,30 @@ backend (FastAPI) ─────────────┬──▶ MySQL (dat
   `SELECT … FOR UPDATE SKIP LOCKED`; a `running` job whose `locked_until` has
   passed returns to `queued` (or `failed` after `max_attempts`, e.g. 3);
   marking jobs have higher priority; every job is safe to run twice (marking
-  replaces the verdicts for that answer version).
+  replaces the verdicts for that answer version). A marking job's result
+  commits together with the job's completion, so a worker whose lease ran out
+  cannot store a late result; an extraction job saves each request's result as
+  it finishes and renews its lease in the same transaction (details under
+  [AI pipeline](#ai-pipeline)).
+- **Job types:** `mark_answer` (worker-marking) and `extract_paper`
+  (worker-ingestion). `embed_textbook` exists in the job-type list and in
+  worker-ingestion's command but has no handler and nothing queues it:
+  textbook embedding runs offline (`scripts/textbook/`), and the backend embeds
+  any chunk still missing a vector when it builds its search index.
 
 ### Backend modules
 
 Each feature has **routes** (HTTP only), a **service** (logic) and **data
-access** (queries, in its `repository.py`). Routes never call the model or
+access** (queries, in its `repository.py` where the feature has one). Routes never call the model or
 write SQL directly. Only `llm/` calls the model. `marking/` and `retrieval/`
 never touch HTTP, so the worker and the evaluation script call the same code
 the app runs.
 
 - **Folders are by feature, not by role.** Admin and teacher routes live in
   the feature they act on (`/admin/papers` in `ingestion/`, `/admin/users` in
-  `auth/`, `/admin/accepted-wordings` in `reviews/`, `/admin/jobs` in
-  `jobs/`). The role check is a dependency on each router.
-- **All table definitions live in `models/`** (SQLAlchemy 2.0, synchronous,
+  `auth/`, `/admin/accepted-wordings` in `reviews/`). The role check is a
+  dependency on each router.
+- **All table definitions live in `models/`** (SQLAlchemy 2.1, synchronous,
   PyMySQL driver), because tables cross features (`answers` is written by
   practice and marking and read by reviews and summary). Alembic migrations
   live in `backend/migrations/`. Only the migrations owner changes them;
@@ -76,10 +85,10 @@ the app runs.
 - **One image, three commands:** `uvicorn app.main:app` (backend),
   `python -m app.jobs.worker --types mark_answer` (worker-marking),
   `python -m app.jobs.worker --types extract_paper,embed_textbook`
-  (worker-ingestion). `jobs/handlers.py` lists every job type and the
-  function that runs it.
-- **The embedding model is loaded only by the backend (Ask box) and
-  worker-ingestion.** Marking uses the precomputed `scheme_point_pages`, so
+  (worker-ingestion). `jobs/handlers.py` maps each job type to the function
+  that runs it.
+- **The embedding model is loaded only by the backend** (Ask box search, on
+  first use). Marking uses the precomputed `scheme_point_pages`, so
   worker-marking never loads it, which saves memory on the VM.
 
 | Module | Contents |
@@ -87,47 +96,70 @@ the app runs.
 | `core/` | Config, database, `get_current_user`, `require_role(...)`, errors, data-volume paths |
 | `models/` | SQLAlchemy definitions of all 20 tables, grouped by area |
 | `llm/` | The only place that calls Gemini: per-purpose model setting, timeouts, retries, cost log (`llm_calls`), fake model for tests |
-| `jobs/` | Jobs table, claim and lease logic, worker loop |
+| `jobs/` | Enqueue, claim and lease logic (`queue.py`), handler registry (`handlers.py`), worker loop (`worker.py`) |
 | `auth/` | Register, sign in, sign out, sessions, accounts |
 | `papers/` | Paper library, page images, questions (read side) |
 | `practice/` | Attempts, answers, versions, status polling |
-| `marking/` | `prompts/v1.md`, `build_prompt.py`, `schemas.py`, `rules.py` (pure functions), `core.py` (`mark(scheme, answer_text, passages, model=None) → verdicts`: plain objects in, no database), `service.py` (`mark_sub_question(sub_question_id, answer_text)`: loads the scheme and passages from the database, then calls `mark`), `handler.py` (the `mark_answer` job) |
-| `retrieval/` | Chunks, embeddings, hybrid search (`search(query, form=None, chapter=None) → chunks`), scheme-point pages |
+| `marking/` | `prompts/v1.md` (the only prompt version so far), `config.py` (prompt version and thinking level from settings), `build_prompt.py`, `schemas.py` (output schema and quote check), `rules.py` (pure scoring functions), `service.py` (`mark_sub_question(db, sub_question_id, answer_text, *, model=None)`: loads the scheme, notes, approved accepted wordings and passages, calls the gateway, applies the rules; never reads the cache), `cache.py` (marking cache), `handler.py` (the `mark_answer` job), `evaluation.py` (scoring and report helpers for the evaluation runner; no model calls) |
+| `retrieval/` | Hybrid search (`search.py`: BM25 + vector, rank fusion) and the in-memory index over `textbook_chunks` (`index.py`: `search_textbook(...)`, fills missing embeddings) |
 | `reviews/` | Review requests, teacher decisions, accepted wordings |
 | `ask/` | "Ask about this question": route, service, output checks (uses `retrieval.search`) |
-| `ingestion/` | Upload, extraction, automatic checks, publishing, the trial-paper format (Pydantic), `load_content` (also loads the demo seed, which is written in the trial-paper format) |
+| `ingestion/` | Upload and PDF checks, page map, the `extract_paper` job, draft assembly and automatic checks, corrections, publishing, the trial-paper format (Pydantic), content-pack export and `load_content` (also loads the demo seed, a small content pack) |
 | `summary/` | Topic results for the practice summary |
 
-Offline textbook pipeline (run once by the team, outputs not in git):
-`scripts/textbook/` with `book_map/form4.yaml`, `form5.yaml`, `rules.yaml`,
-`01_render.py`, `02_extract.py`, `03_select_clean.py`, `04_chunk_embed.py`,
-`05_qa_report.py`.
+Offline textbook pipeline (run by the team, outputs not in git; owner Hazim):
+`scripts/textbook/`, steps `00_check_map.py` to `09_retrieval_eval.py`
+(render, extract, clean, chunk and embed, QA report, scheme-point links,
+pack, explanations, retrieval evaluation), with `book_map/` and `labels/`
+per form. See `scripts/textbook/README.md` and
+[Textbook ingestion](plans/textbook-ingestion.md).
 
 ### Environments
 
 | Environment | Database | Model |
 |---|---|---|
 | Dev (`docker compose up`) | MySQL container + demo seed | Real Gemini, or the fake model without credentials |
-| CI | SQLite for most tests; MySQL service for the job-queue tests | Fake model (required) |
-| Production (VM) | MySQL container + content pack | Real Gemini via the VM's service account |
+| CI (GitLab: lint, typecheck, backend tests, SAST, secret detection) | SQLite. No MySQL service and no poppler in the test image, so the MySQL-only and real-poppler tests are skipped (pipeline #135 on `8a5837e`: 522 passed, 38 skipped) | Fake model (required) |
+| Production (VM) | Planned: MySQL container + content pack. Not deployed from this repository yet (see Hosting) | Real Gemini via the VM's service account |
 
 ### Content
 
 - **Built in:** KSSM Biology Form 4 (DLP, English) and Form 5 textbooks, and
   5 trial papers with answer schemes (Kedah and MRSM 2025; Kuala Lumpur,
   Negeri Sembilan and Pahang 2026), kept locally in `papers/trials/`.
-  The team fills in a Section A page map for each paper by hand
-  (`content/section-a-page-map.json`), extracts them once, offline, with the
-  same extraction job the admin uses, checks the papers in the real admin
-  screen, and exports a **content pack**
-  (JSON + page images). `load_content` loads it on each machine; it skips what
-  is already loaded, and the papers arrive already published.
-- **Not in git:** PDFs, page images, the content pack (size and copyright).
-  The content pack is copied to the VM once (`gcloud compute scp`), and a
-  backup is kept outside the VM.
-- **Demo seed in git:** one synthetic question with a team-written scheme, a
-  few team-written textbook-style passages, and synthetic student, teacher and
-  admin accounts. A fresh `docker compose up` loads it.
+- **How the 5 papers were prepared:** the team filled in a Section A page map
+  by hand (`content/section-a-page-map.json`) and extracted the papers with
+  `backend/scripts/extract_section_a.py`, which runs the same extraction and
+  draft-assembly code as the admin's `extract_paper` job but outside the job
+  queue, in a local database. Khayyum corrected the five drafts by hand
+  against the scans on Dec 2 (177 sub-questions, 60 marks per paper; notes in
+  the local `content/section-a/live/manual-review.md`). These reviewed drafts
+  are final: they are not re-extracted. The admin screens did not exist yet,
+  so this review did not use them.
+- **Content pack** (JSON + page images): papers exported from the reviewed
+  drafts (`backend/scripts/export_content_pack.py`) plus the textbook files
+  from `scripts/textbook/` (pages, chunks, scheme-point links, explanations;
+  owner Hazim). `python -m app.ingestion.load_content <pack>` loads it once per
+  machine, in one transaction, in this order: topics, accounts (demo seed
+  only), papers (by file name, arriving published), textbook pages, chunks and
+  scheme-point links, then explanations. Anything already loaded is skipped,
+  never changed (only topic titles are updated, and an explanation is only
+  filled in where a point has none), so running it twice changes nothing. Chunk
+  embeddings are not in the pack: the backend computes missing ones when it
+  builds its search index (`python -m app.retrieval.index` does it ahead of
+  time). The final pack and its loading on the VM are **pending** (see the
+  [integration checklist](integration-checklist.md)).
+- **Not in git:** PDFs, page images, the content pack and `content/` (size
+  and copyright). The plan is to copy the pack to the VM once and keep a backup
+  outside the VM.
+- **Demo seed in git** (`backend/seed/`): one synthetic question with a
+  team-written scheme, team-written textbook-style passages, the topic list,
+  and four synthetic accounts (`student@demo.test`, `teacher@demo.test`,
+  `pending.teacher@demo.test`, `admin@demo.test`). The backend container runs
+  the migrations and then loads the seed on every start while
+  `LOAD_DEMO_SEED` is true (the default). The accounts' password comes from
+  `DEMO_PASSWORD` in the environment, never from git; without it the seeded
+  accounts cannot sign in. No real student data is used anywhere.
 - **English only.** Bahasa Melayu is out of scope.
 
 ## Data model
@@ -157,12 +189,12 @@ erDiagram
   USERS { int id string email string role "student|teacher|admin" bool approved }
   PAPERS { int id string source int year string status "needs_pages|extracting|needs_check|published|unpublished|failed" json page_map }
   QUESTIONS { int id int number string diagram_description json question_pages }
-  SUB_QUESTIONS { int id string label int marks string scheme_kind "exact|sample|any_relevant|f_plus_p" int any_n string answer_type int topic_id json notes }
+  SUB_QUESTIONS { int id string ref string label int marks string scheme_kind "exact|sample|any_relevant|f_plus_p" string rule_type "any_n|all" int rule_n string answer_type int topic_id json notes }
   SCHEME_POINTS { int id string code "P1" string text json alternatives json mandatory_terms }
   TOPICS { int id string form string chapter string section_code string title }
   TEXTBOOK_CHUNKS { int id string form string section_code string type "text|figure|table" text content int page_start blob embedding }
   ATTEMPTS { int id string status "active|closed" datetime closed_at }
-  ANSWERS { int id int version text body int marks_awarded string marking_status }
+  ANSWERS { int id int version text body int marks_awarded string marking_status string marking_key }
   POINT_VERDICTS { int id string verdict "hit|close|miss" string issue string quote bool quote_found bool awarded string reason string model string prompt_version }
   REVIEW_REQUESTS { int id text reason string status "waiting|kept|awarded" text teacher_comment }
   ACCEPTED_WORDINGS { int id text wording string status "pending|approved|rejected" }
@@ -172,24 +204,24 @@ erDiagram
 |---|---|---|
 | `users` | `id`, `email` (unique), `password_hash` (argon2), `role` (`student` \| `teacher` \| `admin`), `approved` (teachers start `false`), `created_at` | Has many `attempts`; student and deciding teacher on `review_requests` |
 | `sessions` | `id`, `token_hash` (SHA-256 of the httpOnly cookie's random token; the token itself is never stored), `user_id`, `created_at`, `expires_at` | Belongs to `users` |
-| `papers` | `id`, `source`, `year`, `paper_code` (e.g. 4551/2), `section`, `total_marks`, `question_pdf`, `scheme_pdf`, `page_map` (JSON: for each Section A question 1–8, its `question_pages` and `scheme_pages`, 1-based PDF page numbers; see [Section A extraction](plans/section-a-extraction.md)), `status` (`needs_pages` \| `extracting` \| `needs_check` \| `published` \| `unpublished` \| `failed`; `needs_pages` = the page map is incomplete or a question was not found on its pages; `unpublished` hides it from the library), `uploaded_by`, `created_at`, `published_at` | Has many `questions`, `paper_pages`, `attempts` |
+| `papers` | `id`, `source`, `year`, `paper_code` (e.g. 4551/2), `section`, `total_marks`, `question_pdf`, `scheme_pdf`, `page_map` (JSON: for each Section A question 1–8, its `question_pages` and `scheme_pages`, 1-based PDF page numbers; see [Section A extraction](plans/section-a-extraction.md)), `status` (`needs_pages` \| `extracting` \| `needs_check` \| `published` \| `unpublished` \| `failed`; `needs_pages` = the page map is incomplete or a question was not found on its pages; `unpublished` hides it from the library), `uploaded_by`, `created_at`, `published_at`; unique per (`source`, `year`, `paper_code`, `section`) | Has many `questions`, `paper_pages`, `attempts` |
 | `paper_pages` | `id`, `paper_id`, `kind` (`question` \| `scheme`), `page_no` (1-based PDF page), `image_path` (relative to the files volume); unique per paper, kind and page | Belongs to `papers` |
 | `questions` | `id`, `paper_id`, `number`, `stem`, `diagram_description` (admin-checked), `question_pages` and `scheme_pages` (JSON lists of page numbers) | Belongs to `papers`; has many `sub_questions` |
 | `sub_questions` | `id`, `question_id`, `ref` (unique public ID used by the evaluation set and the content pack, e.g. `sel25-2a-iii`), `label`, `position`, `prompt`, `marks` (blank in a draft when extraction found none; publishing is refused until it is filled in), `task` (`name`, `state`, `explain`, `compare`, …), `answer_type` (`text` \| `drawing` \| `table` \| `graph` \| `calculation`; only `text` is marked), `scheme_kind` (`exact` \| `sample` \| `any_relevant` \| `f_plus_p`), `rule_type` (`any_n` \| `all`) with `rule_n`, `notes` (JSON: examiner accept/reject notes, see below), `extraction_warnings` (JSON), `topic_id` | Belongs to `questions` and `topics`; has many `scheme_points`, `answers` |
-| `scheme_points` | `id`, `sub_question_id`, `code` (P1, F1, D1…), `position`, `text`, `alternatives` (JSON), `mandatory_terms` (JSON), `pair` (F + P: set only on an explanation point, to the code of the fact it explains, e.g. P1 → `F1`; fact points have none), `hint` and `explanation` (prepared at ingestion) | Belongs to `sub_questions`; has many `scheme_point_pages`, `point_verdicts`, `accepted_wordings` |
+| `scheme_points` | `id`, `sub_question_id`, `code` (P1, F1, D1…), `position`, `text`, `alternatives` (JSON), `mandatory_terms` (JSON), `pair` (F + P: set only on an explanation point, to the code of the fact it explains, e.g. P1 → `F1`; fact points have none), `hint` (optional; loaded from the content pack if present, but no pipeline step generates hints yet, see [Feedback](#feedback-hints-reveal-and-explanations)), `explanation` (generated offline by `scripts/textbook` step 08 and loaded from the content pack) | Belongs to `sub_questions`; has many `scheme_point_pages`, `point_verdicts`, `accepted_wordings` |
 | `topics` | `id`, `form`, `chapter`, `chapter_title`, `section_code`, `title` (from the DSKP syllabus list); unique per form and section | Has many `sub_questions`, `textbook_chunks` |
 | `textbook_pages` | `id`, `form`, `printed_page` (the source of truth for citations), `pdf_page`, `image_path`; unique per form and printed page | Per form |
-| `textbook_chunks` | `id`, `topic_id`, `form`, `chapter`, `section_code`, `type` (`text` \| `figure` \| `table`), `content` (with a context header), printed `page_start` and `page_end`, `learning_standards` (JSON), `embedding` (float32 vector) | Belongs to `topics`; linked via `scheme_point_pages` |
+| `textbook_chunks` | `id`, `topic_id`, `form`, `chapter`, `section_code`, `type` (`text` \| `figure` \| `table`), `content` (with a context header), printed `page_start` and `page_end`, `learning_standards` (JSON), `embedding` (float32 vector; null after `load_content` until the backend fills it) | Belongs to `topics`; linked via `scheme_point_pages` |
 | `scheme_point_pages` | `id`, `scheme_point_id`, `chunk_id`, `printed_page`, `rank` (precomputed at ingestion) | Joins `scheme_points` and `textbook_chunks` |
 | `attempts` | `id`, `student_id`, `paper_id`, `status` (`active` \| `closed`; "Start fresh" closes the active one), `created_at`, `closed_at`. **One active attempt per student and paper** is enforced by the database: a generated column `active_key` (1 when active, otherwise NULL) with a unique key on (`student_id`, `paper_id`, `active_key`), so two simultaneous "Start fresh" requests cannot both succeed | Belongs to `users` and `papers`; has many `answers` |
-| `answers` | `id`, `attempt_id`, `sub_question_id`, `version` (1, 2, …), `body`, `marks_awarded` (computed by code), `marking_status` (`draft` \| `queued` \| `marking` \| `marked` \| `failed`; `failed` = "couldn't be marked"), `created_at`, `updated_at`, `marked_at` | Belongs to `attempts`, `sub_questions`; has many `point_verdicts` |
-| `point_verdicts` | `id`, `answer_id`, `scheme_point_id`, `verdict` (`hit` \| `close` \| `miss`), `issue`, `quote`, `quote_found`, `intended_term`, `awarded` (decided by code), `note` (e.g. the lenient F + P note), `reason`, `model`, `prompt_version`. Never changed by a teacher: an award lives on the review request | Belongs to `answers`, `scheme_points`; at most one `review_requests` |
+| `answers` | `id`, `attempt_id`, `sub_question_id`, `version` (1, 2, …), `body`, `marks_awarded` (computed by code), `marking_status` (`draft` \| `queued` \| `marking` \| `marked` \| `failed`; `failed` = "couldn't be marked"), `marking_key` (the marking-cache key of the stored result, see [Caching](#caching)), `created_at`, `updated_at`, `marked_at`; unique per (`attempt_id`, `sub_question_id`, `version`) | Belongs to `attempts`, `sub_questions`; has many `point_verdicts` |
+| `point_verdicts` | `id`, `answer_id`, `scheme_point_id`, `verdict` (`hit` \| `close` \| `miss`), `issue`, `quote`, `quote_found`, `intended_term`, `awarded` (decided by code), `note` (e.g. the lenient F + P note), `reason`, `model`, `prompt_version`, `created_at`; unique per (`answer_id`, `scheme_point_id`). Never changed by a teacher: an award lives on the review request | Belongs to `answers`, `scheme_points`; at most one `review_requests` |
 | `review_requests` | `id`, `point_verdict_id` (unique), `student_id`, `teacher_id` (deciding teacher), `reason`, `status` (`waiting` \| `kept` \| `awarded`), `teacher_comment`, `created_at`, `decided_at` | Belongs to `point_verdicts`, `users` |
 | `accepted_wordings` | `id`, `scheme_point_id`, `wording` (at most 500 characters), `status` (`pending` \| `approved` \| `rejected`), `suggested_by`, `review_request_id`, `decided_by`, `created_at`, `decided_at` | Belongs to `scheme_points` |
 | `jobs` | `id`, `type` (`mark_answer` \| `extract_paper` \| `embed_textbook`), `payload` (JSON), `status` (`queued` → `running` → `done` \| `failed`), `priority`, `progress`, `attempts`, `max_attempts`, `locked_by`, `locked_until`, `error`, `created_at`, `started_at`, `finished_at` | References its target through `payload` |
 | `extraction_runs` | `id`, `paper_id`, `kind` (`question` \| `scheme`), `question_number` (1–8), `pages` (JSON: the pages sent), `status` (`done` \| `not_found` \| `failed`), `result` (JSON: the validated model output as returned, including each point's `printed_text`), `model`, `error`, `created_at`, `updated_at`; unique per paper, kind and question. A row whose `pages` still match the page map is reused, so a re-run makes only missing, failed or changed requests | Belongs to `papers` |
 | `ask_messages` | `id`, `student_id`, `sub_question_id`, `question`, `question_hash` (cache lookup with `sub_question_id`), `response` (JSON: `covered`, `sentences`), `covered`, `model`, `created_at` | Belongs to `sub_questions`, student |
-| `llm_calls` | `id`, `purpose`, `model`, `user_id` (for the per-student daily limit), `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms`, `status` (`ok` \| `error` \| `timeout` \| `invalid_output`), `error` (never student text), `created_at` | — |
+| `llm_calls` | `id`, `purpose`, `model`, `user_id` (the student, when there is one), `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms`, `status` (`ok` \| `error` \| `timeout` \| `invalid_output`), `error` (never student text), `created_at` | — |
 
 - **Rewrites** create a new `answers` row (`version` n + 1); earlier versions
   are kept. An answer stays editable until it is marked.
@@ -201,12 +233,10 @@ erDiagram
   `point_id` is the code of the scheme point the note applies to, or `null`
   when it applies to the whole sub-question. Scheme points have no notes
   column of their own.
-- **Scheme version** (part of the marking cache key) is not stored: it is
-  computed when marking, as SHA-256 of a canonical JSON (sorted keys) of
-  everything that affects marking: the points (text, alternatives,
-  mandatory terms, pair), the notes, `scheme_kind`, the rule, and the
-  **approved accepted wordings**. Any edit, or a newly approved wording,
-  changes the hash, so old cached verdicts are never reused.
+- **No stored scheme version.** The marking cache key includes the rendered
+  prompt itself (scheme, notes, approved accepted wordings, passages), so any
+  edit or newly approved wording changes the key and old cached verdicts are
+  never reused (see [Caching](#caching)).
 
 ### Trial-paper format
 
