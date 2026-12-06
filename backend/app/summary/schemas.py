@@ -1,6 +1,8 @@
-"""Practice summary: scheme points by topic, first try vs. after feedback."""
+"""Practice summary: scheme points by chapter, first try vs. after feedback."""
 
 from typing import Literal
+
+from pydantic import Field
 
 from app.core.schemas import ApiModel, TextbookPageRef, TopicOut
 
@@ -16,7 +18,9 @@ class IssueCount(ApiModel):
 
 
 class TopicResult(ApiModel):
-    topic: TopicOut
+    # A chapter, not a DSKP section: section_code is the chapter number and title its chapter title.
+    topic: TopicOut = Field(description="The chapter (summary groups by chapter): section_code is the "
+                                        "chapter number and title is the chapter title.")
     first_try: PointCount  # the first marked version of each answer (teacher awards included)
     after_feedback: PointCount | None  # the latest marked versions; None if nothing was rewritten
     paper_count: int

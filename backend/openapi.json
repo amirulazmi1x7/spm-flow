@@ -1506,6 +1506,7 @@
           "summary"
         ],
         "summary": "Get Attempt Summary",
+        "description": "One attempt's summary. 404 if the attempt isn't the student's.",
         "operationId": "get_attempt_summary",
         "parameters": [
           {
@@ -1578,7 +1579,7 @@
           "summary"
         ],
         "summary": "Get My Summary",
-        "description": "Topic results across all my attempts.",
+        "description": "Chapter results across all my attempts.",
         "operationId": "get_my_summary",
         "responses": {
           "200": {
@@ -4498,7 +4499,8 @@
       "TopicResult": {
         "properties": {
           "topic": {
-            "$ref": "#/components/schemas/TopicOut"
+            "$ref": "#/components/schemas/TopicOut",
+            "description": "The chapter (summary groups by chapter): section_code is the chapter number and title is the chapter title."
           },
           "first_try": {
             "$ref": "#/components/schemas/PointCount"

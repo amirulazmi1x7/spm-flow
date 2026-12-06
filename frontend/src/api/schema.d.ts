@@ -98,6 +98,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Users
+         * @description Accounts, oldest first. `pending=true` lists only teachers waiting for approval.
+         */
+        get: operations["list_users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Teacher
+         * @description Approve a teacher account. Approving an approved teacher changes nothing.
+         *     409 `not_a_teacher` for students and admins.
+         */
+        post: operations["approve_teacher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/papers": {
         parameters: {
             query?: never;
@@ -364,7 +405,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Attempt Summary */
+        /**
+         * Get Attempt Summary
+         * @description One attempt's summary. 404 if the attempt isn't the student's.
+         */
         get: operations["get_attempt_summary"];
         put?: never;
         post?: never;
@@ -383,7 +427,7 @@ export interface paths {
         };
         /**
          * Get My Summary
-         * @description Topic results across all my attempts.
+         * @description Chapter results across all my attempts.
          */
         get: operations["get_my_summary"];
         put?: never;
@@ -496,6 +540,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/accepted-wordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Accepted Wordings
+         * @description Wordings teachers suggested, with their scheme point. Pending ones (the default) oldest first;
+         *     approved or rejected ones newest first. `wording` is the exact text: show it as plain text.
+         */
+        get: operations["list_accepted_wordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accepted-wordings/{wording_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Accepted Wording
+         * @description Approve or reject a pending wording. Only approved wordings are used in marking.
+         *     409 `already_decided` if it is not pending.
+         */
+        post: operations["decide_accepted_wording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sub-questions/{sub_question_id}/ask": {
         parameters: {
             query?: never;
@@ -507,7 +593,11 @@ export interface paths {
         put?: never;
         /**
          * Ask About Question
-         * @description Answer from the textbook only. 429 `rate_limited` or `daily_limit_reached` when over a limit.
+         * @description Answer from the textbook only, each sentence citing a passage whose quote was checked.
+         *
+         *     `covered: false` with `message` and `pages` when the textbook doesn't cover it or the question
+         *     is off-topic. 404 if the paper isn't published; 429 `rate_limited` or `daily_limit_reached`
+         *     when over a limit; 503 `unavailable` when the model fails.
          */
         post: operations["ask_about_question"];
         delete?: never;
@@ -523,7 +613,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Study Pages */
+        /**
+         * Get Study Pages
+         * @description Textbook pages to read before answering, best first. 404 if the paper isn't published.
+         */
         get: operations["get_study_pages"];
         put?: never;
         post?: never;
@@ -537,6 +630,56 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AcceptedWordingOut
+         * @description A wording a teacher suggested. `wording` is the exact stored text: it starts as student text,
+         *     so the admin sees it unchanged before approving (render it as plain text).
+         */
+        AcceptedWordingOut: {
+            /** Id */
+            id: number;
+            /** Wording */
+            wording: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            point: components["schemas"]["WordingPoint"];
+            /** Suggested By Email */
+            suggested_by_email: string | null;
+            /** Review Request Id */
+            review_request_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+        };
+        /**
+         * AdminUserOut
+         * @description One account as the admin sees it (no password hash, no sessions).
+         */
+        AdminUserOut: {
+            /** Id */
+            id: number;
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "student" | "teacher" | "admin";
+            /** Approved */
+            approved: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * AnswerOut
          * @description The latest version of one sub-question's answer.
@@ -627,6 +770,8 @@ export interface components {
             sentences: components["schemas"]["AskSentence"][];
             /** Message */
             message: string | null;
+            /** Pages */
+            pages: components["schemas"]["TextbookPageRef"][];
         };
         /**
          * AskSentence
@@ -1135,12 +1280,12 @@ export interface components {
         };
         /**
          * StudyPages
-         * @description The textbook pages for a sub-question's topic: no scheme, no model call.
+         * @description The textbook pages for a sub-question, best first (at most 8): no scheme, no model call.
          */
         StudyPages: {
             /** Sub Question Id */
             sub_question_id: number;
-            topic: components["schemas"]["TopicOut"];
+            topic: components["schemas"]["TopicOut"] | null;
             /** Pages */
             pages: components["schemas"]["TextbookPageRef"][];
         };
@@ -1236,6 +1381,7 @@ export interface components {
         };
         /** TopicResult */
         TopicResult: {
+            /** @description The chapter (summary groups by chapter): section_code is the chapter number and title is the chapter title. */
             topic: components["schemas"]["TopicOut"];
             first_try: components["schemas"]["PointCount"];
             after_feedback: components["schemas"]["PointCount"] | null;
@@ -1261,6 +1407,33 @@ export interface components {
             role: "student" | "teacher" | "admin";
             /** Approved */
             approved: boolean;
+        };
+        /** WordingDecisionRequest */
+        WordingDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+        };
+        /**
+         * WordingPoint
+         * @description The scheme point a wording was suggested for, enough for the admin to judge it.
+         */
+        WordingPoint: {
+            /** Scheme Point Id */
+            scheme_point_id: number;
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            paper: components["schemas"]["PaperRef"];
+            /** Question Number */
+            question_number: number;
+            /** Sub Question Label */
+            sub_question_label: string;
+            /** Sub Question Prompt */
+            sub_question_prompt: string;
         };
         /** WordingToPractise */
         WordingToPractise: {
@@ -1488,6 +1661,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_users: {
+        parameters: {
+            query?: {
+                role?: ("student" | "teacher" | "admin") | null;
+                pending?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approve_teacher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
                 };
             };
             /** @description Not signed in */
@@ -2716,6 +3006,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_accepted_wordings: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedWordingOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decide_accepted_wording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wording_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordingDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedWordingOut"];
                 };
             };
             /** @description Not signed in */

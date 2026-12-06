@@ -236,3 +236,12 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* Practice summary: one column, top to bottom */
+.summary > .card, .summary > .warnbox { margin-bottom: 16px; }
+.summary-table td { vertical-align: middle; }
+.summary .bar { margin-bottom: 4px; max-width: 260px; }
+.bar.ok > i { background: var(--hit); }
+.summary .bar.warn > i { background: #e0b400; }
+.focus-list { padding-left: 18px; margin: 0; }
+.focus-list li + li { margin-top: 6px; }
