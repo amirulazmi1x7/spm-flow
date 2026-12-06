@@ -25,7 +25,9 @@ saves repeated inputs.
 
 ## Behaviour
 
-Both settings live in `core/config.py`. "Day" is the last 24 hours, as for Ask.
+Both settings live in `core/config.py` and are passed to the backend and both workers by
+`docker-compose.yml` (`x-backend-env`, same defaults), so the VM's `.env` can change them;
+`tests/test_config.py` fails if a setting is missing there. "Day" is the last 24 hours, as for Ask.
 
 **Mark** (`request_marking`), checked only when a new job would be created, after the attempt row
 is locked:
