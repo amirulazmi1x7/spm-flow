@@ -165,11 +165,21 @@ def test_daily_limit_counts_older_asks(seeded, asker):
 
 def test_site_wide_cost_cap(seeded, asker):
     with seeded() as db:
-        db.add(LlmCall(purpose="marking", model="fake", cost_usd=limits.SITE_DAILY_COST_USD, status="ok"))
+        ceiling = get_settings().site_daily_cost_usd
+        db.add(LlmCall(purpose="marking", model="fake", cost_usd=ceiling, status="ok"))
         db.commit()
     response = asker(FakeGateway({"covered": False, "sentences": []}))()
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "daily_limit_reached"
+
+
+def test_spend_just_under_the_shared_ceiling_still_asks(seeded, asker):
+    """Ask uses the site setting marking uses, not a cap of its own."""
+    with seeded() as db:
+        under = get_settings().site_daily_cost_usd - Decimal("0.01")
+        db.add(LlmCall(purpose="marking", model="fake", cost_usd=under, status="ok"))
+        db.commit()
+    assert asker(FakeGateway({"covered": False, "sentences": []}))().status_code == 200
 
 
 def test_model_failure_is_503_and_still_counts(seeded, asker):
