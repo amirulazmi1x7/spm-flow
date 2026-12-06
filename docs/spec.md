@@ -269,6 +269,12 @@ scheme_points`. `topic` and `notes` belong to each sub-question. Example
 All paths start with `/api`. "Owner" means the backend also checks that the
 record belongs to the signed-in user, and returns 404 otherwise.
 
+This table lists the **implemented** endpoints: each is registered on `main`
+(as of `8a5837e`, Dec 6) and appears in `backend/openapi.json`. "Implemented"
+means the route and its backend tests exist; it does not mean a screen on
+`main` uses it or that it has been checked on the VM. That evidence is in
+[the integration checklist](integration-checklist.md).
+
 | Method | Path | What it does | Who can call it (role) |
 |---|---|---|---|
 | GET | `/health` | Health check | Public |
@@ -287,7 +293,7 @@ record belongs to the signed-in user, and returns 404 otherwise.
 | POST | `/attempts/{id}/sub-questions/{sid}/mark` | Mark one sub-question (creates a job; 202 with job id) | Student (owner) |
 | POST | `/attempts/{id}/mark-written` | Mark every answered, unmarked sub-question (one job each) | Student (owner) |
 | GET | `/attempts/{id}/status` | Marking status, for polling | Student (owner) |
-| GET | `/answers/{answer_id}/result` | Verdicts, quotes, hints, textbook pages | Student (owner); teacher if under review |
+| GET | `/answers/{answer_id}/result` | Verdicts, quotes, hints, textbook pages | Student (owner); teacher (approved) when one of the answer's verdicts has a review request |
 | GET | `/verdicts/{verdict_id}/scheme-point` | Reveal the full scheme point after the hint | Student (owner) |
 | GET | `/verdicts/{verdict_id}/explanation` | Explanation and textbook pages for a point (no model call) | Student (owner) |
 | GET | `/sub-questions/{id}/study-pages` | "Study this topic first": textbook pages for the topic (no scheme, no AI) | Student |
@@ -319,10 +325,14 @@ record belongs to the signed-in user, and returns 404 otherwise.
 | POST | `/admin/accepted-wordings/{id}/decision` | Approve or reject a wording | Admin |
 | GET | `/admin/users` | Accounts, filter pending teachers | Admin |
 | POST | `/admin/users/{id}/approve` | Approve a teacher account | Admin |
-| GET | `/admin/jobs` | Job list and failures | Admin |
 
-49 endpoints. **Open:** which endpoints the team will not build; they are
-removed from this table before the final version.
+48 endpoints.
+
+**Not in this submission:**
+
+| Planned endpoint | Status | Owner |
+|---|---|---|
+| GET `/admin/jobs` (job list and failures) | Outside this submission's scope (agreed Dec 6, feature freeze). Paper-level job progress, errors and the budget pause stay available in `GET /admin/papers` and `GET /admin/papers/{id}`; marking failures show on the student's sub-question | Khayyum (decision); Amirul (navigation handoff) |
 
 ## Screens
 
@@ -594,7 +604,7 @@ The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
 | Screens in the main workflow | 6 | 6 (17 screens in total) | Screens table |
 | User roles | 3 | 3 (student, teacher, admin) | Roles section |
 | Tables or collections | 7 | 20 | Data model table |
-| Working API endpoints | 18 | 43 planned (**Open:** trimmed to what is built) | API table |
+| Working API endpoints | 18 | 48 implemented in the backend; the screens on `main` use the auth and student endpoints only (teacher and admin screens pending) | API table; [integration checklist](integration-checklist.md) |
 
 ## Open items
 
