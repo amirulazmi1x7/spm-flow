@@ -145,6 +145,7 @@ def upload_paper(db: Session, *, user_id: int, source: str, year: int, paper_cod
         raise Unprocessable("The source must be a place or school name with letters, e.g. \"Johor\".",
                             code="invalid_source")
     _refuse_duplicate(db, source, year, paper_code)  # before the slow part
+    db.rollback()  # no transaction held open while the files are checked (up to 45 s)
     checked = check_and_preview({"question": question, "scheme": scheme})
     final: Path | None = None
     try:

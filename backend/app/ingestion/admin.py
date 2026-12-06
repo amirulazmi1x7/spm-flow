@@ -88,7 +88,8 @@ def paper_out(db: Session, paper: Paper) -> dict:
         "job": None if job is None else {
             "id": job.id, "status": job.status, "progress": job.progress, "attempts": job.attempts,
             "max_attempts": job.max_attempts, "error": job.error,
-            "paused_for_budget": job.status == "failed" and job.error == "GiveUp: daily_cap"},
+            "paused_for_budget": (paper.status == "failed" and job.status == "failed"
+                                  and job.error == "GiveUp: daily_cap")},
     }
 
 

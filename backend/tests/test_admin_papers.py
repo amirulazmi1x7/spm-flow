@@ -182,6 +182,69 @@ def test_only_admins_reach_the_admin_paper_routes(sign_in):
     assert sign_in("student@demo.test").get(f"/api/papers/{paper_id}").status_code == 404  # not published
 
 
+def test_a_full_size_page_is_rendered_on_request_and_kept(sign_in, seeded):
+    admin = sign_in(ADMIN)
+    paper_id = upload(admin).json()["id"]
+    full = admin.get(f"/api/admin/papers/{paper_id}/pages/question/5?size=full")
+    assert full.status_code == 200 and full.content == b"\x89PNG full"
+    best_so_far = admin.get(f"/api/admin/papers/{paper_id}/pages/question/5")
+    assert best_so_far.content == b"\x89PNG full"
+    assert admin.get(f"/api/admin/papers/{paper_id}/pages/question/6").content == b"\x89PNG preview"
+    with seeded() as db:
+        row = db.scalar(select(PaperPage).where(PaperPage.paper_id == paper_id, PaperPage.kind == "question",
+                                                PaperPage.page_no == 5))
+        assert row.image_path == files.paper_full_page_path(paper_id, "question", 5)
+    assert admin.get(f"/api/admin/papers/{paper_id}/pages/question/21?size=full").status_code == 404
+
+
+def test_a_failed_full_size_render_keeps_the_preview(sign_in, seeded, monkeypatch):
+    admin = sign_in(ADMIN)
+    paper_id = upload(admin).json()["id"]
+
+    def broken(source, page_no, target, timeout):
+        raise pdf.PdfProblem("render_failed")
+
+    monkeypatch.setattr(pdf, "render_page", broken)
+    failed = admin.get(f"/api/admin/papers/{paper_id}/pages/scheme/2?size=full")
+    assert (failed.status_code, failed.json()["error"]["code"]) == (503, "render_failed")
+    assert admin.get(f"/api/admin/papers/{paper_id}/pages/scheme/2").content == b"\x89PNG preview"
+
+
+def test_full_size_renders_are_limited_and_built_in_papers_keep_their_images(sign_in, seeded, monkeypatch):
+    from app.ingestion import admin as service
+
+    admin = sign_in(ADMIN)
+    with seeded() as db:  # the demo seed's paper has page images but no uploaded PDF
+        built_in = db.scalar(select(PaperPage).where(PaperPage.kind == "question"))
+    response = admin.get(f"/api/admin/papers/{built_in.paper_id}/pages/question/{built_in.page_no}?size=full")
+    assert response.status_code == 200
+
+    class Busy:
+        def acquire(self, timeout):
+            return False
+
+    monkeypatch.setattr(service, "_renders", Busy())
+    paper_id = upload(admin).json()["id"]
+    busy = admin.get(f"/api/admin/papers/{paper_id}/pages/question/1?size=full")
+    assert (busy.status_code, busy.json()["error"]["code"]) == (503, "busy")
+
+
+def test_only_a_paper_still_failed_shows_the_budget_pause(sign_in, seeded):
+    admin = sign_in(ADMIN)
+    paper_id = uploaded_and_mapped(admin)
+    with seeded() as db:
+        db.add(Job(type="extract_paper", payload={"paper_id": paper_id}, status="failed",
+                   error="GiveUp: daily_cap"))
+        db.get_one(Paper, paper_id).status = "failed"
+        db.commit()
+    assert admin.get(f"/api/admin/papers/{paper_id}").json()["job"]["paused_for_budget"] is True
+    replaced = admin.put(f"/api/admin/papers/{paper_id}/files",
+                         files={"question_pdf": ("q.pdf", fake_pdf_bytes(20)),
+                                "scheme_pdf": ("s.pdf", fake_pdf_bytes(12))})
+    assert replaced.json()["status"] == "needs_pages"
+    assert replaced.json()["job"]["paused_for_budget"] is False
+
+
 # --- page map and Start ----------------------------------------------------------------------------
 
 def test_an_incomplete_map_is_saved_but_start_needs_every_row(sign_in):
