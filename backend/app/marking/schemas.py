@@ -6,7 +6,8 @@ a missing or repeated point, a verdict / issue / quote / intended-term combinati
 and a hit or close whose quote is not in the answer. The gateway runs this validation, so any of
 these failures is `invalid_output` and gets the gateway's single retry (docs/plans/real-marking.md).
 
-Error messages name codes and fields only, never the student's words.
+Error messages name codes and fields only, never the student's words. A validation change that can
+change a stored verdict needs marking/cache.MARKING_LOGIC_VERSION bumped.
 """
 
 from collections import Counter
