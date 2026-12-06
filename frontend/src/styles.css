@@ -214,3 +214,25 @@ label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px;
   .practice .pane.paper { max-height: 60vh; }
 }
 table.list td .pill, table.list td .btn { white-space: nowrap; }
+
+/* Results screen */
+.results-grid { grid-template-columns: 220px 1fr; align-items: start; }
+.results-nav tr.on { background: var(--brand-soft); }
+.sub-q h3 { font-size: 15px; margin: 0 0 8px; font-weight: 600; white-space: pre-line; }
+.sub-q .point .scheme { margin-top: 4px; }
+.sub-q .your-answer { margin-top: 10px; }
+.sub-q .your-answer p { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 8px 12px; margin: 6px 0 0; }
+.sub-q .rewrite { margin-top: 10px; background: var(--bg); }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); cursor: pointer; text-align: left; }
+.linkish:hover { text-decoration: underline; }
+.nowrap { white-space: nowrap; }
+@media (max-width: 720px) { .results-grid { grid-template-columns: 1fr; } }
+/* Scheme points: the border colour is the verdict (green correct, yellow close, red wrong). */
+.sub-q .point { border: 2px solid var(--line); border-left-width: 6px; }
+.sub-q .point.hit { border-color: var(--hit); background: #fff; }
+.sub-q .point.close { border-color: #e0b400; background: #fffdf3; }
+.sub-q .point.miss { border-color: var(--miss); background: #fffafa; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
