@@ -1,4 +1,6 @@
-"""The marking prompt: system instruction (prompts/v1.md) and the user message for one sub-question.
+"""The marking prompt: the user message for one sub-question.
+
+The system instruction is a versioned file (prompts/vN.md) chosen by marking/config.py.
 
 Instructions live only in the system instruction and in the last line of the message. The student
 answer, accepted wordings and textbook passages are untrusted: each is cut to its limit first and
@@ -9,12 +11,8 @@ No student name, ID or school is ever part of the context.
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from app.llm.text import wrap_untrusted
-
-PROMPT_VERSION = "marking-v1"
-SYSTEM_INSTRUCTION = (Path(__file__).parent / "prompts" / "v1.md").read_text(encoding="utf-8")
 
 ANSWER_LIMIT = 3000  # the API's limit on an answer (practice/schemas.ANSWER_MAX_LENGTH)
 WORDING_LIMIT = 500  # models/reviews.WORDING_MAX_LENGTH

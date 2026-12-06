@@ -6,7 +6,8 @@ model.
 
 The key is a SHA-256 of everything that can change a stored verdict: the prompt the model saw
 (question, scheme, notes, approved accepted wordings, textbook passages: `build_prompt(context)`),
-the system instruction and prompt version, the provider and model, the scoring settings, the
+the marking configuration (prompt version, system instruction, thinking level: marking/config.py),
+the provider and model, the scoring settings, the
 marking logic version, the sub-question and the exact answer text (case and symbols kept). The
 cached result is the source answer's `point_verdicts`; only those AI decisions are copied.
 """
@@ -18,7 +19,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.marking.build_prompt import PROMPT_VERSION, SYSTEM_INSTRUCTION, MarkingContext, build_prompt
+from app.marking.build_prompt import MarkingContext, build_prompt
+from app.marking.config import MarkingConfig
 from app.marking.rules import FP_PAIRING_STRICT, count_marks
 from app.marking.service import MarkingResult, PointMark
 from app.models import Answer, PointVerdict, SchemePoint
@@ -40,16 +42,17 @@ def selected_model(settings: Settings) -> str:
     return "mock" if settings.model_provider == "mock" else settings.llm_marking_model
 
 
-def marking_key(context: MarkingContext, *, sub_question_id: int, answer_text: str, provider: str,
-                model: str) -> str:
-    """The cache key of marking `answer_text` with exactly this context, provider and model."""
+def marking_key(context: MarkingContext, config: MarkingConfig, *, sub_question_id: int, answer_text: str,
+                provider: str, model: str) -> str:
+    """The cache key of marking `answer_text` with exactly this context, configuration, provider and model."""
     fields = {
         "logic": MARKING_LOGIC_VERSION,
         "scoring": scoring_settings(),
         "provider": provider,
         "model": model,
-        "prompt_version": PROMPT_VERSION,
-        "system": SYSTEM_INSTRUCTION,
+        "prompt_version": config.prompt_version,
+        "system": config.system_instruction,
+        "thinking": config.thinking,
         "prompt": build_prompt(context),
         "sub_question_id": sub_question_id,
         "answer": answer_text,

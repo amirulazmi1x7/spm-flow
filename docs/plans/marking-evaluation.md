@@ -284,8 +284,8 @@ Local commits on `marking-evaluation` (from `origin/main` c93b9d5), in order:
    `marking/build_prompt.py`: drop `PROMPT_VERSION` / `SYSTEM_INSTRUCTION`.
    `marking/service.py`: `mark_sub_question(..., config: MarkingConfig | None = None)`; default
    `marking_config(gateway.settings)`; sends `config.system_instruction` and
-   `thinking_level=config.thinking`; `MarkingResult` gains `thinking: str | None` and reports
-   `config.prompt_version`. `marking/cache.py`: `marking_key(context, config, *, …)` with the
+   `thinking_level=config.thinking`; `MarkingResult` reports `config.prompt_version` (its type is
+   unchanged: the runner records the thinking level from the config it built). `marking/cache.py`: `marking_key(context, config, *, …)` with the
    three config fields. `marking/handler.py`: one `config = marking_config(settings)` per job for
    the key and the marker. `docker-compose.yml`, `.env.template`. Tests: the worker and a direct
    call send the same system instruction and thinking level for the same settings; a `marking-v2`

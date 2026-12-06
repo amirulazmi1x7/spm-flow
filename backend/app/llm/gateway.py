@@ -16,15 +16,12 @@ from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings, ThinkingLevel, get_settings
 from app.core.db import get_sessionmaker
 from app.models import LlmCall
 
 Purpose = Literal["marking", "ask", "explanation", "extraction_paper", "extraction_textbook"]
 CallStatus = Literal["ok", "error", "timeout", "invalid_output"]
-# Gemini 3.x thinking levels (docs/plans/marking-evaluation.md). Thinking can't be turned fully off
-# on these models; `minimal` is the lowest level. `thinking_budget` is deprecated there: never sent.
-ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 
 # Per-request timeout. A full scanned page at high resolution takes far longer
 # than marking one short answer.
