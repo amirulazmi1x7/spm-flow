@@ -21,9 +21,11 @@ choose a model (see "Not in this plan").
 ## Ownership and inputs
 
 - **Reece** owns evaluation: the labelled cases, the dev / held-out split, `eval/`,
-  `docs/evaluation.md` and the held-out run (docs/schedule.md). His branch `eval/cases`
-  (not merged as of Dec 6, 13:00) has the case format in `eval/README.md` and
-  `eval/validate_cases.py`. There is no runner yet; the one shared runner waits for his reply.
+  `docs/evaluation.md` and the held-out run (docs/schedule.md). His `eval/cases`
+  work (merged into `main` on Dec 6 as 3d05d0a) has the case format in `eval/README.md` and
+  `eval/validate_cases.py`; the case files themselves are still local to him. There is no runner
+  yet; the one shared runner waits for his reply. His validator reads `eval/cases.jsonl` (both
+  splits); the runner must take an explicit dev file and never read `cases.jsonl` or `test.jsonl`.
 - **Khayyum** owns `marking/`, `llm/`, `core/config.py` and `docker-compose.yml`, tunes on the
   **dev** cases only and never opens held-out cases (`cases.jsonl` holds both splits, so only
   `dev.jsonl` is ever handed over).
@@ -54,7 +56,9 @@ The model stays where it is today: `LLM_MARKING_MODEL`, with `mark_sub_question(
 existing override.
 
 **Validation.** `LLM_MARKING_PROMPT_VERSION` must match `marking-v<N>`; the file must exist, or
-`marking_config` raises `ValueError` naming the version. An empty `LLM_MARKING_THINKING` (as
+`marking_config` raises `ValueError` naming the version; a marking worker checks this at start-up
+(`jobs/worker.check_startup`), so a wrong version stops the worker instead of failing every job.
+An empty `LLM_MARKING_THINKING` (as
 docker-compose passes when unset) means unset; any other value outside the four levels is refused
 at start-up by `Settings`.
 
@@ -78,7 +82,9 @@ later; sending both is an error). Mock mode ignores it.
 
 A level the model does not support is not replaced by another: Vertex answers HTTP 400, which the
 gateway already logs as `vertex_http_400` and raises without retry. A run therefore records the
-thinking level **requested** and whether the API **accepted** the request (the call succeeded).
+thinking level **requested**, whether it was **sent** (never in mock mode), and per call whether
+the API **accepted** it (a model reply came back, valid or not: `ok` or `invalid_output`) or
+**refused** it (`vertex_http_400`); timeouts and server errors are neither.
 Neither tells us the reasoning the model actually did; the only related measurement is the output
 token count, which includes thought tokens (`thoughts_token_count` is already added to
 `output_tokens` in `llm_calls`).
@@ -114,12 +120,17 @@ itself (design notes §13). No model calls, no HTTP, no files written.
 
 - `resolve_refs(db, refs) → dict[ref, SchemeRef]` with `SchemeRef(sub_question_id, codes, pairs,
   marks)` for each known ref. Unknown refs are simply absent (the case check reports them).
-- `content_fingerprint(db, sub_question_ids) → str`: SHA-256 over, for each sub-question in ID
-  order, its ref and `build_prompt(load_context(db, id, ""))`. That text contains everything from
+- `content_fingerprint(db, schemes) → str`: SHA-256 over, for each ref in sorted order, the ref
+  and `build_prompt(load_context(db, id, ""))` (local IDs left out, so two databases loaded from
+  the same content agree). That text contains everything from
   the content that reaches the model: question, scheme points, notes, approved accepted wordings
   and textbook passages. Two runs with the same fingerprint marked against the same content.
 - `MarkingConfig.prompt_sha256`: SHA-256 of the system instruction actually sent.
 - `run_provenance(...)` builds the run header described under "Result contract".
+
+**Reading a case file** — `parse_jsonl(text) → (cases, errors)`: errors name line numbers only;
+a key repeated inside one object is an error (plain `json.loads` silently keeps the last one, so a
+mistyped label could replace another).
 
 **Case check against the loaded snapshot** — `check_cases(cases, schemes, *, allow_held_out=False)
 → list[str]`, run before any model call; any error stops the whole run. Messages name case IDs
@@ -185,8 +196,10 @@ Cases without award labels still count towards verdict agreement and the case co
 
 **Paired comparison** — `compare(a, b) → Comparison` between two runs on the same cases: over the
 points that are `ok` and award-labelled in both, the counts of right→right, right→wrong,
-wrong→right and wrong→wrong, the too-generous count in each run, the same for verdicts, and the
-case IDs left out because they failed in either run (with which run). It reports the differences
+wrong→right and wrong→wrong, the too-generous count in each run, the same for verdicts, how many
+points changed award or verdict at all, and the cases left out with the reason: not marked in
+both runs (with each run's status), scheme points differ, or human labels differ. A relabelled
+case is never counted as a model change. It reports the differences
 as counts; it does not apply a threshold or claim significance. Comparing a configuration with a
 repeat of itself gives the run-to-run variation the same way.
 
@@ -208,7 +221,8 @@ A failure: `{"id": "m020", "status": "model_failed", "error": "invalid_output", 
 
 Run header: run ID, mode (`mock` or `live`), commit and whether the tree had uncommitted changes,
 case-file name and SHA-256, the case IDs run, model, prompt version and `prompt_sha256`, thinking
-requested, API acceptance (calls that succeeded / calls made), temperature sent with the
+requested and whether it was sent, API acceptance (accepted / refused / calls, as defined
+above), temperature sent with the
 documented note for the model, endpoint kind (`global` or regional, never the project),
 `google-genai` version, `MARKING_LOGIC_VERSION`, `FP_PAIRING_STRICT`, content fingerprint and a
 one-line description of the content pack (e.g. "papers only, no textbook" for a wiring check),
@@ -231,11 +245,40 @@ expected 20–25):
 | C | Baseline: `marking-v1`, current model, thinking pinned to `minimal` | N |
 | C′ | The same configuration again (run-to-run variation) | N |
 | D | Read every disagreement; class: model, reviewed-content issue, human-label ambiguity, implementation bug | 0 |
-| E–F | One justified change as `marking-v2.md`, hypothesis written first; rerun the same cases | N (one more version at most: N) |
+| E–F | One justified change as `prompts/v2.md` (`marking-v2`), hypothesis written first; rerun the same cases | N (one more version at most: N) |
 | G | Flash vs Flash-Lite, same prompt, same pinned thinking level | N |
 | H | `minimal` vs `low` on the chosen model and prompt | N |
 
-About 6N + 3 calls (≈ 150 for N = 25); each call can make one retry, so at most twice that.
+About 5N + 3 calls, 6N + 3 with the extra prompt version (≈ 153 for N = 25); each call can make
+one retry, so at most twice that.
+
+**Cost estimate** (measured locally on Dec 6 from the 158 text sub-questions of the 5 pack papers,
+no model calls; tokens ≈ characters / 4, so treat it as an estimate):
+
+- Input per call: system prompt 2,979 characters + user message mean 1,451 (max 2,738) with a
+  300-character answer, papers only. Textbook passages add at most 6,000 characters on non-exact
+  schemes (63 % of sub-questions); the response schema adds a little. **≈ 2,400 tokens typical,
+  ≈ 3,300 high.**
+- Output per call: 2.89 points on average (max 10) at ≈ 75 tokens each, plus thinking tokens
+  (billed as output). Thinking is not measured yet: assumed ≤ 200 at `minimal`, ≤ 500 at `low`.
+  **≈ 420 tokens typical at minimal, ≈ 950 high.**
+- Per call at the gateway's list prices (global endpoint; regional adds 10 %): Flash-Lite minimal
+  ≈ $0.0018 (high $0.0034), Flash-Lite low ≈ $0.0025 (high $0.0041), Flash minimal ≈ $0.0074
+  (high $0.0135), Flash low ≈ $0.010 (high $0.016).
+
+| Step (N = 25) | Typical | High |
+|---|---|---|
+| B wiring pilot (3 × Flash-Lite) | $0.01 | $0.01 |
+| C, C′, E–F and one extra version (4 × 25 × Flash-Lite minimal) | $0.18 | $0.34 |
+| G (25 × Flash minimal) | $0.19 | $0.34 |
+| H (25 × the chosen model at low) | $0.06 (Flash-Lite) – $0.25 (Flash) | $0.41 |
+| **Total** | **≈ $0.45–0.65** | **≈ $1.10**; every call retried once: ≈ $2.20 |
+
+A proposed aggregate budget of **$3.00** covers the high case with every call retried, plus one
+repeated Flash run. Per-run `--max-cost`: $0.50 for a Flash-Lite run, $1.00 for a Flash run. The
+first live runs replace these estimates with logged tokens; if the logged cost per call is more
+than twice the estimate, stop and re-estimate before continuing. Reece's held-out runs are not
+in this budget.
 
 - **Retention rule:** keep a prompt change only if labelled award agreement improves and the
   too-generous count does not rise; show the paired counts and the C/C′ variation; call small or
@@ -245,7 +288,7 @@ About 6N + 3 calls (≈ 150 for N = 25); each call can make one retry, so at mos
 - **Two different limits.** The aggregate experiment budget (to be approved) covers all steps.
   Each run also has its own `--max-cost` stop. The stop is checked between cases, after a case's
   calls are logged, so a run can overshoot its limit by at most the case in progress: two
-  attempts of one call, a few cents at list price. The runner adds up each run's logged cost
+  attempts of one call, about $0.03 at most at list price (Flash, high estimate). The runner adds up each run's logged cost
   against the aggregate budget before starting the next.
 
 ## Alternatives considered
