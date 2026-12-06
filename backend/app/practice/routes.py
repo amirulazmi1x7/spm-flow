@@ -1,8 +1,9 @@
 """Attempts, answers, marking and results (HTTP only; the logic is in practice/service.py).
 
 Real: attempts, autosave, Mark, Mark all written, status and results; marking runs in the
-worker (marking/service.py, docs/plans/real-marking.md). Another student's record → 404.
-STUB (fixture data, Dec 3): the scheme-point reveal and the explanation.
+worker (marking/service.py, docs/plans/real-marking.md). The scheme-point reveal and the
+explanation read prepared content only (docs/plans/feedback-and-cache.md). Another student's
+record → 404.
 """
 
 from fastapi import APIRouter, Depends, status
@@ -24,7 +25,6 @@ from app.practice.schemas import (
     SchemePointReveal,
     StartAttemptRequest,
 )
-from app.stubs import fixture
 
 router = APIRouter(tags=["practice"])
 student = require_role("student")
@@ -87,12 +87,13 @@ def get_answer_result(answer_id: int, user: CurrentUser = Depends(require_role("
 
 
 @router.get("/verdicts/{verdict_id}/scheme-point", response_model=SchemePointReveal)
-def reveal_scheme_point(verdict_id: int, user: CurrentUser = Depends(student)):
+def reveal_scheme_point(verdict_id: int, user: CurrentUser = Depends(student), db: Session = Depends(get_db)):
     """The full scheme point, after the student has seen the hint."""
-    return fixture("scheme_point", verdict_id=verdict_id)
+    return service.reveal_scheme_point(db, user.id, verdict_id)
 
 
 @router.get("/verdicts/{verdict_id}/explanation", response_model=PointExplanation)
-def get_point_explanation(verdict_id: int, user: CurrentUser = Depends(student)):
+def get_point_explanation(verdict_id: int, user: CurrentUser = Depends(student),
+                          db: Session = Depends(get_db)):
     """The prepared explanation and textbook passages for a point (no model call)."""
-    return fixture("explanation", verdict_id=verdict_id)
+    return service.point_explanation(db, user.id, verdict_id)
