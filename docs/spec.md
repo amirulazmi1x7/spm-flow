@@ -12,9 +12,13 @@ actually built.
 **SPM Flow**: practice for SPM Biology Paper 2, Section A, marked point by
 point against the answer scheme and linked to the KSSM textbook.
 
-*First version (Nov 30), written from the team's design notes
-(`docs/design-notes.md`). Anything marked **Open** has not been decided
-yet; it is listed again under [Open items](#open-items).*
+*Updated Dec 6 to match `main` (`8a5837e`): "implemented" means the
+behaviour exists in the code on `main`; "pending" means planned work or
+verification that has not happened yet. Evidence and owners are in the
+[integration checklist](integration-checklist.md). First version Nov 30,
+written from the team's design notes (`docs/design-notes.md`, kept as
+history; this spec wins where they differ). Undecided items are under
+[Open items](#open-items).*
 
 ## Stack
 
@@ -368,27 +372,37 @@ means the route and its backend tests exist; it does not mean a screen on
 
 Mock-ups: open `docs/mockups/html/index.html`.
 
-| # | Screen | Role(s) | Mock-up | What the user does there |
-|---|---|---|---|---|
-| 1 | Sign in / Register | All | No mock-up yet | Signs in, or registers (always a student; "I am a teacher" creates a pending teacher). Lands on the role's home screen |
-| 2 | Paper library | Student | `docs/mockups/html/student-01-library.html` | Picks a published paper; "Continue …" card for an unfinished attempt; "Start fresh" |
-| 3 | Practice | Student | `docs/mockups/html/student-02-practice.html` | Question pages (with diagrams) on the left, one answer box per sub-question on the right; autosave; **Mark** per sub-question; **Mark all written answers**; "Study this topic first"; leave at any time |
-| 4 | Textbook viewer | Student | Inside `student-04-point.html`; standalone view: no mock-up yet | Reads the textbook page(s) for a topic or a scheme point, with the passage highlighted |
-| 5 | Results | Student | `docs/mockups/html/student-03-results.html` | Sees marks per sub-question and ✅ / ⚠️ / ❌ per scheme point; rewrites and marks again |
-| 6 | Point detail | Student | `docs/mockups/html/student-04-point.html` | Reads the explanation and textbook pages; reveals the full scheme point after the hint; asks a follow-up question ("Ask about this question") |
-| 7 | Request review / My review requests | Student | `docs/mockups/html/student-05-request.html` (list of requests: no mock-up yet) | Requests a teacher review of one point with a reason; sees decisions |
-| 8 | Practice summary | Student | `docs/mockups/html/student-06-summary.html` | Sees points by topic with evidence counts, first try vs. after feedback, suggested chapters, disclaimer |
-| 9 | Review queue | Teacher | `docs/mockups/html/teacher-01-queue.html` | Picks a review request (filter by status) |
-| 10 | Review a point | Teacher | `docs/mockups/html/teacher-02-review.html` | Keeps or awards the point with a comment; can suggest the wording as an accepted wording |
-| 11 | Papers | Admin | `docs/mockups/html/admin-01-papers.html` | Sees papers with status and progress ("5 of 8 questions extracted"); publishes or unpublishes |
-| 12 | Upload papers | Admin | Part of `admin-01-papers.html` (multi-row form: no mock-up yet) | One row per paper (source, year, question PDF, scheme PDF); duplicate warning. Each paper then goes to Assign pages |
-| 13 | Extraction check | Admin | `docs/mockups/html/admin-02-extraction.html` | One question at a time: its scans on the left; editable fields on the right, with each point's printed wording beside it; fixes fields (including the scheme kind), resolves warnings, re-extracts a question (after a confirmation that it may replace corrections to that question), publishes |
-| 14 | Accepted wordings | Admin | No mock-up yet | Approves or rejects wordings suggested by teachers |
-| 15 | Teacher approvals | Admin | No mock-up yet | Approves pending teacher accounts |
-| 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors |
-| 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted |
+Each planned screen is mapped to what is on `main` (as of `8a5837e`, Dec 6):
+**implemented** (its own route with a working screen), **embedded** (a view
+inside another screen), **placeholder route** (the route exists but shows a
+"coming soon" page with the mock-up link), or **planned, no route**.
 
-The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student).
+| # | Screen | Role(s) | Mock-up | What the user does there | On `main` |
+|---|---|---|---|---|---|
+| 1 | Sign in / Register | All | No mock-up yet | Signs in, or registers (always a student; "I am a teacher" creates a pending teacher). Lands on the role's home screen | Implemented: `/signin` (one screen, two modes); a pending teacher lands on `/pending` |
+| 2 | Paper library | Student | `docs/mockups/html/student-01-library.html` | Picks a published paper; "Continue …" card for an unfinished attempt; "Start fresh" | Implemented: `/student` |
+| 3 | Practice | Student | `docs/mockups/html/student-02-practice.html` | Question pages (with diagrams) on the left, one answer box per sub-question on the right; autosave; **Mark** per sub-question; **Mark all written answers**; leave at any time | Implemented: `/student/attempts/:attemptId` ("Study this topic first" is on Point detail instead) |
+| 4 | Textbook viewer | Student | Inside `student-04-point.html` | Reads the textbook page(s) for a topic or a scheme point, with the linked passages | Embedded: the textbook pane of Point detail (page image, passages listed beside it); Results and Summary link pages. No standalone route |
+| 5 | Results | Student | `docs/mockups/html/student-03-results.html` | Sees marks per sub-question and ✅ / ⚠️ / ❌ per scheme point; rewrites and marks again | Implemented: `/student/attempts/:attemptId/results` |
+| 6 | Point detail | Student | `docs/mockups/html/student-04-point.html` | Reads the explanation and textbook pages; reveals the full scheme point after the hint; "Study this topic first"; asks a follow-up question ("Ask about this question") | Implemented: `/student/answers/:answerId/points/:verdictId` |
+| 7 | Request review / My review requests | Student | `docs/mockups/html/student-05-request.html` (list of requests: no mock-up yet) | Requests a teacher review of one point with a reason; sees decisions | Placeholder routes: `/student/points/:verdictId/review`, `/student/reviews`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 8 | Practice summary | Student | `docs/mockups/html/student-06-summary.html` | Sees points by topic with evidence counts, first try vs. after feedback, suggested chapters, disclaimer | Implemented: `/student/progress` (all attempts), `/student/attempts/:attemptId/summary` |
+| 9 | Review queue | Teacher | `docs/mockups/html/teacher-01-queue.html` | Picks a review request (filter by status) | Placeholder route: `/teacher`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 10 | Review a point | Teacher | `docs/mockups/html/teacher-02-review.html` | Keeps or awards the point with a comment; can suggest the wording as an accepted wording | Placeholder route: `/teacher/reviews/:reviewId`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 11 | Papers | Admin | `docs/mockups/html/admin-01-papers.html` | Sees papers with status and progress ("5 of 8 questions extracted"); publishes or unpublishes | Placeholder route: `/admin`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 12 | Upload papers | Admin | Part of `admin-01-papers.html` (multi-row form: no mock-up yet) | One row per paper (source, year, question PDF, scheme PDF); duplicate warning. Each paper then goes to Assign pages | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 13 | Extraction check | Admin | `docs/mockups/html/admin-02-extraction.html` | One question at a time: its scans on the left; editable fields on the right, with each point's printed wording beside it; fixes fields (including the scheme kind), resolves warnings, re-extracts a question (after a confirmation that it may replace corrections to that question), publishes | Placeholder route: `/admin/papers/:paperId`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 14 | Accepted wordings | Admin | No mock-up yet | Approves or rejects wordings suggested by teachers | Placeholder route: `/admin/wordings`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 15 | Teacher approvals | Admin | No mock-up yet | Approves pending teacher accounts | Placeholder route: `/admin/teachers`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors | **Outside this submission's scope** (no endpoint; paper-level progress and errors are on Papers and Extraction check). A placeholder route `/admin/jobs` and its tab remain; Amirul to reconcile the navigation |
+| 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+
+On `main`: 6 implemented screens (1, 2, 3, 5, 6, 8), 1 embedded view (4),
+8 screens behind placeholder routes (7, 9, 10, 11, 13, 14, 15, 16), and 2
+planned screens without a route (12, 17).
+
+The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student); on `main`,
+all but screen 7 are implemented.
 
 **States each screen handles:**
 
@@ -804,7 +818,7 @@ claim that a criterion is met.
 | Measure | Floor for your team size | Your count | Where to see them |
 |---|---|---|---|
 | Team size | — | 4 | — |
-| Screens in the main workflow | 6 | 6 (17 screens in total) | Screens table |
+| Screens in the main workflow | 6 | 6 planned; 5 implemented on `main` (2, 3, 5, 6, 8); Request review (7) pending (Amirul) | Screens table |
 | User roles | 3 | 3 (student, teacher, admin) | Roles section |
 | Tables or collections | 7 | 20 | Data model table |
 | Working API endpoints | 18 | 48 implemented in the backend; the screens on `main` use the auth and student endpoints only (teacher and admin screens pending) | API table; [integration checklist](integration-checklist.md) |
@@ -823,17 +837,44 @@ Pending work and verification, with owners, is tracked in the
 
 ## Changes since the first version
 
-Leave this empty in the first version. In the final version, list what
-changed from your plan and why.
+Started Dec 6 from verified differences between the first version (Nov 30)
+and `main` (`8a5837e`), plus cuts agreed at the feature freeze. To be updated
+at the final review.
 
-<!--
-For the final version, differences between the proposal and this spec so far:
-- Embeddings: proposal said Vertex embeddings; now local bge-small-en-v1.5
-  (fastembed), compared with Vertex in the retrieval evaluation.
-- "Submit paper" / mark the whole paper became "Mark all written answers"
-  (answered, unmarked sub-questions only).
-- Spelling: proposal had a "spelling warning" (should have); now a misspelled
-  key term is never awarded (decided rule in code).
-- "Study this topic first" uses no AI; "Ask about this question" is kept.
-- VM: proposal mentioned e2-micro; now about 4 GB (e2-medium class).
--->
+**Cut (agreed):**
+
+- **Jobs and failures** (screen 16, `GET /admin/jobs`): outside this
+  submission's scope (Dec 6). Paper-level progress, errors and the budget
+  pause remain on the admin paper endpoints.
+- Turning a teacher decision into an evaluation case: not built.
+
+**Changed:**
+
+- **Embeddings:** local `bge-small-en-v1.5` (fastembed) instead of Vertex
+  embeddings; a Vertex comparison is not part of the retrieval evaluation on
+  `main`.
+- **"Submit paper"** became **Mark all written answers** (answered, unmarked
+  sub-questions only).
+- **Spelling:** the proposal's "spelling warning" became a rule in code: a
+  misspelled key term is never awarded.
+- **"Study this topic first"** uses no AI and sits on Point detail rather than
+  the Practice screen; the **textbook viewer** is a pane of Point detail, not
+  a separate screen. "Ask about this question" was kept.
+- **Hints:** no generation step; a miss shows a pointer to its related
+  textbook page. **Explanations** are generated offline (`scripts/textbook`
+  step 08) and loaded from the content pack.
+- **Marking cache key:** the rendered prompt and the full marking
+  configuration instead of a stored scheme-version hash.
+- **Limits:** rolling 24-hour windows; one site spending ceiling ($3.00) for
+  every model purpose, including extraction; a per-student marking allowance
+  (60) in addition to the Ask limits.
+- **The five built-in papers** were extracted with the batch script
+  (`backend/scripts/extract_section_a.py`) and corrected by hand against the
+  scans, not checked in the admin screen.
+- **VM:** the proposal mentioned e2-micro; the plan is now about 4 GB
+  (e2-medium class). Deployment status awaits Reece's confirmation.
+
+**Still pending (not cut):** the teacher, admin and review-request screens
+(Amirul); deployment, CI coverage, the evaluation runner, results and the
+threat model (Reece); the final content pack (Hazim); the final marking
+configuration (Khayyum). See the [integration checklist](integration-checklist.md).
