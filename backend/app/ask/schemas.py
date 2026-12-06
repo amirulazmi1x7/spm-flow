@@ -24,11 +24,14 @@ class AskResponse(ApiModel):
     covered: bool  # false: the textbook doesn't cover it; show `message` instead
     sentences: list[AskSentence]
     message: str | None  # e.g. "I couldn't find this in your textbook."
+    # Pages to show above the answer: the cited pages, or when nothing was found the pages of the
+    # closest passages. Empty for an off-topic question.
+    pages: list[TextbookPageRef]
 
 
 class StudyPages(ApiModel):
-    """The textbook pages for a sub-question's topic: no scheme, no model call."""
+    """The textbook pages for a sub-question, best first (at most 8): no scheme, no model call."""
 
     sub_question_id: int
-    topic: TopicOut
-    pages: list[TextbookPageRef]
+    topic: TopicOut | None  # null when the sub-question has no topic
+    pages: list[TextbookPageRef]  # empty when no page is known

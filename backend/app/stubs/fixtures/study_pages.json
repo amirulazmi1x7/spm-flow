@@ -1,9 +1,0 @@
-{
-  "sub_question_id": 23,
-  "topic": {"form": 4, "chapter": 7, "chapter_title": "Cellular Respiration",
-            "section_code": "7.3", "title": "Fermentation"},
-  "pages": [{"form": 4, "printed_page": 138}, {"form": 4, "printed_page": 139},
-            {"form": 4, "printed_page": 140}, {"form": 4, "printed_page": 141},
-            {"form": 4, "printed_page": 142}, {"form": 4, "printed_page": 143},
-            {"form": 4, "printed_page": 144}, {"form": 4, "printed_page": 145}]
-}

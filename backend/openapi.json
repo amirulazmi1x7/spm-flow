@@ -1862,7 +1862,7 @@
           "ask"
         ],
         "summary": "Ask About Question",
-        "description": "Answer from the textbook only. 429 `rate_limited` or `daily_limit_reached` when over a limit.",
+        "description": "Answer from the textbook only, each sentence citing a passage whose quote was checked.\n\n`covered: false` with `message` and `pages` when the textbook doesn't cover it or the question\nis off-topic. 404 if the paper isn't published; 429 `rate_limited` or `daily_limit_reached`\nwhen over a limit; 503 `unavailable` when the model fails.",
         "operationId": "ask_about_question",
         "parameters": [
           {
@@ -1945,6 +1945,7 @@
           "ask"
         ],
         "summary": "Get Study Pages",
+        "description": "Textbook pages to read before answering, best first. 404 if the paper isn't published.",
         "operationId": "get_study_pages",
         "parameters": [
           {
@@ -2281,6 +2282,13 @@
               }
             ],
             "title": "Message"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/TextbookPageRef"
+            },
+            "type": "array",
+            "title": "Pages"
           }
         },
         "additionalProperties": false,
@@ -2288,7 +2296,8 @@
         "required": [
           "covered",
           "sentences",
-          "message"
+          "message",
+          "pages"
         ],
         "title": "AskResponse"
       },
@@ -3742,7 +3751,14 @@
             "title": "Sub Question Id"
           },
           "topic": {
-            "$ref": "#/components/schemas/TopicOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pages": {
             "items": {
@@ -3760,7 +3776,7 @@
           "pages"
         ],
         "title": "StudyPages",
-        "description": "The textbook pages for a sub-question's topic: no scheme, no model call."
+        "description": "The textbook pages for a sub-question, best first (at most 8): no scheme, no model call."
       },
       "SubQuestionOut": {
         "properties": {

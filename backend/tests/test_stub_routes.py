@@ -51,7 +51,6 @@ def signed_in(make_client, email: str = "student@demo.test") -> TestClient:
 STUDENT_GETS = [
     "/api/verdicts/5001/scheme-point",
     "/api/verdicts/5004/explanation",
-    "/api/sub-questions/23/study-pages",
     "/api/attempts/101/summary",
     "/api/me/summary",
 ]
@@ -60,13 +59,6 @@ STUDENT_GETS = [
 @pytest.mark.parametrize("path", STUDENT_GETS)
 def test_student_get_stubs_answer(make_client, path):
     assert signed_in(make_client).get(path).status_code == 200
-
-
-@pytest.mark.parametrize("method,path,body,status", [
-    ("POST", "/api/sub-questions/23/ask", {"question": "Why is it called oxygen debt?"}, 200),
-])
-def test_student_write_stubs_answer(make_client, method, path, body, status):
-    assert signed_in(make_client).request(method, path, json=body).status_code == status
 
 
 def test_too_long_answer_is_rejected(make_client):
