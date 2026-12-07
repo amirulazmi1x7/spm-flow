@@ -110,8 +110,8 @@ rows can be checked through the API only, recorded as "API only".
 | A3 | Assign pages for Q1–8 from both PDFs | Start enabled only when every row has pages from both; estimate shown | Local-isolated → VM | Amirul (screen 17), Khayyum | | Screen 17 implemented (`/admin/papers/:paperId/pages`, plan `docs/plans/admin-assign-pages.md`); checked locally in mock mode, VM check pending |
 | A4 | Start extraction | One `extract_paper` job; progress "x of 8 questions extracted" | Local-isolated (mock) → VM (real, approved spend, ≈16 requests) | Khayyum | | Local: not run · VM: not run |
 | A5 | Wait for the result | `needs_check`, or `needs_pages` with a not-found question flagged | Local-isolated (mock) → VM | Khayyum | | Local: not run · VM: not run |
-| A6 | Review and correct the draft; re-extract one question | Corrections saved; re-extract asks for confirmation and rewrites only that question | Local-isolated → VM | Amirul (screen 13), Khayyum | | Blocked for the screen |
-| A7 | Publish | Refused while the draft is invalid (e.g. a blank mark); succeeds when valid | Local-isolated → VM | Khayyum; screen Amirul | | Local: not run · VM: not run |
+| A6 | Review and correct the draft; re-extract one question | Corrections saved; re-extract asks for confirmation and rewrites only that question | Local-isolated → VM | Amirul (screen 13), Khayyum | | Local (mock): corrections saved per block, re-extract confirmed and replaced only Q2's correction · VM: not run |
+| A7 | Publish | Refused while the draft is invalid (e.g. a blank mark); succeeds when valid | Local-isolated → VM | Khayyum; screen Amirul | | Local (mock): refused while a rule asked for more points than exist (Publish disabled, problem listed), published once fixed; unpublish works · VM: not run |
 | A8 | Student opens the new paper | Appears in the library; can be practised | VM | Khayyum, Amirul | | VM: not run |
 | A9 | Unpublish | Disappears from the library; a past attempt stays readable | VM | Khayyum | | VM: not run |
 
