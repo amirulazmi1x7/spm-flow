@@ -134,7 +134,7 @@ rows can be checked through the API only, recorded as "API only".
 | X4 | Content pack on the VM, `load_content` run, one deploy afterwards proves the data survives | Khayyum, Hazim, Reece | X3, final pack | Pending |
 | X5 | CI runs the MySQL and real-poppler tests (MySQL service, `poppler-utils`) | Reece | — | Pending ([handoff](plans/admin-ingestion.md#handoffs-and-remaining-checks)) |
 | X6 | Threat model `docs/threat-model.md` | Reece | — | Pending |
-| X7 | Screens 11–15 and 17 on `main` (7, 9 and 10 landed in !38 and !40); reconcile the admin navigation for the out-of-scope Jobs tab | Amirul | — | Admin screens not implemented on `main` as of `d3aa419`; awaiting confirmation of in-progress work |
+| X7 | Screens 11–15 and 17 on `main` (7, 9 and 10 landed in !38 and !40); reconcile the admin navigation for the out-of-scope Jobs tab | Amirul | — | 14 and 15 in !42; the Jobs tab and `/admin/jobs` placeholder removed (navigation reconciled). 11–13 and 17 in progress |
 | X8 | Human acceptance review | Reece, Hazim, Khayyum | S1–S10 on the VM | Pending ([checklist](plans/feedback-and-cache.md#deferred-human-acceptance-review)) |
 | X9 | Security remediation (below) | Khayyum, with staff | — | Pending |
 | X10 | Commit the required evaluation cases (`eval/cases.jsonl` or the split files, in the `eval/README.md` format, at least 15 cases including 3 or more `security` cases) and `eval/results.json` from the real-model run | Reece | The runner; the held-out run (X2) for the held-out results | Currently absent from `main`; to be committed (a status, not a decision to exclude them). Khayyum has not opened the held-out cases |
