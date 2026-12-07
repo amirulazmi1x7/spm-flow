@@ -6,17 +6,10 @@ import { Link } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
+import { REVIEW_STATUS } from "../../components/reviewStatus";
+import { shortDate, shortDateTime, utc } from "../../components/time";
 
 type Request = Schemas["ReviewRequestOut"];
-
-/** The backend sends naive UTC ("2026-12-06T02:52:00"); without a "Z" the browser reads it as local time. */
-const utc = (s: string) => new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
-
-const STATUS = {
-  waiting: { label: "Waiting", pill: "pill info" },
-  awarded: { label: "Awarded", pill: "pill ok" },
-  kept: { label: "Kept", pill: "pill" },
-} as const;
 
 export default function ReviewRequests() {
   const [load, setLoad] = useState<{ status: "loading" } | { status: "error"; message: string } | { status: "ok"; requests: Request[] }>({
@@ -89,7 +82,7 @@ export default function ReviewRequests() {
 
 function Row({ request: r }: { request: Request }) {
   const p = r.point;
-  const status = STATUS[r.status];
+  const status = REVIEW_STATUS[r.status];
   return (
     <tr>
       <td>
@@ -104,9 +97,9 @@ function Row({ request: r }: { request: Request }) {
       </td>
       <td className="small">{r.teacher_comment ? `"${r.teacher_comment}"` : <span className="muted">—</span>}</td>
       <td className="small nowrap">
-        {utc(r.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+        {shortDateTime(utc(r.created_at))}
         {r.decided_at && (
-          <div className="muted">Decided {utc(r.decided_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</div>
+          <div className="muted">Decided {shortDate(utc(r.decided_at))}</div>
         )}
       </td>
     </tr>
