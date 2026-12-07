@@ -358,3 +358,26 @@ def test_suggested_wording_goes_to_admins_as_pending(world):
     wordings = world["db"].scalars(select(AcceptedWording)).all()
     assert [(w.wording, w.status, w.scheme_point_id, w.review_request_id) for w in wordings] == [
         ("lactic acid builds up", "pending", world["p"]["P4"].id, review["id"])]
+
+
+def test_detail_has_no_wording_before_or_without_one(world):
+    review = request(world)
+    teacher = world["make"]("teacher@demo.test")
+    url = f"/api/teacher/review-requests/{review['id']}"
+    assert teacher.get(url).json()["suggested_wording"] is None
+    decided = teacher.post(f"{url}/decision", json={"decision": "keep", "comment": "No."}).json()
+    assert decided["suggested_wording"] is None
+    assert teacher.get(url).json()["suggested_wording"] is None
+
+
+def test_detail_shows_the_suggested_wording_after_the_decision(world):
+    review = request(world)
+    teacher = world["make"]("teacher@demo.test")
+    url = f"/api/teacher/review-requests/{review['id']}"
+    decided = teacher.post(f"{url}/decision", json={"decision": "award", "comment": "Fine.",
+                                                    "suggested_wording": "lactic acid builds up"}).json()
+    expected = {"wording": "lactic acid builds up", "status": "pending"}
+    assert decided["suggested_wording"] == expected
+    assert teacher.get(url).json()["suggested_wording"] == expected
+    # The student's view never carries the wording.
+    assert "suggested_wording" not in world["student"].get("/api/me/review-requests").json()[0]

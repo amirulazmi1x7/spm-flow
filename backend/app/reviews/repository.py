@@ -97,6 +97,12 @@ def awarded_review_verdict_ids(db: Session, answer_id: int) -> set[int]:
     ))
 
 
+def wording_for_request(db: Session, request_id: int) -> AcceptedWording | None:
+    """The wording a teacher suggested when deciding this request (newest, if there were ever two)."""
+    return db.scalar(select(AcceptedWording).where(AcceptedWording.review_request_id == request_id)
+                     .order_by(AcceptedWording.id.desc()).limit(1))
+
+
 def passages(db: Session, scheme_point_id: int) -> list[TextbookChunk]:
     return list(db.scalars(
         select(TextbookChunk)

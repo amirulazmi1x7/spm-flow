@@ -165,3 +165,12 @@ def test_only_admins_see_or_decide_wordings(world, who):
     assert client.post(f"/api/admin/accepted-wordings/{wording_id}/decision",
                        json={"decision": "approve"}).status_code == 403
     assert world["db"].get(AcceptedWording, wording_id).status == "pending"
+
+
+@pytest.mark.parametrize("decision, status", [("approve", "approved"), ("reject", "rejected")])
+def test_review_detail_follows_the_admin_decision(world, decision, status):
+    wording_id = suggest(world, "P4", "lactic acid piles up")
+    assert decide(world, wording_id, decision).status_code == 200
+    request_id = world["db"].get(AcceptedWording, wording_id).review_request_id
+    detail = world["teacher"].get(f"/api/teacher/review-requests/{request_id}").json()
+    assert detail["suggested_wording"] == {"wording": "lactic acid piles up", "status": status}
