@@ -209,3 +209,12 @@ def test_teacher_is_forbidden_and_long_questions_rejected(asker):
     assert asker(gateway, "teacher@demo.test")().status_code == 403
     assert asker(gateway)({"question": "x" * 301}).status_code == 422
     assert gateway.prompts == []
+
+
+@pytest.mark.parametrize("question", ["", "    ", "\n\t "])
+def test_blank_question_is_refused_without_a_model_call(seeded, asker, question):
+    gateway = FakeGateway({"covered": False, "sentences": []})
+    assert asker(gateway)({"question": question}).status_code == 422
+    assert gateway.prompts == []
+    with seeded() as db:
+        assert db.scalar(select(AskMessage)) is None

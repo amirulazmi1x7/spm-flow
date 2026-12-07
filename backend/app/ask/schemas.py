@@ -1,14 +1,13 @@
 """'Ask about this question' and 'Study this topic first'."""
 
-from pydantic import Field
-
 from app.core.schemas import ApiModel, TextbookPageRef, TopicOut
+from app.reviews.schemas import required_text
 
 QUESTION_MAX_LENGTH = 300
 
 
 class AskRequest(ApiModel):
-    question: str = Field(min_length=1, max_length=QUESTION_MAX_LENGTH)
+    question: required_text(QUESTION_MAX_LENGTH)  # type: ignore[valid-type]
 
 
 class AskSentence(ApiModel):

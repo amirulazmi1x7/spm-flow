@@ -1,9 +1,9 @@
 """Teacher review requests: the student's view, the teacher's queue and review screen, and the decision."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import StringConstraints
 
 from app.core.schemas import ApiModel, PaperRef, TopicOut
 from app.models.reviews import WORDING_MAX_LENGTH
@@ -12,8 +12,13 @@ ReviewStatus = Literal["waiting", "kept", "awarded"]
 Verdict = Literal["hit", "close", "miss"]
 
 
+def required_text(max_length: int) -> type[str]:
+    """Free text that is trimmed before the length check, so spaces-only input is a 422."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)]  # type: ignore[return-value]
+
+
 class CreateReviewRequest(ApiModel):
-    reason: str = Field(min_length=1, max_length=1000)
+    reason: required_text(1000)  # type: ignore[valid-type]
 
 
 class ReviewedPoint(ApiModel):
@@ -97,9 +102,9 @@ class ReviewDetail(ReviewQueueItem):
 
 class DecisionRequest(ApiModel):
     decision: Literal["keep", "award"]
-    comment: str = Field(min_length=1, max_length=1000)
+    comment: required_text(1000)  # type: ignore[valid-type]
     # Sent to an admin as an accepted wording for this point (pending until approved).
-    suggested_wording: str | None = Field(default=None, min_length=1, max_length=WORDING_MAX_LENGTH)
+    suggested_wording: required_text(WORDING_MAX_LENGTH) | None = None  # type: ignore[valid-type]
 
 
 # --- admin: accepted wordings ------------------------------------------------------
