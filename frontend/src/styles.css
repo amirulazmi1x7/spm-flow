@@ -91,7 +91,7 @@ table.list th { text-align: left; font-weight: 600; color: var(--muted); font-si
 table.list td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.list tr:last-child td { border-bottom: none; }
 
-input[type=text], select, textarea {
+input[type=text], input[type=number], select, textarea {
   width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
 }
 textarea { min-height: 90px; resize: vertical; }
@@ -319,8 +319,13 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .wording-list { list-style: none; margin: 0; padding: 0; }
 .wording-list > li + li { margin-top: 12px; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+.upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 @media (max-width: 720px) {
   .compare { grid-template-columns: 1fr; }
+  .upload-grid { grid-template-columns: 1fr; }
 }
 .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .admin-table { min-width: 480px; }
+.admin-page input[type=file] { display: block; font-size: 14px; }
+.admin-page fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.admin-page details summary { cursor: pointer; }

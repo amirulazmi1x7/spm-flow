@@ -626,6 +626,285 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Admin Papers
+         * @description Every paper with its status, page counts and latest extraction job, newest first.
+         */
+        get: operations["list_admin_papers"];
+        put?: never;
+        /**
+         * Upload Paper
+         * @description Upload one paper (question PDF + scheme PDF). Both are checked and previewed; the paper
+         *     starts in `needs_pages` with no job. 422 codes: not_a_pdf, pdf_unreadable,
+         *     pdf_password_protected, too_many_pages, upload_too_slow.
+         */
+        post: operations["upload_paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Paper Files
+         * @description Replace both PDFs of an upload nothing depends on yet (no saved results, draft, job or
+         *     attempts; never published). The page map and pages start again; a failure keeps the original.
+         */
+        put: operations["replace_paper_files"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/pages/{kind}/{page_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Paper Page
+         * @description A page of the question or scheme PDF. `preview`: the best image so far (low resolution
+         *     until the page is extracted); `full`: the 150 dpi page, rendered now if needed.
+         */
+        get: operations["get_admin_paper_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/page-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Page Map
+         * @description Save the Section A page map: rows "1"–"8", empty lists allowed while working.
+         */
+        put: operations["save_page_map"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Extraction
+         * @description Start, resume or re-extract (`questions`). Saved results whose pages still match are reused.
+         *     Poll `GET /admin/papers/{id}` for the job's progress.
+         */
+        post: operations["start_extraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Paper
+         * @description One paper's status and latest job (for polling).
+         */
+        get: operations["get_admin_paper"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/extraction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extraction
+         * @description The extraction check: page map, estimate, each question's run states, the draft with each
+         *     point's printed wording, what blocks publishing and the review warnings.
+         */
+        get: operations["get_extraction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Question
+         * @description Correct a draft question's stem or diagram description.
+         */
+        patch: operations["correct_question"];
+        trace?: never;
+    };
+    "/api/admin/sub-questions/{sub_question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Sub Question
+         * @description Delete a sub-question the extraction invented, with its points (draft only).
+         */
+        delete: operations["delete_sub_question"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct Sub Question
+         * @description Correct a draft sub-question (prompt, marks, task, answer type, scheme kind, rule, notes).
+         */
+        patch: operations["correct_sub_question"];
+        trace?: never;
+    };
+    "/api/admin/sub-questions/{sub_question_id}/scheme-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Scheme Point
+         * @description Add a missing scheme point to a draft sub-question.
+         */
+        post: operations["add_scheme_point"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/scheme-points/{point_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Scheme Point
+         * @description Delete a draft scheme point (refused while a pair or note names it).
+         */
+        delete: operations["delete_scheme_point"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct Scheme Point
+         * @description Correct a draft scheme point; renaming its code updates the pairs and notes that name it.
+         */
+        patch: operations["correct_scheme_point"];
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Paper
+         * @description Publish a checked paper (or an unpublished one again). 422 `publish_blocked` while anything
+         *     in the extraction check's `problems` remains.
+         */
+        post: operations["publish_paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/papers/{paper_id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpublish Paper
+         * @description Hide a paper from the library. Students' answers, verdicts and reviews stay.
+         */
+        post: operations["unpublish_paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -657,6 +936,77 @@ export interface components {
             created_at: string;
             /** Decided At */
             decided_at: string | null;
+        };
+        /**
+         * AdminJob
+         * @description The paper's latest extraction job.
+         */
+        AdminJob: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed";
+            /**
+             * Progress
+             * @description e.g. "5 of 8 questions extracted"
+             */
+            progress: string | null;
+            /** Attempts */
+            attempts: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /**
+             * Error
+             * @description Safe code, e.g. "Retry: 1 requests failed", "GiveUp: daily_cap"
+             */
+            error: string | null;
+            /**
+             * Paused For Budget
+             * @description Stopped at the site's daily spending limit; Start resumes
+             */
+            paused_for_budget: boolean;
+        };
+        /** AdminPaper */
+        AdminPaper: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Year */
+            year: number;
+            /** Paper Code */
+            paper_code: string;
+            /** Section */
+            section: string;
+            /** Total Marks */
+            total_marks: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "needs_pages" | "extracting" | "needs_check" | "published" | "unpublished" | "failed";
+            /**
+             * Question Pdf
+             * @description The uploaded file's name, for display only
+             */
+            question_pdf: string;
+            /** Scheme Pdf */
+            scheme_pdf: string;
+            /** Question Page Count */
+            question_page_count: number;
+            /** Scheme Page Count */
+            scheme_page_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Published At */
+            published_at: string | null;
+            job: components["schemas"]["AdminJob"] | null;
         };
         /**
          * AdminUserOut
@@ -853,6 +1203,34 @@ export interface components {
             /** Still Marking */
             still_marking: boolean;
         };
+        /** Body_replace_paper_files */
+        Body_replace_paper_files: {
+            /** Question Pdf */
+            question_pdf: string;
+            /** Scheme Pdf */
+            scheme_pdf: string;
+        };
+        /** Body_upload_paper */
+        Body_upload_paper: {
+            /** Source */
+            source: string;
+            /** Year */
+            year: number;
+            /**
+             * Paper Code
+             * @default 4551/2
+             */
+            paper_code: string;
+            /**
+             * Total Marks
+             * @default 60
+             */
+            total_marks: number;
+            /** Question Pdf */
+            question_pdf: string;
+            /** Scheme Pdf */
+            scheme_pdf: string;
+        };
         /** CreateReviewRequest */
         CreateReviewRequest: {
             /** Reason */
@@ -870,6 +1248,126 @@ export interface components {
             /** Suggested Wording */
             suggested_wording?: string | null;
         };
+        /** DraftNote */
+        DraftNote: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "accept" | "reject";
+            /** Text */
+            text: string;
+            /**
+             * Point Id
+             * @description A point code of this sub-question, or null
+             */
+            point_id?: string | null;
+        };
+        /** DraftPoint */
+        DraftPoint: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Position */
+            position: number;
+            /** Text */
+            text: string;
+            /** Alternatives */
+            alternatives: string[];
+            /** Mandatory Terms */
+            mandatory_terms: string[];
+            /** Pair */
+            pair: string | null;
+            /**
+             * Printed Text
+             * @description As printed on the scheme (read-only); null for a point the admin added or renamed
+             */
+            printed_text: string | null;
+        };
+        /** DraftQuestion */
+        DraftQuestion: {
+            /** Number */
+            number: number;
+            /**
+             * Id
+             * @description null until this question's draft is written
+             */
+            id: number | null;
+            /** Stem */
+            stem: string | null;
+            /** Diagram Description */
+            diagram_description: string | null;
+            /**
+             * Question Pages
+             * @description From the page map
+             */
+            question_pages: number[];
+            /** Scheme Pages */
+            scheme_pages: number[];
+            question_run: components["schemas"]["ExtractionRunState"];
+            scheme_run: components["schemas"]["ExtractionRunState"];
+            /** Sub Questions */
+            sub_questions: components["schemas"]["DraftSubQuestion"][];
+        };
+        /** DraftQuestionText */
+        DraftQuestionText: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: number;
+            /** Stem */
+            stem: string;
+            /** Diagram Description */
+            diagram_description: string | null;
+        };
+        /**
+         * DraftRule
+         * @description As stored: a draft may still have "any n" without n (publishing refuses it).
+         */
+        DraftRule: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "any_n" | "all";
+            /** N */
+            n: number | null;
+        };
+        /** DraftSubQuestion */
+        DraftSubQuestion: {
+            /** Id */
+            id: number;
+            /** Ref */
+            ref: string;
+            /** Label */
+            label: string;
+            /** Position */
+            position: number;
+            /** Prompt */
+            prompt: string;
+            /** Marks */
+            marks: number | null;
+            /** Task */
+            task: string;
+            /**
+             * Answer Type
+             * @enum {string}
+             */
+            answer_type: "text" | "drawing" | "table" | "graph" | "calculation";
+            /**
+             * Scheme Kind
+             * @enum {string}
+             */
+            scheme_kind: "exact" | "sample" | "any_relevant" | "f_plus_p";
+            rule: components["schemas"]["DraftRule"];
+            /** Notes */
+            notes: components["schemas"]["DraftNote"][];
+            /** Extraction Warnings */
+            extraction_warnings: string[];
+            /** Points */
+            points: components["schemas"]["DraftPoint"][];
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -883,6 +1381,108 @@ export interface components {
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorDetail"];
+        };
+        /** ExtractRequest */
+        ExtractRequest: {
+            /**
+             * Questions
+             * @description Re-extract these questions (forget their results)
+             */
+            questions?: number[] | null;
+            /**
+             * Confirm Replace
+             * @description Required when a question with a draft would be rebuilt (see estimate.would_replace)
+             * @default false
+             */
+            confirm_replace: boolean;
+        };
+        /**
+         * ExtractionEstimate
+         * @description What the next run would cost. An estimate, never a model call.
+         */
+        ExtractionEstimate: {
+            /** Model */
+            model: string;
+            /**
+             * Requests To Make
+             * @description Missing, failed, stale or re-extracted requests
+             */
+            requests_to_make: number;
+            /**
+             * Requests Reused
+             * @description Saved results reused at no cost
+             */
+            requests_reused: number;
+            /** Pages To Send */
+            pages_to_send: number;
+            /**
+             * Estimated Usd
+             * @description Normal case: one call per request
+             */
+            estimated_usd: string;
+            /**
+             * Worst Case Usd
+             * @description Retry exposure: up to 6 calls per request (gateway retry × 3 job attempts)
+             */
+            worst_case_usd: string;
+            /**
+             * Would Replace
+             * @description Questions whose draft (and corrections) would be rebuilt
+             */
+            would_replace: number[];
+            /**
+             * Spend Last 24H Usd
+             * @description All model spend on the site, every purpose
+             */
+            spend_last_24h_usd: string;
+            /** Ceiling Usd */
+            ceiling_usd: string;
+            /** Basis */
+            basis: string;
+        };
+        /** ExtractionReview */
+        ExtractionReview: {
+            paper: components["schemas"]["AdminPaper"];
+            /** Page Map */
+            page_map: {
+                [key: string]: components["schemas"]["PageMapRow"];
+            };
+            /** Incomplete */
+            incomplete: number[];
+            /** @description null while the page map is incomplete */
+            estimate: components["schemas"]["ExtractionEstimate"] | null;
+            /**
+             * Problems
+             * @description What blocks publishing
+             */
+            problems: string[];
+            /**
+             * Warnings
+             * @description Review warnings that don't block publishing
+             */
+            warnings: string[];
+            /** Questions */
+            questions: components["schemas"]["DraftQuestion"][];
+        };
+        /** ExtractionRunState */
+        ExtractionRunState: {
+            /**
+             * State
+             * @description stale: the page selection changed since this result was saved
+             * @enum {string}
+             */
+            state: "done" | "not_found" | "failed" | "stale" | "missing";
+            /** Error */
+            error: string | null;
+            /** Model */
+            model: string | null;
+            /**
+             * Result
+             * @description The model output as saved, with diagrams, warnings and each point's printed_text
+             */
+            result: {
+                [key: string]: unknown;
+            } | null;
         };
         /** IssueCount */
         IssueCount: {
@@ -916,6 +1516,50 @@ export interface components {
         MarkWrittenResponse: {
             /** Queued */
             queued: components["schemas"]["MarkQueued"][];
+        };
+        /** NewSchemePoint */
+        NewSchemePoint: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            /** Alternatives */
+            alternatives?: string[];
+            /** Mandatory Terms */
+            mandatory_terms?: string[];
+            /**
+             * Pair
+             * @description F + P: on an explanation, the code of its fact
+             */
+            pair?: string | null;
+        };
+        /** PageMapOut */
+        PageMapOut: {
+            /**
+             * Page Map
+             * @description "1"–"8"; pages sorted, duplicates removed
+             */
+            page_map: {
+                [key: string]: components["schemas"]["PageMapRow"];
+            };
+            /**
+             * Incomplete
+             * @description Questions still missing pages from either PDF
+             */
+            incomplete: number[];
+        };
+        /** PageMapRow */
+        PageMapRow: {
+            /**
+             * Question Pages
+             * @description 1-based pages of the question PDF
+             */
+            question_pages: number[];
+            /**
+             * Scheme Pages
+             * @description 1-based pages of the scheme PDF
+             */
+            scheme_pages: number[];
         };
         /** PaperDetail */
         PaperDetail: {
@@ -1055,6 +1699,16 @@ export interface components {
             question_pages: number[];
             /** Sub Questions */
             sub_questions: components["schemas"]["SubQuestionOut"][];
+        };
+        /** QuestionPatch */
+        QuestionPatch: {
+            /** Stem */
+            stem?: string | null;
+            /**
+             * Diagram Description
+             * @description null clears it
+             */
+            diagram_description?: string | null;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -1252,10 +1906,39 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** RuleChange */
+        RuleChange: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "any_n" | "all";
+            /** N */
+            n?: number | null;
+        };
         /** SaveAnswerRequest */
         SaveAnswerRequest: {
             /** Body */
             body: string;
+        };
+        /** SchemePointPatch */
+        SchemePointPatch: {
+            /**
+             * Code
+             * @description Renaming updates the pairs and notes that name it
+             */
+            code?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Alternatives */
+            alternatives?: string[] | null;
+            /** Mandatory Terms */
+            mandatory_terms?: string[] | null;
+            /**
+             * Pair
+             * @description null clears it
+             */
+            pair?: string | null;
         };
         /** SchemePointReveal */
         SchemePointReveal: {
@@ -1277,6 +1960,19 @@ export interface components {
              * @default false
              */
             start_fresh: boolean;
+        };
+        /** StartOut */
+        StartOut: {
+            /** Paper Id */
+            paper_id: number;
+            /** Job Id */
+            job_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "needs_pages" | "extracting" | "needs_check" | "published" | "unpublished" | "failed";
+            estimate: components["schemas"]["ExtractionEstimate"];
         };
         /**
          * StudyPages
@@ -1313,6 +2009,22 @@ export interface components {
             /** Markable */
             markable: boolean;
             topic: components["schemas"]["TopicOut"] | null;
+        };
+        /** SubQuestionPatch */
+        SubQuestionPatch: {
+            /** Prompt */
+            prompt?: string | null;
+            /** Marks */
+            marks?: number | null;
+            /** Task */
+            task?: string | null;
+            /** Answer Type */
+            answer_type?: ("text" | "drawing" | "table" | "graph" | "calculation") | null;
+            /** Scheme Kind */
+            scheme_kind?: ("exact" | "sample" | "any_relevant" | "f_plus_p") | null;
+            rule?: components["schemas"]["RuleChange"] | null;
+            /** Notes */
+            notes?: components["schemas"]["DraftNote"][] | null;
         };
         /** SubQuestionStatus */
         SubQuestionStatus: {
@@ -3274,6 +3986,1055 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_admin_papers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaper"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_paper"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaper"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description duplicate_paper or ref_prefix_clash */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pdf_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replace_paper_files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_replace_paper_files"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaper"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_replaceable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pdf_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_admin_paper_page: {
+        parameters: {
+            query?: {
+                size?: string;
+            };
+            header?: never;
+            path: {
+                paper_id: number;
+                kind: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description busy: try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_page_map: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: components["schemas"]["PageMapRow"];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageMapOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description extraction_running or paper_frozen */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_extraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description extraction_running, paper_frozen, confirmation_required, ref_prefix_clash */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daily_limit_reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_admin_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaper"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_extraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionReview"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    correct_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftQuestionText"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_sub_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sub_question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description in_use or not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    correct_sub_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sub_question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubQuestionPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftSubQuestion"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_scheme_point: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sub_question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSchemePoint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftPoint"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description duplicate_code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_scheme_point: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description in_use or not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    correct_scheme_point: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                point_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemePointPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftPoint"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publish_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaper"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unpublish_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaper"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or not yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid request */
             422: {
