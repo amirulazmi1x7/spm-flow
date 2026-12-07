@@ -94,6 +94,10 @@ def check_pairs(cases):
 
 def check_split(cases, dev, test):
     errors = []
+    for name, records, want in (("dev.jsonl", dev, "dev"), ("test.jsonl", test, "test")):
+        for c in records:
+            if c.get("split") != want:
+                errors.append(f"{c['id']}: {name} record has split {c.get('split')!r}, expected {want!r}")
     dev_ids = {c["id"] for c in dev}
     test_ids = {c["id"] for c in test}
     if dev_ids & test_ids:
