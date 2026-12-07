@@ -63,29 +63,77 @@ backend-tests:
   rules:
     - exists:
         - backend/tests/**/*.py
+  services:
+    # Throwaway CI database for the @pytest.mark.mysql tests (job queue, marking
+    # cache, content loading, admin ingestion). Empty root password on purpose:
+    # no credential is stored in git. The service is not reachable outside the job.
+    - name: mysql:8.4
+      alias: mysql
+      command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
   variables:
     # Your tests must mock the model, so they need no credentials.
     MODEL_PROVIDER: mock
+    MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    MYSQL_DATABASE: spm_test
+    TEST_MYSQL_URL: mysql+pymysql://root@mysql:3306/spm_test?charset=utf8mb4
   script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends poppler-utils >/dev/null
     - cd backend
     - if [ -f requirements.txt ]; then pip install --quiet -r requirements.txt; else pip install --quiet -e .; fi
     - pip install --quiet pytest
     - pytest -q
 
-# --- deploy (add yours) ------------------------------------------------------
+# --- deploy ------------------------------------------------------------------
 #
-# deploy:             # sign in with no stored secret: see requirements.md, T6,
-#   stage: deploy      # and the P3 deployment guide (Workload Identity Federation)
-#   rules:
-#     - if: $CI_COMMIT_BRANCH == "main"
-#   id_tokens:
-#     GITLAB_OIDC_TOKEN:
-#       aud: https://git.doit.wisc.edu     # as in the P3 guide
-#   variables:         # not secret: project ID, WIF_PROVIDER, DEPLOY_SA
-#     ...
-#   script:
-#     - ...            # the Lecture 14 / P3 Compute Engine deploy
+# Signs in with no stored secret (requirements.md T6): GitLab issues a short-lived OIDC
+# token, and Workload Identity Federation exchanges it for the deploy service account.
+# The VM holds its own .env (never shipped from CI). Each deploy sends `git archive HEAD`
+# to the VM over IAP SSH and runs `docker compose up -d --build`. It never removes
+# volumes, so files_data and mysql_data survive (walkthrough R4).
 #
+# Non-secret values below are placeholders until the cloud setup is done (see
+# the approved deployment plan, step A0). The job refuses to run while any
+# still says FILL_ME, so a half-configured pipeline cannot touch the VM.
+
+deploy:
+  stage: deploy
+  image: google/cloud-sdk:slim
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  id_tokens:
+    GITLAB_OIDC_TOKEN:
+      aud: https://git.doit.wisc.edu
+  variables:
+    # Not secret. Values from the guide's Cloud Shell block (deployment_instructions.md, Part 5).
+    CLOUDSDK_CORE_PROJECT: qna-nazrulirwan   # gcloud reads this itself
+    WIF_PROVIDER: projects/764060571569/locations/global/workloadIdentityPools/gitlab/providers/gitlab
+    DEPLOY_SA: gitlab-deployer@qna-nazrulirwan.iam.gserviceaccount.com
+    VM_NAME: spm-flow                    # Compute Engine instance name
+    VM_ZONE: us-central1-a               # zone of the VM
+    APP_URL: http://34.27.132.28         # static IP; plain HTTP (COOKIE_SECURE=false)
+    APP_DIR: /srv/spm-flow               # on the VM; holds the VM's own .env
+  script:
+    - for v in CLOUDSDK_CORE_PROJECT WIF_PROVIDER DEPLOY_SA VM_NAME VM_ZONE APP_URL; do
+        eval "val=\$$v"; if [ -z "$val" ] || [ "$val" = "FILL_ME" ]; then echo "$v is not set"; exit 1; fi;
+      done
+    - printf '%s' "$GITLAB_OIDC_TOKEN" > /tmp/oidc.jwt
+    - gcloud iam workload-identity-pools create-cred-config "$WIF_PROVIDER"
+        --service-account="$DEPLOY_SA" --credential-source-file=/tmp/oidc.jwt
+        --output-file=/tmp/wif.json
+    - gcloud auth login --cred-file=/tmp/wif.json --quiet
+    # Send the working tree (without .git and without the VM's .env, which is never in git).
+    # tar instead of git archive: the slim image may not include git.
+    - tar --exclude=.git -cf - . | gcloud compute ssh "$VM_NAME" --zone "$VM_ZONE"
+        --tunnel-through-iap --quiet
+        --command "sudo mkdir -p $APP_DIR && sudo tar -x --no-same-owner -C $APP_DIR"
+    # OS Login users are not root and not in the docker group, so sudo is required.
+    - gcloud compute ssh "$VM_NAME" --zone "$VM_ZONE" --tunnel-through-iap --quiet
+        --command "cd $APP_DIR && sudo docker compose up -d --build --remove-orphans"
+    - for i in $(seq 1 30); do
+        if curl -fsS "$APP_URL/api/health" >/dev/null; then echo "healthy"; exit 0; fi; sleep 10;
+      done
+    - echo "health check failed"; exit 1
+
 # smoke-test:          # required instead of deploy for an approved local-run app
 #   stage: deploy
 #   ...                # docker compose up, wait, call /health and one real

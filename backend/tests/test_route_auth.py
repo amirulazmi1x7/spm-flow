@@ -14,6 +14,7 @@ from app.core.deps import get_current_user
 from app.main import create_app
 
 PUBLIC = {"/api/health", "/api/auth/login", "/api/auth/register"}
+MIN_ROUTES = 40  # guard against an incomplete or empty router walk
 
 
 def calls(dependant) -> list:
@@ -45,8 +46,14 @@ def api_routes() -> list[tuple[str, APIRoute]]:
         for method in item
         if method in {"get", "post", "put", "patch", "delete"}
     )
+    assert len(found) >= MIN_ROUTES, f"found only {len(found)} routes; the walk is missing some"
     assert len(found) == documented, f"found {len(found)} routes, OpenAPI documents {documented}"
     return found
+
+
+def test_route_walk_finds_the_public_routes():
+    paths = {path for path, _route in api_routes()}
+    assert PUBLIC <= paths, f"public routes not found (renamed?): {PUBLIC - paths}"
 
 
 def test_every_non_public_route_needs_a_signed_in_user():
