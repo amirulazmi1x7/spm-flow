@@ -393,14 +393,14 @@ inside another screen), **placeholder route** (the route exists but shows a
 | 11 | Papers | Admin | `docs/mockups/html/admin-01-papers.html` | Sees papers with status and progress ("5 of 8 questions extracted"); publishes or unpublishes | Placeholder route: `/admin`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 | 12 | Upload papers | Admin | Part of `admin-01-papers.html` (multi-row form: no mock-up yet) | One row per paper (source, year, question PDF, scheme PDF); duplicate warning. Each paper then goes to Assign pages | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 | 13 | Extraction check | Admin | `docs/mockups/html/admin-02-extraction.html` | One question at a time: its scans on the left; editable fields on the right, with each point's printed wording beside it; fixes fields (including the scheme kind), resolves warnings, re-extracts a question (after a confirmation that it may replace corrections to that question), publishes | Placeholder route: `/admin/papers/:paperId`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
-| 14 | Accepted wordings | Admin | No mock-up yet | Approves or rejects wordings suggested by teachers | Placeholder route: `/admin/wordings`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
-| 15 | Teacher approvals | Admin | No mock-up yet | Approves pending teacher accounts | Placeholder route: `/admin/teachers`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
-| 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors | **Outside this submission's scope** (no endpoint; paper-level progress and errors are on Papers and Extraction check). A placeholder route `/admin/jobs` and its tab remain; Amirul to reconcile the navigation |
+| 14 | Accepted wordings | Admin | No mock-up yet; plan `docs/plans/admin-wordings-teachers.md` | Approves or rejects wordings suggested by teachers | Implemented: `/admin/wordings` (Pending / Approved / Rejected tabs, `?status=`) |
+| 15 | Teacher approvals | Admin | No mock-up yet; plan `docs/plans/admin-wordings-teachers.md` | Approves pending teacher accounts | Implemented: `/admin/teachers` |
+| 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors | **Outside this submission's scope** (no endpoint; paper-level progress and errors are on Papers and Extraction check). No route or tab: `/admin/jobs` shows the admin "Page not found" page |
 | 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 
-On `main`: 9 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10), 1 embedded
-view (4), 5 screens behind placeholder routes (11, 13, 14, 15, 16), and 2
-planned screens without a route (12, 17).
+On `main`: 11 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10, 14, 15), 1
+embedded view (4), 2 screens behind placeholder routes (11, 13), 2 planned
+screens without a route (12, 17), and 1 screen cut (16).
 
 The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student), as in the
 first version: paper library (2) → practice (3) → results (5) → point detail
