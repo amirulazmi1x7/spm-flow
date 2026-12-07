@@ -373,7 +373,7 @@ means the route and its backend tests exist; it does not mean a screen on
 
 Mock-ups: open `docs/mockups/html/index.html`.
 
-Each planned screen is mapped to what is on `main` (as of `d3aa419`, Dec 6):
+Each planned screen is mapped to what is on `main` (as of this change, Dec 7):
 **implemented** (its own route with a working screen), **embedded** (a view
 inside another screen), **placeholder route** (the route exists but shows a
 "coming soon" page with the mock-up link), or **planned, no route**.
@@ -390,17 +390,17 @@ inside another screen), **placeholder route** (the route exists but shows a
 | 8 | Practice summary | Student | `docs/mockups/html/student-06-summary.html` | Sees points by topic with evidence counts, first try vs. after feedback, suggested chapters, disclaimer | Implemented: `/student/progress` (all attempts), `/student/attempts/:attemptId/summary` |
 | 9 | Review queue | Teacher | `docs/mockups/html/teacher-01-queue.html`; plan `docs/plans/teacher-review.md` | Picks a review request (filter by status) | Implemented: `/teacher` (Waiting / Decided tabs, `?tab=decided`) |
 | 10 | Review a point | Teacher | `docs/mockups/html/teacher-02-review.html`; plan `docs/plans/teacher-review.md` | Keeps or awards the point with a comment; can suggest the wording as an accepted wording | Implemented: `/teacher/reviews/:reviewId` |
-| 11 | Papers | Admin | `docs/mockups/html/admin-01-papers.html` | Sees papers with status and progress ("5 of 8 questions extracted"); publishes or unpublishes | Placeholder route: `/admin`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
-| 12 | Upload papers | Admin | Part of `admin-01-papers.html` (multi-row form: no mock-up yet) | One row per paper (source, year, question PDF, scheme PDF); duplicate warning. Each paper then goes to Assign pages | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 11 | Papers | Admin | `docs/mockups/html/admin-01-papers.html`; plan `docs/plans/admin-papers.md` | Sees papers with status and progress ("5 of 8 questions extracted"); publishes or unpublishes | Implemented: `/admin` (papers table; Unpublish / Publish again) |
+| 12 | Upload papers | Admin | Part of `admin-01-papers.html`; plan `docs/plans/admin-papers.md` | One paper per upload (source, year, question PDF, scheme PDF; paper code and marks under Other settings); duplicate refused by the server. Then goes to Assign pages | Implemented: the upload form on `/admin` (counted as implemented though it shares the Papers route) |
 | 13 | Extraction check | Admin | `docs/mockups/html/admin-02-extraction.html` | One question at a time: its scans on the left; editable fields on the right, with each point's printed wording beside it; fixes fields (including the scheme kind), resolves warnings, re-extracts a question (after a confirmation that it may replace corrections to that question), publishes | Placeholder route: `/admin/papers/:paperId`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 | 14 | Accepted wordings | Admin | No mock-up yet; plan `docs/plans/admin-wordings-teachers.md` | Approves or rejects wordings suggested by teachers | Implemented: `/admin/wordings` (Pending / Approved / Rejected tabs, `?status=`) |
 | 15 | Teacher approvals | Admin | No mock-up yet; plan `docs/plans/admin-wordings-teachers.md` | Approves pending teacher accounts | Implemented: `/admin/teachers` |
 | 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors | **Outside this submission's scope** (no endpoint; paper-level progress and errors are on Papers and Extraction check). No route or tab: `/admin/jobs` shows the admin "Page not found" page |
-| 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Placeholder route: `/admin/papers/:paperId/pages` |
 
-On `main`: 11 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10, 14, 15), 1
-embedded view (4), 2 screens behind placeholder routes (11, 13), 2 planned
-screens without a route (12, 17), and 1 screen cut (16).
+On `main`: 13 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15; 12
+shares the Papers route), 1 embedded view (4), 2 screens behind placeholder
+routes (13, 17), and 1 screen cut (16).
 
 The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student), as in the
 first version: paper library (2) → practice (3) → results (5) → point detail
@@ -831,7 +831,7 @@ claim that a criterion is met.
 | Screens in the main workflow | 6 | 6 implemented on `main`: Paper library (2), Practice (3), Results (5), Point detail (6), Request review / My review requests (7), Practice summary (8). The textbook viewer (4) is embedded in Point detail and not counted (17 screens in total) | Screens table |
 | User roles | 3 | 3 (student, teacher, admin) | Roles section |
 | Tables or collections | 7 | 20 | Data model table |
-| Working API endpoints | 18 | 48 implemented in the backend; the screens on `main` use the auth and student endpoints only (teacher and admin screens pending) | API table; [integration checklist](integration-checklist.md) |
+| Working API endpoints | 18 | 48 implemented in the backend; the screens on `main` use the auth, student, teacher, admin wordings / users and admin papers endpoints | API table; [integration checklist](integration-checklist.md) |
 
 ## Open items
 
