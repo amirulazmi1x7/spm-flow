@@ -228,10 +228,10 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .nowrap { white-space: nowrap; }
 @media (max-width: 720px) { .results-grid { grid-template-columns: 1fr; } }
 /* Scheme points: the border colour is the verdict (green correct, yellow close, red wrong). */
-.sub-q .point, .point-detail .point { border: 2px solid var(--line); border-left-width: 6px; }
-.sub-q .point.hit, .point-detail .point.hit { border-color: var(--hit); background: #fff; }
-.sub-q .point.close, .point-detail .point.close { border-color: #e0b400; background: #fffdf3; }
-.sub-q .point.miss, .point-detail .point.miss { border-color: var(--miss); background: #fffafa; }
+.sub-q .point, .point-detail .point, .review-points .point { border: 2px solid var(--line); border-left-width: 6px; }
+.sub-q .point.hit, .point-detail .point.hit, .review-points .point.hit { border-color: var(--hit); background: #fff; }
+.sub-q .point.close, .point-detail .point.close, .review-points .point.close { border-color: #e0b400; background: #fffdf3; }
+.sub-q .point.miss, .point-detail .point.miss, .review-points .point.miss { border-color: var(--miss); background: #fffafa; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -257,9 +257,9 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .point-detail .hintbox { background: var(--info-soft); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .point-detail .explanation { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
 .point-detail .explanation h3 { font-size: 14px; margin: 0; }
-.point-detail .answer-body { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 10px 12px; margin: 0; }
-.point-detail mark { background: #fff4b8; border-radius: 3px; padding: 0 2px; }
-.point-detail mark.mark-this { background: #ffd84d; outline: 2px solid #e0b400; }
+.answer-body { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 10px 12px; margin: 0; }
+.answer-body mark { background: #fff4b8; border-radius: 3px; padding: 0 2px; }
+.answer-body mark.mark-this { background: #ffd84d; outline: 2px solid #e0b400; }
 .point-detail .point-list { list-style: none; margin: 0; padding: 0; }
 .point-detail .point-list .point { padding: 8px 12px; font-size: 14px; }
 .point-detail .point-list a { color: inherit; text-decoration: none; display: block; }
@@ -287,3 +287,25 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .review-form-foot .tiny { white-space: nowrap; }
 .table-scroll { overflow-x: auto; }
 .review-list { min-width: 640px; }
+
+/* Teacher review (docs/plans/teacher-review.md) */
+.stats { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.stats > .card { flex: 1 1 180px; margin: 0; }
+.subtabs { display: flex; gap: 4px; margin: 0 0 12px; }
+.subtabs a { text-decoration: none; color: var(--muted); padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+.subtabs a.on, .subtabs a:hover { background: var(--brand-soft); color: var(--brand); }
+.queue-list { min-width: 720px; }
+.teacher-review .prompt { white-space: pre-line; margin-bottom: 4px; }
+.teacher-review .grid { margin-top: 16px; align-items: start; }
+.teacher-review .grid > div > .card + .card { margin-top: 16px; }
+.teacher-review h2 { font-size: 16px; margin: 0 0 8px; }
+.teacher-review blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 8px 8px 0; white-space: pre-wrap; }
+.review-points { list-style: none; margin: 0; padding: 0; }
+.review-points .point { padding: 8px 12px; font-size: 14px; }
+.review-points .point > div + div { margin-top: 4px; }
+.review-points [aria-current="true"] { box-shadow: 0 0 0 2px var(--brand-soft); }
+.teacher-review .passage + .passage { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.teacher-review .passage p { margin: 0; white-space: pre-line; }
+.teacher-review .passage p + p { margin-top: 4px; }
+.teacher-review .choices { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.teacher-review .wording { margin-bottom: 12px; }

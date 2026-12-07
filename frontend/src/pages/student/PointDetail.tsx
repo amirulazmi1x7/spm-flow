@@ -3,11 +3,13 @@
 // viewer stays on the right. The review request form: docs/plans/review-requests.md.
 // Route: /student/answers/:answerId/points/:verdictId (?review=1 opens the request form)
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode, RefObject } from "react";
+import type { FormEvent, RefObject } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
+import { AnswerHighlight } from "../../components/AnswerHighlight";
+import { passageBody } from "../../components/passage";
 import { ISSUE_TITLE } from "./issues";
 
 type Result = Schemas["AnswerResult"];
@@ -180,6 +182,10 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
     }
   }
 
+  const quotes = useMemo(
+    () => (load.status === "ok" ? load.result.points.map((p) => ({ quote: p.quote, current: p.verdict_id === verdictId })) : []),
+    [load, verdictId],
+  );
   const passages: Passage[] = useMemo(() => (explain.status === "ok" ? explain.data.passages : []), [explain]);
   const pointPages = useMemo(() => uniquePages(passages), [passages]);
   const questionPages = useMemo(() => uniquePages(study ?? [], pointPages), [study, pointPages]);
@@ -251,7 +257,7 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
         {/* 3. Your answer */}
         <section className="card" aria-labelledby="your-answer">
           <h2 id="your-answer">Your answer</h2>
-          <AnswerHighlight body={result.body} points={result.points} current={point.verdict_id} />
+          <AnswerHighlight body={result.body} quotes={quotes} />
           {!point.quote && <p className="small muted" style={{ marginBottom: 0 }}>Nothing in your answer matched this point.</p>}
         </section>
 
@@ -554,92 +560,6 @@ function RequestReview({
 
 // --- 3. your answer, with quotes highlighted ----------------------------------------------------
 
-// Same normalising as the marker (backend/app/llm/text.py `normalise_spacing`): typographic quotes
-// and dashes become plain, a no-break space becomes a space, and runs of whitespace become one space.
-const TYPOGRAPHY: Record<string, string> = {
-  "‘": "'",
-  "’": "'",
-  "“": '"',
-  "”": '"',
-  "–": "-",
-  "—": "-",
-  " ": " ",
-};
-
-/** The normalised text, and for each of its characters the index of the original character. */
-function normalise(text: string): { norm: string; index: number[] } {
-  let norm = "";
-  const index: number[] = [];
-  let pendingSpace = -1;
-  for (let i = 0; i < text.length; i++) {
-    const ch = TYPOGRAPHY[text[i]] ?? text[i];
-    if (/\s/.test(ch)) {
-      if (pendingSpace === -1) pendingSpace = i;
-      continue;
-    }
-    if (pendingSpace !== -1 && norm.length > 0) {
-      norm += " ";
-      index.push(pendingSpace);
-    }
-    pendingSpace = -1;
-    norm += ch;
-    index.push(i);
-  }
-  return { norm, index };
-}
-
-type Range = { start: number; end: number; current: boolean };
-
-/** Where the quote is in `body` (original indices), or null. Must not start or end inside a word. */
-function findQuote(body: { norm: string; index: number[] }, quote: string): { start: number; end: number } | null {
-  const wanted = normalise(quote).norm;
-  if (!wanted) return null;
-  const isWord = (c: string | undefined) => c !== undefined && /\w/.test(c);
-  let at = body.norm.indexOf(wanted);
-  while (at !== -1) {
-    const end = at + wanted.length;
-    const okStart = !(isWord(body.norm[at - 1]) && isWord(body.norm[at]));
-    const okEnd = !(isWord(body.norm[end - 1]) && isWord(body.norm[end]));
-    if (okStart && okEnd) return { start: body.index[at], end: body.index[end - 1] + 1 };
-    at = body.norm.indexOf(wanted, at + 1);
-  }
-  return null;
-}
-
-function AnswerHighlight({ body, points, current }: { body: string; points: Point[]; current: number }) {
-  const ranges = useMemo(() => {
-    const normBody = normalise(body);
-    const found: Range[] = [];
-    for (const p of points) {
-      if (!p.quote) continue;
-      const r = findQuote(normBody, p.quote);
-      if (r) found.push({ ...r, current: p.verdict_id === current });
-    }
-    // This point's range wins an overlap; otherwise the earlier-starting one does.
-    found.sort((a, b) => Number(b.current) - Number(a.current) || a.start - b.start);
-    const kept: Range[] = [];
-    for (const r of found) {
-      if (kept.every((k) => r.end <= k.start || r.start >= k.end)) kept.push(r);
-    }
-    return kept.sort((a, b) => a.start - b.start);
-  }, [body, points, current]);
-
-  const parts: ReactNode[] = [];
-  let at = 0;
-  ranges.forEach((r, i) => {
-    if (r.start > at) parts.push(body.slice(at, r.start));
-    parts.push(
-      <mark key={i} className={r.current ? "mark-this" : undefined}>
-        {body.slice(r.start, r.end)}
-      </mark>,
-    );
-    at = r.end;
-  });
-  if (at < body.length) parts.push(body.slice(at));
-
-  return <p className="answer-body">{parts}</p>;
-}
-
 // --- 4. all points ------------------------------------------------------------------------------
 
 function PointList({ points, answerId, current }: { points: Point[]; answerId: number; current: number }) {
@@ -856,10 +776,4 @@ function TextbookPane({
       )}
     </section>
   );
-}
-
-/** A chunk starts with a context header line ("Form 4 · Chapter 7 …"); the student sees the body. */
-function passageBody(content: string): string {
-  const newline = content.indexOf("\n");
-  return newline === -1 ? content : content.slice(newline + 1).trim();
 }
