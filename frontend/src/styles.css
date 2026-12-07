@@ -309,3 +309,18 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .teacher-review .passage p + p { margin-top: 4px; }
 .teacher-review .choices { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
 .teacher-review .wording { margin-bottom: 12px; }
+
+/* Admin: accepted wordings and teacher approvals (docs/plans/admin-wordings-teachers.md) */
+.flag:empty, .admin-page p[role="status"]:empty { display: none; }
+.admin-page h2 { font-size: 16px; margin: 20px 0 8px; }
+.admin-page blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 8px 8px 0; white-space: pre-wrap; }
+.admin-page .prompt { white-space: pre-line; }
+.admin-page details { margin: 4px 0; }
+.wording-list { list-style: none; margin: 0; padding: 0; }
+.wording-list > li + li { margin-top: 12px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+@media (max-width: 720px) {
+  .compare { grid-template-columns: 1fr; }
+}
+.confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-table { min-width: 480px; }
