@@ -45,9 +45,19 @@ same fields instead.
 
 ## Running
 
-Write a script (for example `eval/run_eval.py` or `eval/run_eval.ts`) that runs
-every case against the **real** model, scores it, and writes the results file.
-Course staff do not run it; you run it and commit the results.
+`eval/run_eval.py` runs every case against the **real** model, scores it, and writes the
+results file. Course staff do not run it; you run it and commit the results.
+
+- It calls `mark_sub_question` only, with the marking cache skipped, against an **isolated
+  evaluation database** (`--db-url`) that holds the content pack. Never point it at the app's database.
+- It runs the **dev** split by default. The held-out `test` split runs only with `--include-held-out`.
+- It checks every case before any model call. `--dry-run` lists the cases with no model call.
+- Real calls need `MODEL_PROVIDER=vertex` **and** `--live`. Otherwise it refuses, or with
+  `MODEL_PROVIDER=mock` uses the fake model.
+
+```
+MODEL_PROVIDER=vertex python eval/run_eval.py --db-url sqlite:///eval/eval.db --live --model gemini-2.5-flash
+```
 
 ## Results
 
