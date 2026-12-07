@@ -5,6 +5,7 @@ import { AppLayout } from "../../layouts/AppLayout";
 import { Placeholder } from "../Placeholder";
 import AcceptedWordings from "./AcceptedWordings";
 import AssignPages from "./AssignPages";
+import ExtractionCheck from "./ExtractionCheck";
 import Papers from "./Papers";
 import TeacherApprovals from "./TeacherApprovals";
 
@@ -20,7 +21,7 @@ export default function AdminSection() {
       <Route element={<AppLayout tabs={TABS} />}>
         <Route index element={<Papers />} />
         <Route path="papers/:paperId/pages" element={<AssignPages />} />
-        <Route path="papers/:paperId" element={<Placeholder title="Extraction check" mockup="admin-02-extraction.html" />} />
+        <Route path="papers/:paperId" element={<ExtractionCheck />} />
         <Route path="wordings" element={<AcceptedWordings />} />
         <Route path="teachers" element={<TeacherApprovals />} />
         <Route path="*" element={<Placeholder title="Page not found" mockup="index.html" note="This page doesn't exist." />} />
