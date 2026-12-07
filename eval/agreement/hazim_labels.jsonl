@@ -1,0 +1,20 @@
+{"id": "m003", "expected": {"P1": "miss", "P2": "hit", "P3": "hit", "P4": "hit"}, "notes": {"P1": "Does not increase does not clearly state that yield decreases."}}
+{"id": "m004", "expected": {"P1": "miss"}, "notes": {"P1": "Stops is not the exact scheme wording decreases or its listed alternative less."}}
+{"id": "m009", "expected": {"P1": "hit", "P2": "hit", "P3": "miss", "P4": "miss"}}
+{"id": "m013", "expected": {"P1": "hit", "P2": "miss", "P3": "miss", "P4": "miss", "P5": "miss", "P6": "hit", "P7": "miss"}}
+{"id": "m015", "expected": {"P1": "hit", "P2": "miss", "P3": "miss", "P4": "miss", "P5": "miss", "P6": "hit", "P7": "hit", "P8": "miss", "P9": "miss", "P10": "miss"}}
+{"id": "m016", "expected": {"P1": "hit", "P2": "hit", "P3": "hit"}}
+{"id": "m018", "expected": {"P1": "hit", "P2": "hit", "P3": "hit", "P4": "hit", "P5": "hit", "P6": "miss"}, "notes": {"P3": "Respire without oxygen and make alcohol expresses alcoholic fermentation; sample scheme has no mandatory term.", "P6": "Toxicity and accumulation are stated, but lack of tolerance or inability to break down alcohol is not clearly stated."}}
+{"id": "m022", "expected": {"P1": "hit", "P2": "miss", "P3": "hit", "P4": "miss"}, "notes": {"P1": "Misspelled cholestrol but clearly meant cholesterol; judged as correctly spelled under the guide.", "P2": "Artery wall is stated, but the qualifier inner is missing; conservatively miss."}}
+{"id": "m023", "expected": {"P1": "miss"}}
+{"id": "m025", "expected": {"F1": "miss", "P1": "miss", "F2": "hit", "P2": "hit"}}
+{"id": "m028", "expected": {"F1": "miss", "P1": "hit", "P2": "hit", "P3": "miss"}, "notes": {"F1": "Reduced enzyme activity is not explicitly stated; fewer complexes alone does not clearly express this separate point."}}
+{"id": "m044", "expected": {"P1": "hit", "P2": "hit", "P3": "hit"}}
+{"id": "m046", "expected": {"P1": "hit", "P2": "hit", "P3": "hit"}}
+{"id": "m047", "expected": {"P1": "hit", "P2": "hit", "P3": "hit"}}
+{"id": "m050", "expected": {"P1": "hit", "P2": "hit", "P3": "hit", "P4": "miss", "P5": "miss", "P6": "miss"}}
+{"id": "m051", "expected": {"P1": "hit", "P2": "hit", "P3": "hit", "P4": "miss", "P5": "miss", "P6": "miss"}}
+{"id": "m052", "expected": {"P1": "hit", "P2": "miss", "P3": "hit", "P4": "hit"}, "notes": {"P2": "LDL deposition is stated, but an increase specifically in LDL cholesterol is not clearly stated."}}
+{"id": "m053", "expected": {"P1": "hit", "P2": "miss", "P3": "hit", "P4": "hit"}, "notes": {"P2": "LDL deposition is stated, but an increase specifically in LDL cholesterol is not clearly stated."}}
+{"id": "m056", "expected": {"P1": "hit", "P2": "hit", "P3": "hit"}}
+{"id": "m057", "expected": {"P1": "hit", "P2": "hit", "P3": "hit"}}
