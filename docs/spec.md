@@ -396,11 +396,11 @@ inside another screen), **placeholder route** (the route exists but shows a
 | 14 | Accepted wordings | Admin | No mock-up yet; plan `docs/plans/admin-wordings-teachers.md` | Approves or rejects wordings suggested by teachers | Implemented: `/admin/wordings` (Pending / Approved / Rejected tabs, `?status=`) |
 | 15 | Teacher approvals | Admin | No mock-up yet; plan `docs/plans/admin-wordings-teachers.md` | Approves pending teacher accounts | Implemented: `/admin/teachers` |
 | 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors | **Outside this submission's scope** (no endpoint; paper-level progress and errors are on Papers and Extraction check). No route or tab: `/admin/jobs` shows the admin "Page not found" page |
-| 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Placeholder route: `/admin/papers/:paperId/pages` |
+| 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo); plan `docs/plans/admin-assign-pages.md` | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Implemented: `/admin/papers/:paperId/pages` |
 
-On `main`: 13 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15; 12
-shares the Papers route), 1 embedded view (4), 2 screens behind placeholder
-routes (13, 17), and 1 screen cut (16).
+On `main`: 14 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17;
+12 shares the Papers route), 1 embedded view (4), 1 screen behind a placeholder
+route (13), and 1 screen cut (16).
 
 The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student), as in the
 first version: paper library (2) → practice (3) → results (5) → point detail
