@@ -1,12 +1,15 @@
 // Point detail (spec: docs/plans/point-detail.md). Two panes: the left one scrolls through
-// header → why this point → your answer → all points → Ask; the textbook viewer stays on the right.
-// Route: /student/answers/:answerId/points/:verdictId
-import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
-import { Link, useParams } from "react-router";
+// header → why this point → (request a review) → your answer → all points → Ask; the textbook
+// viewer stays on the right. The review request form: docs/plans/review-requests.md.
+// Route: /student/answers/:answerId/points/:verdictId (?review=1 opens the request form)
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
+import { AnswerHighlight } from "../../components/AnswerHighlight";
+import { passageBody } from "../../components/passage";
 import { ISSUE_TITLE } from "./issues";
 
 type Result = Schemas["AnswerResult"];
@@ -23,6 +26,9 @@ type Loaded = {
   questionTitle: string | null; // "1b", when the paper could be loaded
   prompt: string | null;
 };
+
+type ReviewOut = Schemas["ReviewRequestOut"];
+type Notice = { kind: "sent" } | { kind: "already"; message: string } | null;
 
 type Async<T> = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: T };
 
@@ -60,6 +66,12 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
   const [study, setStudy] = useState<PageRef[] | null>(null); // null until loaded (or failed → [])
   const [askPages, setAskPages] = useState<PageRef[]>([]);
   const [picked, setPicked] = useState<PageRef | null>(null);
+  // Review request (docs/plans/review-requests.md).
+  const [params, setParams] = useSearchParams();
+  const [form, setForm] = useState<{ open: false } | { open: true; scroll: boolean }>({ open: false });
+  const [notice, setNotice] = useState<Notice>(null);
+  const [focusButton, setFocusButton] = useState(false);
+  const requestButton = useRef<HTMLButtonElement>(null);
 
   async function loadExplanation() {
     setExplain({ status: "loading" });
@@ -121,6 +133,44 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
     // loadExplanation only uses verdictId, which is fixed for this component (keyed by the route).
   }, [answerId, verdictId]);
 
+  // ?review=1 (from Results): open the form once the point is known, then drop the parameter.
+  const loaded = load.status === "ok";
+  useEffect(() => {
+    if (!loaded || load.status !== "ok" || params.get("review") === null) return;
+    if (!load.point.counted && !load.point.review) setForm({ open: true, scroll: true });
+    const next = new URLSearchParams(params);
+    next.delete("review");
+    setParams(next, { replace: true });
+  }, [loaded, load, params, setParams]);
+
+  useEffect(() => {
+    if (!focusButton) return;
+    requestButton.current?.focus();
+    setFocusButton(false);
+  }, [focusButton]);
+
+  function setReview(review: Point["review"], result?: Result) {
+    setLoad((l) => {
+      if (l.status !== "ok") return l;
+      const fresh = result?.points.find((p) => p.verdict_id === verdictId);
+      return result && fresh ? { ...l, result, point: fresh } : { ...l, point: { ...l.point, review } };
+    });
+  }
+
+  function onSent(res: ReviewOut) {
+    setForm({ open: false });
+    setReview({ review_request_id: res.id, status: res.status, teacher_comment: res.teacher_comment, decided_at: res.decided_at });
+    setNotice({ kind: "sent" });
+  }
+
+  /** 409 already_requested: show the existing request. Throws if the reload fails (the form keeps the message). */
+  async function onAlreadyRequested(serverMessage: string) {
+    const result = await unwrap(api.GET("/api/answers/{answer_id}/result", { params: { path: { answer_id: answerId } } }));
+    setReview(null, result);
+    setForm({ open: false });
+    setNotice({ kind: "already", message: serverMessage });
+  }
+
   async function showSchemePoint() {
     setReveal({ status: "loading" });
     try {
@@ -132,6 +182,10 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
     }
   }
 
+  const quotes = useMemo(
+    () => (load.status === "ok" ? load.result.points.map((p) => ({ quote: p.quote, current: p.verdict_id === verdictId })) : []),
+    [load, verdictId],
+  );
   const passages: Passage[] = useMemo(() => (explain.status === "ok" ? explain.data.passages : []), [explain]);
   const pointPages = useMemo(() => uniquePages(passages), [passages]);
   const questionPages = useMemo(() => uniquePages(study ?? [], pointPages), [study, pointPages]);
@@ -176,12 +230,34 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
         </p>
 
         {/* 2. Why this point */}
-        <WhyCard point={point} reveal={reveal} onReveal={showSchemePoint} explain={explain} />
+        <WhyCard
+          point={point}
+          reveal={reveal}
+          onReveal={showSchemePoint}
+          explain={explain}
+          formOpen={form.open}
+          onRequestReview={() => setForm({ open: true, scroll: false })}
+          requestButton={requestButton}
+          notice={notice}
+        />
+        {form.open && (
+          <RequestReview
+            verdictId={point.verdict_id}
+            unrevealedMiss={point.verdict === "miss" && reveal.status === "idle"}
+            scroll={form.scroll}
+            onSent={onSent}
+            onAlreadyRequested={onAlreadyRequested}
+            onCancel={() => {
+              setForm({ open: false });
+              setFocusButton(true);
+            }}
+          />
+        )}
 
         {/* 3. Your answer */}
         <section className="card" aria-labelledby="your-answer">
           <h2 id="your-answer">Your answer</h2>
-          <AnswerHighlight body={result.body} points={result.points} current={point.verdict_id} />
+          <AnswerHighlight body={result.body} quotes={quotes} />
           {!point.quote && <p className="small muted" style={{ marginBottom: 0 }}>Nothing in your answer matched this point.</p>}
         </section>
 
@@ -217,11 +293,19 @@ function WhyCard({
   reveal,
   onReveal,
   explain,
+  formOpen,
+  onRequestReview,
+  requestButton,
+  notice,
 }: {
   point: Point;
   reveal: Async<Schemas["SchemePointReveal"]>;
   onReveal: () => void;
   explain: Async<Explanation>;
+  formOpen: boolean;
+  onRequestReview: () => void;
+  requestButton: RefObject<HTMLButtonElement>;
+  notice: Notice;
 }) {
   const verdictLabel = point.verdict === "hit" ? "Correct:" : point.verdict === "close" ? "Close:" : "Not awarded:";
   const heading =
@@ -274,7 +358,7 @@ function WhyCard({
 
       {point.verdict === "miss" && (
         <>
-          <p>{point.reason}</p>
+          {/* The reason can give the answer away, so on a miss it waits for the reveal. */}
           {point.hint && (
             <div className="hintbox">
               <b>Hint:</b> {point.hint}
@@ -291,6 +375,7 @@ function WhyCard({
               {reveal.message}
             </p>
           )}
+          {reveal.status === "ok" && point.reason && <p>{point.reason}</p>}
           {reveal.status === "ok" && (
             <p>
               Scheme point: <span className="expect">"{reveal.data.text}"</span>
@@ -324,12 +409,14 @@ function WhyCard({
       {point.review ? (
         <ReviewStatus review={point.review} />
       ) : (
-        !point.counted && (
-          <Link className="btn sm ghost" to={`/student/points/${point.verdict_id}/review`} style={{ marginTop: 10 }}>
+        !point.counted &&
+        !formOpen && (
+          <button type="button" ref={requestButton} className="btn sm ghost" onClick={onRequestReview} style={{ marginTop: 10 }}>
             Request teacher review
-          </Link>
+          </button>
         )
       )}
+      {notice && <NoticeLine notice={notice} />}
     </section>
   );
 }
@@ -349,93 +436,129 @@ function ReviewStatus({ review }: { review: NonNullable<Point["review"]> }) {
   );
 }
 
+/** One-off line under the review status, right after sending. Takes focus when it appears. */
+function NoticeLine({ notice }: { notice: NonNullable<Notice> }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <p ref={ref} className="small" role="status" tabIndex={-1} style={{ marginTop: 6, marginBottom: 0 }}>
+      {notice.kind === "sent" ? "Sent." : notice.message} You'll find it in <Link to="/student/reviews">My review requests</Link>.
+    </p>
+  );
+}
+
+// --- 2b. request a teacher review -----------------------------------------------------------------
+
+const REASON_MAX = 1000;
+
+function RequestReview({
+  verdictId,
+  unrevealedMiss,
+  scroll,
+  onSent,
+  onAlreadyRequested,
+  onCancel,
+}: {
+  verdictId: number;
+  unrevealedMiss: boolean;
+  scroll: boolean;
+  onSent: (res: ReviewOut) => void;
+  onAlreadyRequested: (message: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false); // the point can't be requested (already awarded, not found)
+  const section = useRef<HTMLElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (scroll) section.current?.scrollIntoView({ block: "start" });
+    box.current?.focus({ preventScroll: scroll });
+  }, [scroll]);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const text = reason.trim();
+    if (!text || sending || blocked) return;
+    setSending(true);
+    setError(null);
+    try {
+      const res = await unwrap(
+        api.POST("/api/verdicts/{verdict_id}/review-requests", { params: { path: { verdict_id: verdictId } }, body: { reason: text } }),
+      );
+      onSent(res);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "already_requested") {
+        try {
+          await onAlreadyRequested(err.message);
+          return; // the form is gone
+        } catch {
+          setError(err.message);
+        }
+      } else if (err instanceof ApiError && (err.code === "already_awarded" || err.status === 404)) {
+        // Defensive: the button only shows for points that aren't counted.
+        setError(err.message);
+        setBlocked(true);
+      } else if (err instanceof ApiError && err.status === 422) {
+        setError(`Write a reason of up to ${REASON_MAX} characters.`);
+      } else {
+        setError("Couldn't send your request. Try again in a minute.");
+      }
+      setSending(false);
+    }
+  }
+
+  return (
+    <section ref={section} className="card review-form" aria-labelledby="request-review">
+      <h2 id="request-review">Request a teacher review</h2>
+      <p className="small">
+        A teacher will look at this point and decide whether to keep the mark or award it. Your mark stays the same until then.
+      </p>
+      {unrevealedMiss && (
+        <p className="small muted">
+          Want to compare with the scheme first? Use <b>Show the scheme point</b> above.
+        </p>
+      )}
+      <form onSubmit={send}>
+        <label className="field" htmlFor="review-reason">Why do you think you earned this point?</label>
+        <textarea
+          id="review-reason"
+          ref={box}
+          rows={4}
+          maxLength={REASON_MAX}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          aria-describedby="review-help review-count"
+        />
+        <div className="review-form-foot">
+          <span id="review-help" className="small muted">
+            Explain in a sentence or two. Teachers decide faster when they know what you meant.
+          </span>
+          <span id="review-count" className="tiny muted">
+            {reason.length}/{REASON_MAX}
+          </span>
+        </div>
+        {error && (
+          <p className="flag" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="row">
+          <button type="submit" className="btn" disabled={!reason.trim() || sending || blocked}>
+            {sending ? "Sending…" : "Send to a teacher"}
+          </button>
+          <button type="button" className="btn quiet" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 // --- 3. your answer, with quotes highlighted ----------------------------------------------------
-
-// Same normalising as the marker (backend/app/llm/text.py `normalise_spacing`): typographic quotes
-// and dashes become plain, a no-break space becomes a space, and runs of whitespace become one space.
-const TYPOGRAPHY: Record<string, string> = {
-  "‘": "'",
-  "’": "'",
-  "“": '"',
-  "”": '"',
-  "–": "-",
-  "—": "-",
-  " ": " ",
-};
-
-/** The normalised text, and for each of its characters the index of the original character. */
-function normalise(text: string): { norm: string; index: number[] } {
-  let norm = "";
-  const index: number[] = [];
-  let pendingSpace = -1;
-  for (let i = 0; i < text.length; i++) {
-    const ch = TYPOGRAPHY[text[i]] ?? text[i];
-    if (/\s/.test(ch)) {
-      if (pendingSpace === -1) pendingSpace = i;
-      continue;
-    }
-    if (pendingSpace !== -1 && norm.length > 0) {
-      norm += " ";
-      index.push(pendingSpace);
-    }
-    pendingSpace = -1;
-    norm += ch;
-    index.push(i);
-  }
-  return { norm, index };
-}
-
-type Range = { start: number; end: number; current: boolean };
-
-/** Where the quote is in `body` (original indices), or null. Must not start or end inside a word. */
-function findQuote(body: { norm: string; index: number[] }, quote: string): { start: number; end: number } | null {
-  const wanted = normalise(quote).norm;
-  if (!wanted) return null;
-  const isWord = (c: string | undefined) => c !== undefined && /\w/.test(c);
-  let at = body.norm.indexOf(wanted);
-  while (at !== -1) {
-    const end = at + wanted.length;
-    const okStart = !(isWord(body.norm[at - 1]) && isWord(body.norm[at]));
-    const okEnd = !(isWord(body.norm[end - 1]) && isWord(body.norm[end]));
-    if (okStart && okEnd) return { start: body.index[at], end: body.index[end - 1] + 1 };
-    at = body.norm.indexOf(wanted, at + 1);
-  }
-  return null;
-}
-
-function AnswerHighlight({ body, points, current }: { body: string; points: Point[]; current: number }) {
-  const ranges = useMemo(() => {
-    const normBody = normalise(body);
-    const found: Range[] = [];
-    for (const p of points) {
-      if (!p.quote) continue;
-      const r = findQuote(normBody, p.quote);
-      if (r) found.push({ ...r, current: p.verdict_id === current });
-    }
-    // This point's range wins an overlap; otherwise the earlier-starting one does.
-    found.sort((a, b) => Number(b.current) - Number(a.current) || a.start - b.start);
-    const kept: Range[] = [];
-    for (const r of found) {
-      if (kept.every((k) => r.end <= k.start || r.start >= k.end)) kept.push(r);
-    }
-    return kept.sort((a, b) => a.start - b.start);
-  }, [body, points, current]);
-
-  const parts: ReactNode[] = [];
-  let at = 0;
-  ranges.forEach((r, i) => {
-    if (r.start > at) parts.push(body.slice(at, r.start));
-    parts.push(
-      <mark key={i} className={r.current ? "mark-this" : undefined}>
-        {body.slice(r.start, r.end)}
-      </mark>,
-    );
-    at = r.end;
-  });
-  if (at < body.length) parts.push(body.slice(at));
-
-  return <p className="answer-body">{parts}</p>;
-}
 
 // --- 4. all points ------------------------------------------------------------------------------
 
@@ -591,7 +714,8 @@ function TextbookPane({
   const here = current ? passages.filter((p) => p.form === current.form && p.printed_page === current.printed_page) : [];
 
   return (
-    <section className="pane paper textbook" aria-label="Textbook">
+    <section className="pane paper textbook" aria-labelledby="related-pages">
+      <h2 id="related-pages">Related textbook pages</h2>
       {groups
         .filter((g) => g.pages.length > 0)
         .map((g) => (
@@ -645,7 +769,7 @@ function TextbookPane({
               <div className="tiny muted">
                 From the textbook, {p.section_code} {p.chapter_title}
               </div>
-              <p className="small">{p.text}</p>
+              <p className="small">{passageBody(p.text)}</p>
             </div>
           ))}
         </>

@@ -12,7 +12,8 @@ actually built.
 **SPM Flow**: practice for SPM Biology Paper 2, Section A, marked point by
 point against the answer scheme and linked to the KSSM textbook.
 
-*Updated Dec 6 to match `main` (`8a5837e`): "implemented" means the
+*Updated Dec 6 to match `main` (`8a5837e`; screens re-checked at `d3aa419`
+after review requests and teacher review were merged): "implemented" means the
 behaviour exists in the code on `main`; "pending" means planned work or
 verification that has not happened yet. Evidence and owners are in the
 [integration checklist](integration-checklist.md). First version Nov 30,
@@ -372,7 +373,7 @@ means the route and its backend tests exist; it does not mean a screen on
 
 Mock-ups: open `docs/mockups/html/index.html`.
 
-Each planned screen is mapped to what is on `main` (as of `8a5837e`, Dec 6):
+Each planned screen is mapped to what is on `main` (as of `d3aa419`, Dec 6):
 **implemented** (its own route with a working screen), **embedded** (a view
 inside another screen), **placeholder route** (the route exists but shows a
 "coming soon" page with the mock-up link), or **planned, no route**.
@@ -385,10 +386,10 @@ inside another screen), **placeholder route** (the route exists but shows a
 | 4 | Textbook viewer | Student | Inside `student-04-point.html` | Reads the textbook page(s) for a topic or a scheme point, with the linked passages | Embedded: the textbook pane of Point detail (page image, passages listed beside it); Results and Summary link pages. No standalone route |
 | 5 | Results | Student | `docs/mockups/html/student-03-results.html` | Sees marks per sub-question and ✅ / ⚠️ / ❌ per scheme point; rewrites and marks again | Implemented: `/student/attempts/:attemptId/results` |
 | 6 | Point detail | Student | `docs/mockups/html/student-04-point.html` | Reads the explanation and textbook pages; reveals the full scheme point after the hint; "Study this topic first"; asks a follow-up question ("Ask about this question") | Implemented: `/student/answers/:answerId/points/:verdictId` |
-| 7 | Request review / My review requests | Student | `docs/mockups/html/student-05-request.html` (list of requests: no mock-up yet) | Requests a teacher review of one point with a reason; sees decisions | Placeholder routes: `/student/points/:verdictId/review`, `/student/reviews`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 7 | Request review / My review requests | Student | `docs/mockups/html/student-05-request.html` (list of requests: no mock-up yet); plan `docs/plans/review-requests.md` | Requests a teacher review of one point with a reason, in a form on Point detail (opened from Results with `?review=1`); sees decisions in My review requests, a table linking to each point | Implemented: the request form is part of Point detail (`/student/answers/:answerId/points/:verdictId`); My review requests at `/student/reviews`. The old placeholder `/student/points/:verdictId/review` is removed |
 | 8 | Practice summary | Student | `docs/mockups/html/student-06-summary.html` | Sees points by topic with evidence counts, first try vs. after feedback, suggested chapters, disclaimer | Implemented: `/student/progress` (all attempts), `/student/attempts/:attemptId/summary` |
-| 9 | Review queue | Teacher | `docs/mockups/html/teacher-01-queue.html` | Picks a review request (filter by status) | Placeholder route: `/teacher`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
-| 10 | Review a point | Teacher | `docs/mockups/html/teacher-02-review.html` | Keeps or awards the point with a comment; can suggest the wording as an accepted wording | Placeholder route: `/teacher/reviews/:reviewId`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
+| 9 | Review queue | Teacher | `docs/mockups/html/teacher-01-queue.html`; plan `docs/plans/teacher-review.md` | Picks a review request (filter by status) | Implemented: `/teacher` (Waiting / Decided tabs, `?tab=decided`) |
+| 10 | Review a point | Teacher | `docs/mockups/html/teacher-02-review.html`; plan `docs/plans/teacher-review.md` | Keeps or awards the point with a comment; can suggest the wording as an accepted wording | Implemented: `/teacher/reviews/:reviewId` |
 | 11 | Papers | Admin | `docs/mockups/html/admin-01-papers.html` | Sees papers with status and progress ("5 of 8 questions extracted"); publishes or unpublishes | Placeholder route: `/admin`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 | 12 | Upload papers | Admin | Part of `admin-01-papers.html` (multi-row form: no mock-up yet) | One row per paper (source, year, question PDF, scheme PDF); duplicate warning. Each paper then goes to Assign pages | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 | 13 | Extraction check | Admin | `docs/mockups/html/admin-02-extraction.html` | One question at a time: its scans on the left; editable fields on the right, with each point's printed wording beside it; fixes fields (including the scheme kind), resolves warnings, re-extracts a question (after a confirmation that it may replace corrections to that question), publishes | Placeholder route: `/admin/papers/:paperId`. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
@@ -397,16 +398,15 @@ inside another screen), **placeholder route** (the route exists but shows a
 | 16 | Jobs and failures | Admin | No mock-up yet | Sees job status, progress and errors | **Outside this submission's scope** (no endpoint; paper-level progress and errors are on Papers and Extraction check). A placeholder route `/admin/jobs` and its tab remain; Amirul to reconcile the navigation |
 | 17 | Assign pages | Admin | Interaction sketch (approved; not in the repo yet) | PDF preview and page thumbnails on the left, eight rows (Q1–8) with Question pages and Scheme pages cells on the right; clicks a cell, then thumbnails to add or remove pages ("Assigning: Q1 · Scheme PDF"); a page can serve several questions; cost estimate; **Start extraction** once every row has pages from both PDFs; questions not found are highlighted | Planned, no route. Not implemented on `main` as of `8a5837e`; Amirul; awaiting confirmation of in-progress work. |
 
-On `main`: 6 implemented screens (1, 2, 3, 5, 6, 8), 1 embedded view (4),
-8 screens behind placeholder routes (7, 9, 10, 11, 13, 14, 15, 16), and 2
+On `main`: 9 implemented screens (1, 2, 3, 5, 6, 7, 8, 9, 10), 1 embedded
+view (4), 5 screens behind placeholder routes (11, 13, 14, 15, 16), and 2
 planned screens without a route (12, 17).
 
-The **main workflow** on `main` is the student journey: sign in (1) →
-paper library (2) → practice (3) → results (5) → point detail (6, with the
-embedded textbook viewer, 4) → practice summary (8). All six screens are
-implemented. The first version also put **request review / my review
-requests** (7) in the main workflow; it is a placeholder on `main` and stays
-**pending** (Amirul), as do the teacher screens that decide a review (9, 10).
+The **main workflow** is screens 2, 3, 5, 6, 7 and 8 (student), as in the
+first version: paper library (2) → practice (3) → results (5) → point detail
+(6, with the embedded textbook viewer, 4) → request review / my review
+requests (7) → practice summary (8). All six are implemented on `main`. The
+teacher screens that decide a review (9, 10) are implemented too.
 
 **States each screen handles:**
 
@@ -616,8 +616,7 @@ requests** (7) in the main workflow; it is a placeholder on `main` and stays
   - Every point on the **Results** and **Point detail** screens shows the
     verdict, the student's quoted words and the expected wording.
   - The student can **request a teacher review** of any point (backend
-    implemented; the request and teacher screens are not on `main` yet, see
-    [Screens](#screens)). The teacher's context
+    and screens 7, 9 and 10 implemented, see [Screens](#screens)). The teacher's context
     (`GET /teacher/review-requests/{id}`) holds the question, the answer, the scheme points, the
     AI's verdict, quote and reason per point, the textbook passages the AI
     used, and the student's reason. The teacher keeps the mark or awards the
@@ -829,7 +828,7 @@ claim that a criterion is met.
 | Measure | Floor for your team size | Your count | Where to see them |
 |---|---|---|---|
 | Team size | — | 4 | — |
-| Screens in the main workflow | 6 | 6 implemented on `main`: Sign in / Register (1), Paper library (2), Practice (3), Results (5), Point detail (6), Practice summary (8). The textbook viewer (4) is embedded in Point detail and not counted. Request review (7) is pending (Amirul) and not counted | Screens table |
+| Screens in the main workflow | 6 | 6 implemented on `main`: Paper library (2), Practice (3), Results (5), Point detail (6), Request review / My review requests (7), Practice summary (8). The textbook viewer (4) is embedded in Point detail and not counted (17 screens in total) | Screens table |
 | User roles | 3 | 3 (student, teacher, admin) | Roles section |
 | Tables or collections | 7 | 20 | Data model table |
 | Working API endpoints | 18 | 48 implemented in the backend; the screens on `main` use the auth and student endpoints only (teacher and admin screens pending) | API table; [integration checklist](integration-checklist.md) |
@@ -849,7 +848,7 @@ Pending work and verification, with owners, is tracked in the
 ## Changes since the first version
 
 Started Dec 6 from verified differences between the first version (Nov 30)
-and `main` (`8a5837e`), plus cuts agreed at the feature freeze. To be updated
+and `main` (`8a5837e`, screens re-checked at `d3aa419`), plus cuts agreed at the feature freeze. To be updated
 at the final review.
 
 **Cut (agreed):**
@@ -858,10 +857,6 @@ at the final review.
   submission's scope (Dec 6). Paper-level progress, errors and the budget
   pause remain on the admin paper endpoints.
 - Turning a teacher decision into an evaluation case: not built.
-
-**Recounted, not cut:** the main workflow is now counted as the implemented
-student journey (screens 1, 2, 3, 5, 6, 8). Request review (7), which the
-first version counted, is pending, not removed.
 
 **Changed:**
 
@@ -889,7 +884,6 @@ first version counted, is pending, not removed.
 - **VM:** the proposal mentioned e2-micro; the plan is now about 4 GB
   (e2-medium class). Deployment status awaits Reece's confirmation.
 
-**Still pending (not cut):** the teacher, admin and review-request screens
-(Amirul); deployment, CI coverage, the evaluation runner, results and the
+**Still pending (not cut):** the admin screens (Amirul); deployment, CI coverage, the evaluation runner, results and the
 threat model (Reece); the final content pack (Hazim); the final marking
 configuration (Khayyum). See the [integration checklist](integration-checklist.md).

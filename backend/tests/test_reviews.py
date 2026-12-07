@@ -175,10 +175,17 @@ def test_an_awarded_point_cannot_be_requested(world):
     assert response.json()["error"]["code"] == "already_awarded"
 
 
-def test_empty_reason_is_refused(world):
+@pytest.mark.parametrize("reason", ["", "   ", " \t\n "])
+def test_empty_or_blank_reason_is_refused(world, reason):
     response = world["student"].post(f"/api/verdicts/{verdict_id(world, 'P4')}/review-requests",
-                                     json={"reason": ""})
+                                     json={"reason": reason})
     assert response.status_code == 422
+    assert world["db"].scalar(select(ReviewRequest)) is None
+
+
+def test_reason_is_stored_trimmed(world):
+    body = request(world, reason="  Builds up means accumulates.\n")
+    assert body["reason"] == "Builds up means accumulates."
 
 
 def test_my_requests_are_mine_newest_first(world):
@@ -312,11 +319,34 @@ def test_a_request_is_decided_once(world):
     assert response.json()["error"]["code"] == "already_decided"
 
 
-def test_a_decision_needs_a_comment(world):
+@pytest.mark.parametrize("comment", ["", "   ", "\n\t"])
+def test_a_decision_needs_a_comment(world, comment):
     review = request(world)
     response = world["make"]("teacher@demo.test").post(
-        f"/api/teacher/review-requests/{review['id']}/decision", json={"decision": "award", "comment": ""})
+        f"/api/teacher/review-requests/{review['id']}/decision",
+        json={"decision": "award", "comment": comment})
     assert response.status_code == 422
+    world["db"].expire_all()
+    assert world["db"].get(ReviewRequest, review["id"]).status == "waiting"
+
+
+def test_blank_suggested_wording_is_refused(world):
+    review = request(world)
+    response = world["make"]("teacher@demo.test").post(
+        f"/api/teacher/review-requests/{review['id']}/decision",
+        json={"decision": "award", "comment": "Fine.", "suggested_wording": "   "})
+    assert response.status_code == 422
+    assert world["db"].scalar(select(AcceptedWording)) is None
+
+
+def test_comment_and_wording_are_stored_trimmed(world):
+    review = request(world)
+    detail = world["make"]("teacher@demo.test").post(
+        f"/api/teacher/review-requests/{review['id']}/decision",
+        json={"decision": "award", "comment": "  Same idea. ",
+              "suggested_wording": " lactic acid builds up\n"}).json()
+    assert detail["teacher_comment"] == "Same idea."
+    assert world["db"].scalar(select(AcceptedWording.wording)) == "lactic acid builds up"
 
 
 def test_suggested_wording_goes_to_admins_as_pending(world):

@@ -1,6 +1,7 @@
 # Integration checklist
 
-**As of `main` at `8a5837e` (Dec 6, 14:16 CST).** This file holds the team's
+**As of `main` at `8a5837e` (Dec 6, 14:16 CST); review-request and teacher
+rows re-checked at `d3aa419` (pipeline #148).** This file holds the team's
 only evidence table and the final walkthroughs. What the app does is in
 [`docs/spec.md`](spec.md); this file says how far each part is proven. Owner of
 this file: Khayyum. Update a row only with evidence (commit, pipeline, log or
@@ -52,7 +53,7 @@ marking run on `main`, and no VM run were found: those cells say *unknown* or
 | Results, hints, reveal, explanations | Backend in `practice/` (!32); Results and Point detail screens (!28, !30); explanations from `scripts/textbook` step 08 (!26) | `test_feedback` | L3–L4 (backend) | #135 | none | Hints: no generator (page pointer shown). Pack with explanations · Hazim. S6–S7 |
 | Textbook pages, linked passages | `/textbook/...`, `scheme_point_pages` (!21); pane in Point detail (!30) | `test_feedback`, `test_load_content` | L3–L4 (backend) | #135 | none | S8 |
 | Practice summary | Backend `summary/` and screen (!29) | `test_summary` | L3–L4 (backend) | #135 | none | S10 |
-| Review requests, teacher decisions | Backend `reviews/` (!11). Screens: placeholders | `test_reviews` | L3–L4 (backend) | #135 | none | Screens 7, 9, 10 · Amirul. T1–T4 blocked |
+| Review requests, teacher decisions | Backend `reviews/` (!11, blank-text check !39). Screens 7 (!38), 9 and 10 (!40) | `test_reviews` | L3–L4 (backend) | #148 | none | Screens not walked through yet. T1–T4 |
 | Accepted wordings | Backend (!23), approved wordings in the marking prompt. Screen: placeholder | `test_accepted_wordings`, `test_marking_service` | L3–L4 (backend) | #135 | none | Screen 14 · Amirul. T5 blocked |
 | Ask, study pages | Backend `ask/` (!22, !33); in Point detail (!30) | `test_ask`, `test_ask_checks`, `test_study_pages` | L3–L4 (backend) | #135 | none | S8 |
 | Admin upload → publish | Backend `ingestion/` (!34). Screens: placeholders or no route | `test_admin_papers`, `test_page_map`, `test_pdf`, `test_smoke_admin_ingestion`, `test_admin_ingestion_mysql` | L4 (incl. MySQL, real poppler, real upload) | #135 (MySQL and poppler skipped) | none | Live extraction via this path: never run. Screens 11–13, 17 · Amirul. VM check · Khayyum + Reece. A1–A9 |
@@ -83,16 +84,16 @@ Run each row in *local-isolated* first, where useful, then on the VM.
 
 ### Teacher
 
-Blocked on `main`: the review-request, queue and review screens are
-placeholders (screens 7, 9, 10). An API-only check may be recorded but does not
+Screens 7, 9 and 10 are on `main` (!38, !40); T5 is still blocked on the
+accepted-wordings screen (14). An API-only check may be recorded but does not
 pass these rows.
 
 | ID | Action | Expected | Environment | Owner | Evidence / result | Status |
 |---|---|---|---|---|---|---|
-| T1 | Student requests a review of a point, with a reason | Request waiting; the mark stays | VM | Amirul (screen), Hazim (backend) | | Blocked (screen 7) |
-| T2 | Approved teacher opens the queue and the request | Question, answer, scheme points, AI verdict, quote and reason, passages, the student's reason | VM | Amirul, Hazim | | Blocked (screens 9, 10) |
-| T3 | Teacher keeps or awards, with a comment | Decision saved; comment required | VM | Amirul, Hazim | | Blocked (screen 10) |
-| T4 | Student opens the point and My review requests | Decision badge and comment; an award updates the marks and the summary; AI verdict kept | VM | Amirul, Hazim | | Blocked (screen 7) |
+| T1 | Student requests a review of a point, with a reason | Request waiting; the mark stays | VM | Amirul (screen), Hazim (backend) | | VM: not run |
+| T2 | Approved teacher opens the queue and the request | Question, answer, scheme points, AI verdict, quote and reason, passages, the student's reason | VM | Amirul, Hazim | | VM: not run |
+| T3 | Teacher keeps or awards, with a comment | Decision saved; comment required | VM | Amirul, Hazim | | VM: not run |
+| T4 | Student opens the point and My review requests | Decision badge and comment; an award updates the marks and the summary; AI verdict kept | VM | Amirul, Hazim | | VM: not run |
 | T5 | Teacher suggests a wording; admin approves it | Later marking of that point includes the wording | VM | Amirul, Hazim | | Blocked (screen 14) |
 
 ### Admin
@@ -133,7 +134,7 @@ rows can be checked through the API only, recorded as "API only".
 | X4 | Content pack on the VM, `load_content` run, one deploy afterwards proves the data survives | Khayyum, Hazim, Reece | X3, final pack | Pending |
 | X5 | CI runs the MySQL and real-poppler tests (MySQL service, `poppler-utils`) | Reece | — | Pending ([handoff](plans/admin-ingestion.md#handoffs-and-remaining-checks)) |
 | X6 | Threat model `docs/threat-model.md` | Reece | — | Pending |
-| X7 | Screens 7, 9–15, 12 and 17 on `main`; reconcile the admin navigation for the out-of-scope Jobs tab | Amirul | — | Not implemented on `main` as of `8a5837e`; awaiting confirmation of in-progress work |
+| X7 | Screens 11–15 and 17 on `main` (7, 9 and 10 landed in !38 and !40); reconcile the admin navigation for the out-of-scope Jobs tab | Amirul | — | Admin screens not implemented on `main` as of `d3aa419`; awaiting confirmation of in-progress work |
 | X8 | Human acceptance review | Reece, Hazim, Khayyum | S1–S10 on the VM | Pending ([checklist](plans/feedback-and-cache.md#deferred-human-acceptance-review)) |
 | X9 | Security remediation (below) | Khayyum, with staff | — | Pending |
 | X10 | Commit the required evaluation cases (`eval/cases.jsonl` or the split files, in the `eval/README.md` format, at least 15 cases including 3 or more `security` cases) and `eval/results.json` from the real-model run | Reece | The runner; the held-out run (X2) for the held-out results | Currently absent from `main`; to be committed (a status, not a decision to exclude them). Khayyum has not opened the held-out cases |
@@ -164,7 +165,7 @@ wider analysis; this is only the status of one finding.
 
 ## 5. Handoffs
 
-- **Amirul:** screens 7, 9–15, 12 and 17 are placeholders or have no route on
+- **Amirul:** screens 11–15 and 17 are placeholders or have no route on
   `main` (see the [screens table](spec.md#screens)). Please confirm any
   in-progress work. The Jobs screen and `GET /admin/jobs` are outside this
   submission's scope, but the admin layout still has a Jobs tab and the

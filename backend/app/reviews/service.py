@@ -44,7 +44,7 @@ def create_request(db: Session, user: CurrentUser, verdict_id: int, reason: str)
     if repo.request_for_verdict(db, verdict_id) is not None:
         raise already
 
-    request = ReviewRequest(point_verdict_id=verdict_id, student_id=user.id, reason=reason.strip(),
+    request = ReviewRequest(point_verdict_id=verdict_id, student_id=user.id, reason=reason,
                             status="waiting")
     db.add(request)
     try:
@@ -85,10 +85,10 @@ def decide(db: Session, teacher: CurrentUser, request_id: int, body: DecisionReq
 
     request.status = "awarded" if body.decision == "award" else "kept"
     request.teacher_id = teacher.id
-    request.teacher_comment = body.comment.strip()
+    request.teacher_comment = body.comment
     request.decided_at = utcnow()
     if body.suggested_wording is not None:
-        db.add(AcceptedWording(scheme_point_id=point.id, wording=body.suggested_wording.strip(),
+        db.add(AcceptedWording(scheme_point_id=point.id, wording=body.suggested_wording,
                                status="pending", suggested_by=teacher.id, review_request_id=request.id))
     db.flush()
     if request.status == "awarded":

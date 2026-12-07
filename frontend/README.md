@@ -53,7 +53,8 @@ to show on screen.
 | `src/App.tsx` | Routes; `/student`, `/teacher`, `/admin` each load lazily behind `RequireRole` |
 | `src/auth/` | Who is signed in (`/api/auth/me`), the role check on entry |
 | `src/layouts/AppLayout.tsx` | Header, section tabs, sign out |
-| `src/pages/<role>/` | Each section's screens (student: `Library`, `Practice`, `Results`, `PointDetail`, `Summary`) |
+| `src/pages/<role>/` | Each section's screens (student: `Library`, `Practice`, `Results`, `PointDetail` (with the review request form), `ReviewRequests`, `Summary`; teacher: `ReviewQueue`, `ReviewPoint`) |
+| `src/components/` | Pieces shared across sections: `AnswerHighlight` (quotes in an answer), `passageBody`, UTC date helpers, review status pills |
 | `src/styles.css` | Base copied from `docs/mockups/html/style.css`, so screens match the mock-ups |
 
 The frontend only hides screens; the backend checks the role on every request.
