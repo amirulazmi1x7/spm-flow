@@ -107,7 +107,7 @@ rows can be checked through the API only, recorded as "API only".
 |---|---|---|---|---|---|---|
 | A1 | Upload the largest existing pair (Kedah 2025, 45 + 31 pages) | `needs_pages`, previews of every page, finishes within 45 s | Local-isolated → VM (timing counts only on the VM) | Khayyum; screen Amirul | L4 (`d8c7f12`): this pair uploaded over HTTP in 9.1 s on a laptop, API only; previews and status not recorded for this row | Local: partial (L4) · VM: not run |
 | A2 | Upload the same pair again | 409 duplicate, with a warning | Local-isolated → VM | Khayyum | | Local: not run · VM: not run |
-| A3 | Assign pages for Q1–8 from both PDFs | Start enabled only when every row has pages from both; estimate shown | Local-isolated → VM | Amirul (screen 17), Khayyum | | Blocked for the screen (no route) |
+| A3 | Assign pages for Q1–8 from both PDFs | Start enabled only when every row has pages from both; estimate shown | Local-isolated → VM | Amirul (screen 17), Khayyum | | Screen 17 implemented (`/admin/papers/:paperId/pages`, plan `docs/plans/admin-assign-pages.md`); checked locally in mock mode, VM check pending |
 | A4 | Start extraction | One `extract_paper` job; progress "x of 8 questions extracted" | Local-isolated (mock) → VM (real, approved spend, ≈16 requests) | Khayyum | | Local: not run · VM: not run |
 | A5 | Wait for the result | `needs_check`, or `needs_pages` with a not-found question flagged | Local-isolated (mock) → VM | Khayyum | | Local: not run · VM: not run |
 | A6 | Review and correct the draft; re-extract one question | Corrections saved; re-extract asks for confirmation and rewrites only that question | Local-isolated → VM | Amirul (screen 13), Khayyum | | Blocked for the screen |
