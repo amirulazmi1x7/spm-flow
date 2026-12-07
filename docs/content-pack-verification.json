@@ -1,0 +1,78 @@
+{
+  "verified_at_utc": "2026-12-07T00:53:36.621596+00:00",
+  "application_commit": "d3aa4192298938a74f6f945b7e45794f5b99c0b0",
+  "environment": "disposable MySQL database and temporary files directory; mock provider; no model calls",
+  "mysql_version": "8.4.13",
+  "migration_head": "3e8b5d1c7a42",
+  "pack_sha256": "925d23b993d8acbd61806e63d6ad6289bf413429e2c9b9c96b1fccad1097f081",
+  "pack_file_count": 771,
+  "pack_total_bytes": 496135801,
+  "row_counts": {
+    "jobs": 0,
+    "textbook_pages": 457,
+    "topics": 113,
+    "users": 0,
+    "llm_calls": 0,
+    "papers": 5,
+    "sessions": 0,
+    "textbook_chunks": 933,
+    "attempts": 0,
+    "extraction_runs": 0,
+    "paper_pages": 304,
+    "questions": 40,
+    "sub_questions": 177,
+    "answers": 0,
+    "ask_messages": 0,
+    "scheme_points": 492,
+    "point_verdicts": 0,
+    "scheme_point_pages": 1476,
+    "review_requests": 0,
+    "accepted_wordings": 0
+  },
+  "first_load": {
+    "loaded": {
+      "topics": 113,
+      "papers": 5,
+      "textbook pages": 457,
+      "textbook chunks": 933,
+      "scheme point pages": 1476,
+      "explanations": 484
+    },
+    "skipped": {}
+  },
+  "second_load": {
+    "loaded": {},
+    "skipped": {
+      "topics": 113,
+      "papers": 5,
+      "textbook pages": 457,
+      "textbook chunks": 933,
+      "scheme point pages": 1476,
+      "explanations": 484
+    }
+  },
+  "second_load_all_table_rows_unchanged": true,
+  "copied_images_checked_byte_for_byte": 761,
+  "links_checked": 1476,
+  "points_with_related_links": 492,
+  "prepared_explanations_checked": 484,
+  "points_without_prepared_explanations": 8,
+  "existing_explanation_preserved_on_third_load": true,
+  "preservation_load": {
+    "loaded": {},
+    "skipped": {
+      "topics": 113,
+      "papers": 5,
+      "textbook pages": 457,
+      "textbook chunks": 933,
+      "scheme point pages": 1476,
+      "explanations": 484
+    }
+  },
+  "source_pack_and_originals_unchanged": true,
+  "download_files_preserved": 462,
+  "approved_paper_exports_preserved": 5,
+  "vm_acceptance": "pending VM access; not performed",
+  "semantic_review": "not performed; related-page links do not assert verified textbook support",
+  "disposable_database_and_files_removed": true
+}
