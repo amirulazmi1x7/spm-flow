@@ -242,3 +242,27 @@ change to force agreement; prompt iteration is Dec 5.
 9. Start fresh, same text, Mark: a new `point_verdicts` set, no new `llm_calls` row.
 
 Local tests do not prove this checkpoint.
+
+## Deferred human acceptance review
+
+Saved at Khayyum's request on 2026-12-05. This review is pending; saving it does not count as
+sign-off or completion of the VM checkpoint. Revisit during the integrated student walkthrough.
+
+- **Fair marks:** Reece and Hazim independently judge development cases against the question and
+  the reviewed official scheme. Discuss disputed paraphrases, required scientific terms and
+  spelling decisions. Ask someone familiar with SPM biology marking when the scheme is ambiguous.
+  Khayyum uses the development set only; the held-out set stays with the independent evaluator.
+- **Useful feedback:** Khayyum tries a correct answer, a paraphrase, a spelling mistake, an
+  incomplete answer and a wrong answer. Check whether the feedback explains the problem and helps
+  the student improve, and whether suggested textbook pages relate to the question.
+- **Expected student flow:** save, leave, resume, mark, read feedback, reveal and rewrite. Check
+  that the interface makes sense without someone explaining it. Verify Amirul's handoff to hide
+  a miss's model reason until the student reveals the scheme point, so the hint comes first.
+- **Accepted limitations in practice:** inspect examples of page-pointer hints, scheme-based
+  restatements, missing explanations and imperfect textbook matches. Confirm they remain useful
+  and are presented honestly; do not require another review of all five papers merely for this
+  checklist.
+
+Suggested session: 20–30 minutes on one real paper. Record the sub-question ref, answer, expected
+mark, actual result and what felt unfair, confusing or unhelpful. Code tests verify the mechanics;
+human review judges grading fairness and whether the learning experience meets expectations.
