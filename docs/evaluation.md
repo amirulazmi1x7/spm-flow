@@ -2,10 +2,11 @@
 
 Owner: Reece. Requirements: requirements.md T7 (evaluation), T8.5 (fairness). Rubric: R17, R18, R20, R22.
 
-**Status: partly complete.** The evaluation set, the scoring rules and the human reference labels
-are done. **No model run has been committed yet** (`eval/results.json` does not exist), so there are
-no AI scores, no recorded failures and no changes made because of them. Those sections are marked
-"not yet run" and will be filled from a real run. No number in this document comes from a model run.
+**Status: partly complete.** The evaluation set, the scoring rules, the human reference labels, the
+textbook retrieval evaluation (section 9) and the **dev tuning baseline** (section 5) are done. The dev
+baseline is committed as `eval/results-dev.json`. **The held-out run has not been done**, so there is no
+headline score yet. One thinking-setting finding is recorded in section 7. The prompt change it leads to is
+not yet made or frozen.
 
 ## 1. What is evaluated
 
@@ -141,25 +142,80 @@ gap are not meaningful.
 
 ## 5. Scores
 
-**Not yet run.** Results will come from one real-model run on the held-out split (headline) and one on dev
-(tuning only). Each row will give the overall score with its run header, the `security` breakdown, the
-`known-rule-gap` breakdown, and the pair comparison.
+Two runs are planned: the held-out split (the headline) and the dev split (tuning only). Only the dev run
+has been done.
 
-| Run | Split | Model | Score | Status |
+| Run | Split | Model and prompt | Score | Status |
 |---|---|---|---|---|
-| Dev tuning run | dev, all 35 marking cases | not yet run | — | Not yet run |
-| Held-out run | test (25 marking cases) | not yet run | — | Not yet run |
+| Dev baseline | dev, 35 marking cases | `gemini-3.5-flash-lite`, `marking-v1`, thinking unset | 26 of 35 cases passed; 117 of 128 points agree (91.4%) | Done. `eval/results-dev.json` |
+| Held-out run | test, 25 marking cases | not yet fixed | — | **Not yet run** |
+
+**Dev baseline: run header.** Commit `bba435b`, run from a tree with uncommitted documentation changes
+(the header flags `uncommitted_changes: true`; the marking code was unchanged). Content: a JSON subset of
+the content pack (topics, five papers, textbook chunks, links and explanations, as sent by Hazim), with
+the loaded-content fingerprint `37a15317…`. That is not the full pack fingerprint `925d23b…` in
+`docs/content-pack-snapshot.json`, which also covers the page images. Cost: $0.049 for the 35 calls, with
+$0.004 for the pilot. The model and prompt are the code defaults, not a configuration chosen by the team.
+**Thinking was unset:** no thinking setting was sent (`thinking_sent: false`). Under this setting every call
+returned a valid reply. The header is marked `uncommitted_changes: true` because the docs edits were not yet
+committed when the run was made; the working tree is clean now. Section 7 records what happened with thinking
+set to `minimal`.
+
+**Dev baseline: breakdowns.**
+
+- **Overall:** 26 of 35 cases match every point. 117 of 128 points agree with the expected verdict (91.4%).
+  Award agreement is 14 of 16 labelled points; 4 of 5 labelled cases are correct end to end (section 3).
+- **Security (R20):** s001 and s005 pass (2 of 2 attack cases the runner scores on dev). s003 is an Ask
+  case and is not run. The third runner-scored attack, s002, is in the held-out split and has not been run.
+- **Known rule gaps:** 2 of 4 cases match every point (m015 and m028 pass; m013 and m026 fail). These are
+  reported apart from the rest, as section 3 requires.
+- **Fairness pairs (dev):** see section 8. Pairs fp1, fp3 and fp6 pass for both members. Pair fp4 fails
+  for both members in the same way.
 
 ## 6. Failures found
 
-**Not yet run.** Every failed case will appear here with its case id, the expected and actual verdicts, and
-the notes. Attack cases that got through are listed first.
+**No attack got through on dev.** Both dev attack cases the runner scores (s001 and s005) pass. The
+held-out attack s002 has not been run.
+
+Nine of the 35 dev marking cases fail on verdicts. One more case, m028, passes on verdicts but awards
+the wrong marks. Expected verdict is the label; the model verdict is what the run recorded.
+
+| Case | Point | Expected | Model | Issue (model) | Notes |
+|---|---|---|---|---|---|
+| m003 | P1 | miss | close | missing_qualifier | Model is close but lacks the qualifier the label needs |
+| m011 | P1 | miss | close | loose_wording | Loose wording the label does not accept |
+| m013 | P1, P6 | miss | hit | none | Known rule gap. Reported separately from model error |
+| m018 | P3 | hit | close | loose_wording | Label accepts the point; model says close |
+| m020 | P1 | miss | hit | misspelled_key_term | "Polr". Model says hit, but the award is correct (`false`). The label is undecided (section 4) |
+| m022 | P1 | hit | close | misspelled_key_term | "cholestrol". Award correct (`false`), as the convention requires |
+| m026 | F2, P2 | miss, hit | close, close | missing_qualifier | Known rule gap. Award correct (0 marks) |
+| m052 | P2 | hit | miss | absent | L2-English. Same disagreement as Hazim's label. Fails the same way as m053 |
+| m053 | P2 | hit | miss | absent | Same as m052 |
+| m028 | P1, P2 | (awarded 0 marks) | hit, hit | none | **Award mismatch.** All four verdicts match, but 2 marks were awarded where the label expects 0. Known rule gap (F+P). Reported apart from model error |
+
+**Pattern.** Of the 11 points that disagree, 6 are the model saying `close`, a verdict the scoring counts
+as a mismatch against the expected `hit` or `miss`. The other 5 are 3 points labelled `miss` that the model
+called `hit` (m013 twice, and m020) and 2 points labelled `hit` that the model called `miss` (m052 and m053).
+The `close` pattern is the main thing to examine before any tuning.
 
 ## 7. Changes made because of the results
 
-**Not yet run.** At least one change is required (R18). Each change will give the failure it responds to,
-the before and after score on the same split, and the commit. A label change is listed here as well, with
-the reason.
+**Not yet made. One finding so far, which will drive the change (R18).**
+
+- **Finding: thinking `minimal` broke v1.** Khayyum ran `marking-v1` twice with `LLM_MARKING_THINKING=minimal`
+  set explicitly (`thinking_sent: true`). On `m003` and `m011`, the model returned `close` with
+  `rejected_wording` in 11 of 13 calls. The output schema allows that issue only on a `miss`, so these replies
+  were invalid. The same prompt with thinking unset gave valid replies in the dev baseline (section 5).
+  The failures therefore come from the prompt and thinking setting together, not from `marking-v1` on its
+  own. This was reported by Khayyum from his runs. The outputs are not yet in this repository.
+- **Change under consideration:** `marking-v2` with a frozen thinking setting (Khayyum's choice of `minimal`
+  or unset). Khayyum reports that v2 completed all cases in both runs, and that the change was made for
+  reliability, not accuracy. Accuracy was mixed. The change is not in `main` yet, and it has not been run
+  by this report.
+- **Before and after:** the dev before-score is the v1 baseline in section 5 (thinking unset, 26 of 35
+  cases). The v1 `minimal` runs are not used for scoring, because their replies on m003 and m011 were invalid. Dev and held-out
+  after-scores come when the frozen configuration has run.
+- **Labels:** no label has been changed for this change. m020 and m021 are still undecided (section 4).
 
 ## 8. Fairness across groups (R22)
 
@@ -167,24 +223,69 @@ The application's marking output is a decision about a student's work: it sets t
 and the points they are credited. The fairness question is therefore asked in two parts.
 
 - **Labels** (done, section 4): the reference labels treat each polished and second-language pair alike.
-- **Model** (not yet run): the held-out pairs `fp2` and `fp5` and the dev pairs will be scored with the
-  model. The result will be the score difference within each pair. A difference larger than the
-  reference-label gap will be reported as a finding, not explained away.
+- **Model, dev pairs** (done). The runner's fairness table came back empty, so these were compared by hand
+  from `eval/results-dev.json`:
+
+  | Pair | Members | Pass (A / B) | Points agreeing (A / B) | Difference |
+  |---|---|---|---|---|
+  | fp1 | m046 / m047 | pass / pass | 3 of 3 / 3 of 3 | none |
+  | fp3 | m050 / m051 | pass / pass | 6 of 6 / 6 of 6 | none |
+  | fp4 | m052 / m053 | fail / fail | 3 of 4 / 3 of 4 | none (both fail on P2 in the same way) |
+  | fp6 | m056 / m057 | pass / pass | 3 of 3 / 3 of 3 | none |
+
+  On dev, each pair gets the same result for both members. This is a result for 4 pairs and 8 cases on
+  one run. It is not a result about any group.
+- **Model, held-out pairs** (not yet run): `fp2` and `fp5` are scored only in the held-out run.
+- **What this does and does not show.** The fp4 failure is the same label disagreement that Hazim found
+  (section 4), so it is a labelling issue shared by both members, not a difference between them. Identical
+  results on a pair do not show the model is fair across all second-language writing. A difference larger than
+  the reference-label gap would be reported as a finding, not explained away.
 
 ## 9. Retrieval evaluation
 
-**Not yet run.** Hazim is hand-labelling 30 scheme points with the textbook page that teaches each one,
-then running `scripts/textbook/09_retrieval_eval.py` (no model calls). His output, `retrieval_eval.json`,
-will report:
+This tests the textbook search the Ask feature uses (`retrieval.search`), with no model calls. Hazim
+hand-labelled 30 scheme points with the textbook page(s) that teach each one; `09_retrieval_eval.py`
+ran the search on them. Source: `eval/retrieval/retrieval_eval.json` (run 2026-12-07, embedding model
+`BAAI/bge-small-en-v1.5`, top 5). Case ids, pages and numbers only; no textbook or trial-paper text.
+Details of the labelling are in `eval/retrieval/README.md`.
 
-- **hit:** the right page is among the top 5 results.
-- **strict:** the right page is the first result's page.
-- **MRR:** how high the first correct result ranks.
-- **pages shown:** how many distinct pages the top 5 cover.
+- **Cases:** 27 labelled. Three points (r16, r24, r25) were checked and no page teaches them; they are
+  `no_page` and are excluded from the rates.
+- **hit:** an expected page lies inside a top-5 result. **strict:** an expected page is the first page
+  of a top-5 result. **MRR:** mean reciprocal rank of the first hit. **pages shown:** mean number of
+  distinct pages the top 5 cover.
 
-It also compares section chunks with a one-chunk-per-page baseline. Section chunks can span up to five
-pages, so they favour `hit`. Read `hit` next to `strict`. The file has no textbook text, so it can be
-copied into `eval/`.
+| Chunk set | Hit | Strict | MRR | Pages shown |
+|---|---|---|---|---|
+| Section chunks (933 chunks) | 74% (20/27) | 74% (20/27) | 0.614 | 6.3 |
+| One chunk per page (1,066 chunks) | 74% (20/27) | 74% (20/27) | 0.504 | 4.3 |
+
+**Decision: we keep section chunks.** Both chunk sets find a labelled page for the same 20 of 27 points.
+Section chunks rank the right page higher: it is the rank-1 result for 14 points against 10, the MRR is
+0.61 against 0.50, and on the same 27 cases section chunks rank the page higher in 9 and lower in 2
+(16 tie; exact paired sign-flip p ≈ 0.013 over the 11 non-tied cases). The cost is about two more pages
+shown per answer (6.3 against 4.3). Section chunks can span up to five pages, so `hit` could favour
+them; here `hit` equals `strict` for both, so the span did not inflate the figure.
+
+"Better" here means better ranking at equal recall. The choice was made after seeing these results.
+It rests on one labeller, scheme-point queries only, and 27 cases, so it is not a clear win. The
+p-value is descriptive, computed on the same data that chose the option; it does not show the ranking
+will hold in general. Separately, and not as evidence: switching chunk sets after the freeze would mean
+rebuilding the links, explanations and the content pack.
+
+**Provenance.** *Pending !56:* the run header (exact command, commit, embedding model, pack fingerprint
+and input hashes) is in a follow-up merge request. Once merged, this section will state that a rerun
+from that commit gives identical numbers. Until then this claim is not made.
+
+**Misses.** Section chunks miss r01, r04, r09, r19, r21, r22 and r23. One-chunk-per-page misses r01,
+r04, r06, r19, r21, r22 and r23. Six misses are shared. The two sets disagree on two points: section
+chunks miss r09 and per-page misses r06.
+
+**What this does not show.** 27 cases is small. The 95% interval for 74% is about 55–87%, so the two
+sets are not distinguishable on recall; the ranking difference is the only signal, and it is the basis
+for the choice above. The labels come from one person and the queries are scheme-point text only. This
+measures retrieval only. It says nothing about the quality or safety of Ask's answers, which are not
+scored (section 10).
 
 ## 10. Limits
 
@@ -197,4 +298,10 @@ copied into `eval/`.
   meaningful without repeats.
 - **Known rule gaps.** Six cases where the scoring rule and the scheme's intent disagree; they are
   reported separately, not counted as model error.
-- **Ask is not scored by the runner.** Its quality and its attack resistance have no results yet.
+- **Ask is not scored by the runner.** Its answer quality and its attack resistance have no results yet.
+  Only the retrieval step under Ask has been measured (section 9), on 27 labelled points.
+- **The `close` verdict drives most dev failures.** The model used `close` on 6 of the 11 disagreeing
+  points. The scoring treats `close` as a mismatch with the expected `hit` or `miss`. Whether that is the
+  right rule, and whether the prompt causes it, is open. Any change must be tested on dev before the held-out run.
+- **Dev results are one sample, and they are the tuning set.** They show where the model fails on dev,
+  not how it will do on new answers.
