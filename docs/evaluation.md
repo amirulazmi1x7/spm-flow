@@ -5,7 +5,8 @@ Owner: Reece. Requirements: requirements.md T7 (evaluation), T8.5 (fairness). Ru
 **Status: partly complete.** The evaluation set, the scoring rules, the human reference labels, the
 textbook retrieval evaluation (section 9) and the **dev tuning baseline** (section 5) are done. The dev
 baseline is committed as `eval/results-dev.json`. **The held-out run has not been done**, so there is no
-headline score yet. No change has been made because of the results (section 7 is "not yet run").
+headline score yet. One thinking-setting finding is recorded in section 7. The prompt change it leads to is
+not yet made or frozen.
 
 ## 1. What is evaluated
 
@@ -130,6 +131,10 @@ the content pack (topics, five papers, textbook chunks, links and explanations, 
 the loaded-content fingerprint `37a15317…`. That is not the full pack fingerprint `925d23b…` in
 `docs/content-pack-snapshot.json`, which also covers the page images. Cost: $0.049 for the 35 calls, with
 $0.004 for the pilot. The model and prompt are the code defaults, not a configuration chosen by the team.
+**Thinking was unset:** no thinking setting was sent (`thinking_sent: false`). Under this setting every call
+returned a valid reply. The header is marked `uncommitted_changes: true` because the docs edits were not yet
+committed when the run was made; the working tree is clean now. Section 7 records what happened with thinking
+set to `minimal`.
 
 **Dev baseline: breakdowns.**
 
@@ -170,9 +175,22 @@ The `close` pattern is the main thing to examine before any tuning.
 
 ## 7. Changes made because of the results
 
-**Not yet run.** At least one change is required (R18). Each change will give the failure it responds to,
-the before and after score on the same split, and the commit. A label change is listed here as well, with
-the reason.
+**Not yet made. One finding so far, which will drive the change (R18).**
+
+- **Finding: thinking `minimal` broke v1.** Khayyum ran `marking-v1` twice with `LLM_MARKING_THINKING=minimal`
+  set explicitly (`thinking_sent: true`). On `m003` and `m011`, the model returned `close` with
+  `rejected_wording` in 11 of 13 calls. The output schema allows that issue only on a `miss`, so these replies
+  were invalid. The same prompt with thinking unset gave valid replies in the dev baseline (section 5).
+  The failures therefore come from the prompt and thinking setting together, not from `marking-v1` on its
+  own. This was reported by Khayyum from his runs. The outputs are not yet in this repository.
+- **Change under consideration:** `marking-v2` with a frozen thinking setting (Khayyum's choice of `minimal`
+  or unset). Khayyum reports that v2 completed all cases in both runs, and that the change was made for
+  reliability, not accuracy. Accuracy was mixed. The change is not in `main` yet, and it has not been run
+  by this report.
+- **Before and after:** the dev before-score is the v1 baseline in section 5 (thinking unset, 26 of 35
+  cases). The v1 `minimal` runs are not used for scoring, because their replies on m003 and m011 were invalid. Dev and held-out
+  after-scores come when the frozen configuration has run.
+- **Labels:** no label has been changed for this change. m020 and m021 are still undecided (section 4).
 
 ## 8. Fairness across groups (R22)
 
