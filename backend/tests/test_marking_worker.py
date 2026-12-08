@@ -66,7 +66,7 @@ def test_mock_marking_hits_a_point_whose_key_word_is_in_the_answer(seeded, ids):
         hit = mark_sub_question(db, ids["1a"], "It is LACTIC acid fermentation.")
         miss = mark_sub_question(db, ids["1a"], "Photosynthesis")
         alternative = mark_sub_question(db, ids["1a"], "anaerobic respiration")
-    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "mock", "marking-v1")
+    assert (hit.marks_awarded, hit.model, hit.prompt_version) == (1, "mock", "marking-v2")
     (point,) = hit.points
     assert (point.code, point.verdict, point.issue, point.quote, point.quote_found, point.awarded) == (
         "P1", "hit", "none", "LACTIC", True, True)

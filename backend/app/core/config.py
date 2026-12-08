@@ -38,9 +38,10 @@ class Settings(BaseSettings):
     llm_extraction_textbook_model: str = "gemini-3.5-flash"
     # Marking prompt (marking/prompts/vN.md) and thinking level. The worker and the evaluation both
     # read them through marking/config.marking_config; both are part of the marking cache key.
-    # Thinking unset (or empty) sends no thinking setting: the model's own default.
-    llm_marking_prompt_version: str = Field(default="marking-v1", pattern=r"^marking-v[1-9][0-9]*$")
-    llm_marking_thinking: ThinkingLevel | None = None
+    # Defaults: the configuration chosen on the dev set (eval/runs/dev/README.md). An explicitly
+    # empty thinking value sends no thinking setting (the model's own default).
+    llm_marking_prompt_version: str = Field(default="marking-v2", pattern=r"^marking-v[1-9][0-9]*$")
+    llm_marking_thinking: ThinkingLevel | None = "minimal"
 
     # Spending limits (docs/plans/marking-limits.md); "day" = the last 24 hours.
     # Mark requests (new marking jobs) per student; failed jobs don't count.
@@ -71,7 +72,7 @@ class Settings(BaseSettings):
     @field_validator("llm_marking_thinking", mode="before")
     @classmethod
     def _empty_thinking_is_unset(cls, value: object) -> object:
-        return None if value == "" else value  # docker-compose passes "" when it isn't set
+        return None if value == "" else value  # "" means: send no thinking setting
 
 
 @lru_cache

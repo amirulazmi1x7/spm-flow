@@ -156,6 +156,26 @@ show an improvement.
   do not measure the model's variation adequately; m013, m028 (rule gaps) and m052/m053 (label
   ambiguity) are untouched by any prompt change.
 
+## Application defaults aligned with the decision
+
+`backend/app/core/config.py`, `docker-compose.yml` and `.env.template` now default to
+`LLM_MARKING_PROMPT_VERSION=marking-v2` and `LLM_MARKING_THINKING=minimal` (the model default,
+`gemini-3.5-flash-lite`, is unchanged). In `docker-compose.yml` an unset **or empty** variable falls
+back to these values. Run directly (outside Compose), an explicitly empty `LLM_MARKING_THINKING`
+still means "send no thinking setting".
+
+**On the VM this is not enough by itself:**
+
+- The VM's own `.env` overrides these defaults. If it sets `LLM_MARKING_PROMPT_VERSION=marking-v1`
+  (copied from the old template) or any thinking value other than `minimal`, update it to
+  `LLM_MARKING_PROMPT_VERSION=marking-v2` and `LLM_MARKING_THINKING=minimal`.
+- Then recreate the marking worker so it reads the new environment:
+  `docker compose up -d --force-recreate worker-marking` (the backend container reads the same
+  settings and is recreated by a normal deploy). The worker refuses to start if the prompt version
+  names no prompt file, so `prompts/v2.md` must be deployed first or in the same deploy.
+- Prompt version and thinking level are part of the marking cache key, so results cached under v1
+  are not reused for v2 marking.
+
 ## Spending (all against the approved $3.00 aggregate evaluation budget)
 
 Logged spending was checked between runs (`llm_calls` in the evaluation database; the diagnostic

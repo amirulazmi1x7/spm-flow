@@ -278,7 +278,7 @@ def test_provenance_records_the_selection_and_no_secrets():
     text = json.dumps(ev.to_jsonable(header))
     assert "unit-test-secret" not in text and "/somewhere" not in text
     assert (header["prompt_version"], header["thinking_requested"], header["case_file"]) == (
-        "marking-v1", "low", "dev.jsonl")
+        "marking-v2", "low", "dev.jsonl")
     assert header["api_acceptance"]["accepted"] == 1 and header["api_acceptance"]["calls"] == 2
     assert header["thinking_sent"] is True
     mock_settings = Settings(_env_file=None, llm_marking_thinking="low")
