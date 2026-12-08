@@ -8,7 +8,7 @@ verified combined content pack. The application database was never used.
 
 | | |
 |---|---|
-| Code | `origin/main` `c12ca6a` (baseline); prompt `v2` added on this branch |
+| Code | baseline at `origin/main` `c12ca6a`; v2 run at `60b7039` (this branch: v2 prompt added). Both runs from a clean tree |
 | Cases | `eval/dev.jsonl`, sha256 `5eb69c61104c2a06f465999ce4f940ce4a2ec8ecc6bd83b078602a6fcf42ce1c`: 35 marking cases, 10 Ask cases (not run by the runner) |
 | Content pack | `925d23b993d8acbd61806e63d6ad6289bf413429e2c9b9c96b1fccad1097f081` (771 files), matches `docs/content-pack-snapshot.json` |
 | Content fingerprint (DB, the 35 cases' schemes) | `37a15317d9462658ded633da8f6431553adc16480479122818106283a9705333` |
@@ -53,7 +53,7 @@ should on every case.
 
 To see *why* m003 and m011 failed (the gateway records only `invalid_output`, not the reply), 10
 single calls were made with the same prompt, model and thinking level, outside the runner:
-**$0.0161** in total. 7 of 8 repeat calls reproduced `close` + `rejected_wording`.
+**$0.0161** in total. The first call per case happened to be valid; 7 of the 8 repeat calls then reproduced `close` + `rejected_wording`.
 
 ## Change: marking-v2 (one change, written before the rerun)
 
@@ -67,3 +67,115 @@ thinking level stay the same.
 **Retention rule** (docs/plans/marking-evaluation.md): keep v2 only if verdict agreement does not
 fall, invalid replies drop, and the too-generous award count does not rise. Small or mixed
 differences are reported as such.
+
+## Rerun: marking-v2 (same 35 dev cases, same model and thinking level)
+
+Output: [`2026-12-07-v2.json`](2026-12-07-v2.json).
+
+| | v1 (baseline) | v2 |
+|---|---|---|
+| Cases with a valid reply | 33 / 35 (2 `invalid_output`) | **35 / 35** |
+| Cases passed (every verdict matches) | 25 / 35 | 27 / 35 |
+| Verdict agreement, all 35 cases (points of a failed case count as disagreeing) | 111 / 128 (86.7 %) | 117 / 128 (91.4 %) |
+| Verdict agreement, the 33 cases both runs answered (paired) | 111 / 120 | 110 / 120 |
+| Award agreement (5 labelled cases, 16 points) | 13 / 16 | 13 / 16 |
+| Too generous / too strict (awards) | 3 / 0 | 2 / 1 |
+| Exact total marks (5 labelled cases) | 4 / 5 | 3 / 5 |
+| Fairness pairs identical | 4 / 4 | 4 / 4 |
+| Calls (incl. retries) | 37 (2 retries) | 36 (1 retry: m018) |
+| Cost | $0.0520 | $0.0508 |
+
+**What changed, case by case** (33 common cases; 5 changed any verdict):
+
+- **m003:** v1 invalid twice → v2 valid and matches the labels (P1 `miss` / `rejected_wording`).
+- **m011:** v1 invalid twice → v2 valid; P1 is `close` (label `miss`): no mark difference.
+- **m018, m025:** v1 too strict → v2 matches (m025: 0 → 2 marks, the labelled result).
+- **m020:** v2 judged P2 ("non-polar tail", written exactly) `miss`: 1 → 0 marks. **Too strict.**
+- **m022:** P1 `hit` → `close` + `misspelled_key_term`.
+- **m026:** verdicts changed, still disagreeing; awards unchanged.
+
+Only m003 and m011 involve rule 6. The other five changes have nothing to do with the edit: they
+show **run-to-run variation** of this model (it ignores temperature 0). No repeat run of the same
+configuration was made, so that variation is not measured; it is clearly larger than the paired
+difference of one point.
+
+**Same diagnostic before and after** (4 single calls each on m003 and m011, outside the runs):
+
+| | invalid replies | P1 matches the label (`miss`) |
+|---|---|---|
+| v1 | 7 / 8 | not comparable: only 1 of the 8 replies was valid |
+| v2 | **0 / 8** | 6 / 8 (the other 2 are `close` on m011, which never scores) |
+
+## Decision: marking-v2
+
+**Selected configuration:** `gemini-3.5-flash-lite`, `LLM_MARKING_PROMPT_VERSION=marking-v2`,
+`LLM_MARKING_THINKING=minimal`.
+
+Why: v2 removes a reproducible failure. Under v1, answers that use a wording an examiner note
+rejects fail to be marked in most attempts (7 of 8). A student then sees "couldn't be marked".
+Under v2 that failure did not occur in 8 diagnostic calls or in the rerun. The change does not
+touch any other rule.
+
+Limits of this evidence, stated plainly:
+
+- On the 33 cases both runs answered, v2 agrees on one point fewer (110 vs 111 of 120). That is
+  within the run-to-run variation seen here (five unrelated cases changed), but it is not an
+  improvement.
+- The general retention rule in `docs/plans/marking-evaluation.md` asks for improved **award**
+  agreement. With human award labels on only 5 cases (16 points), award agreement is unchanged
+  (13 / 16), so the case for v2 rests on reliability (valid replies), not on award accuracy.
+- One run per version and no repeat of either: the size of the variation is not known.
+- m013 (scheme stored as "any 2", a known rule gap) and m052/m053 (label ambiguity) are not
+  addressed by any prompt change and were left as they are.
+
+## Spending (all against the approved $3.00 aggregate evaluation budget)
+
+| Item | Calls | Cost |
+|---|---|---|
+| v1 baseline run | 37 | $0.0520 |
+| v1 diagnostic calls (m003, m011) | 10 | $0.0161 |
+| v2 rerun | 36 | $0.0508 |
+| v2 diagnostic calls (m003, m011) | 8 | $0.0126 |
+| **Total** | **91** | **$0.1316** (remaining: $2.87) |
+
+Costs are the gateway's estimates from reported token usage at list prices; they are not checked
+against the billing account. Thinking `minimal` was accepted on every call (0 refused).
+
+## Handoff: Reece's final held-out run
+
+Khayyum did not open or run any held-out case. The held-out run is Reece's.
+
+1. **Code:** a checkout that contains `backend/app/marking/prompts/v2.md` (this branch once merged
+   into `main`). Commit everything first: the run header records the commit and whether the tree
+   was clean.
+2. **Credentials:** `gcloud auth application-default login`, in a project with Vertex AI enabled.
+   The project ID is read from `gcloud config`, never typed into a command.
+3. **Isolated evaluation database** from the verified pack. Never the app database; `*.db` is
+   gitignored. Keep the files directory outside the repository:
+
+   ```sh
+   python backend/scripts/content_pack_snapshot.py --pack <path-to-pack> --check docs/content-pack-snapshot.json
+   cd backend
+   export DATABASE_URL=sqlite:///../eval/eval.db FILES_DIR=/tmp/spm-eval-files MODEL_PROVIDER=mock
+   alembic upgrade head
+   python -m app.ingestion.load_content <path-to-pack>
+   cd ..
+   ```
+
+4. **Selected configuration, then a dry run, then the live run:**
+
+   ```sh
+   export GOOGLE_CLOUD_PROJECT="$(gcloud config get-value project)" MODEL_PROVIDER=vertex \
+     LLM_MARKING_MODEL=gemini-3.5-flash-lite LLM_MARKING_PROMPT_VERSION=marking-v2 \
+     LLM_MARKING_THINKING=minimal FILES_DIR=/tmp/spm-eval-files
+   python eval/run_eval.py --db-url sqlite:///eval/eval.db --cases eval/test.jsonl --include-held-out --dry-run
+   python eval/run_eval.py --db-url sqlite:///eval/eval.db --cases eval/test.jsonl --include-held-out --live \
+     --out eval/results.json --hypothesis "Final held-out run: marking-v2, flash-lite, thinking minimal" \
+     --content "verified combined pack 925d23b"
+   ```
+
+5. **Check the header of `eval/results.json`:** `prompt_sha256` = `d2e77fd2…`, `thinking_requested` =
+   `minimal` with `refused` = 0, `uncommitted_changes` = false, and the pack fingerprint as above.
+   If Vertex refuses `minimal`, stop: don't change the setting for the held-out run.
+6. **Cost:** measured ≈ $0.0014 per call on dev, so about $0.002 × the number of held-out marking
+   cases, at most twice that with retries. This is outside the $3.00 dev budget above.
