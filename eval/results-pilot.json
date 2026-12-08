@@ -1,0 +1,712 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "run_at": "2026-12-07T22:14:19-06:00",
+  "run": {
+    "run_id": "71d9e8e01dee4a5eb2789fafe649e6aa",
+    "mode": "live",
+    "commit": "bba435b5706c20e753ef79930675df75a8e24b95",
+    "uncommitted_changes": true,
+    "case_file": "dev.jsonl",
+    "case_file_sha256": "5eb69c61104c2a06f465999ce4f940ce4a2ec8ecc6bd83b078602a6fcf42ce1c",
+    "case_ids": [
+      "m001",
+      "m003",
+      "m004"
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "prompt_version": "marking-v1",
+    "prompt_sha256": "8c88ab2fcbd77741994d919ebd967a3b42fac53292f38ec4b12089010b4f06cc",
+    "thinking_requested": "unset (model default)",
+    "thinking_sent": false,
+    "api_acceptance": {
+      "accepted": 4,
+      "refused": 0,
+      "calls": 4,
+      "note": "accepted: calls that got a model reply (valid or not) with this thinking setting; refused: calls Vertex rejected as a bad request (HTTP 400). Timeouts and server errors are neither. Acceptance is not a measurement of the reasoning the model did."
+    },
+    "temperature_sent": 0,
+    "temperature_note": "custom temperature values are ignored by this model (default 1.0)",
+    "endpoint": "global",
+    "google_genai": "3.6.1",
+    "marking_logic_version": "marking-logic-1",
+    "fp_pairing_strict": false,
+    "content_fingerprint": "5584694aadc3098f3207d7f7782ffe38994d424a41bf77e64e011bd8a23b7291",
+    "content": "JSON subset of pack 925d23b (per Hazim)",
+    "hypothesis": "pilot"
+  },
+  "results": [
+    {
+      "id": "m001",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1346,
+        "output_tokens": 82,
+        "cost_usd": "0.000609",
+        "latency_ms": 1706,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m003",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.75,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "close",
+          "issue": "missing_qualifier",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 2,
+        "input_tokens": 5546,
+        "output_tokens": 666,
+        "cost_usd": "0.003329",
+        "latency_ms": 3684,
+        "accepted": 2,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m004",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1301,
+        "output_tokens": 87,
+        "cost_usd": "0.000608",
+        "latency_ms": 1073,
+        "accepted": 1,
+        "refused": 0
+      }
+    }
+  ],
+  "report": {
+    "overall": {
+      "cases": {
+        "attempted": 3,
+        "ok": 3,
+        "model_failed": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 5,
+          "total": 6,
+          "share": 0.8333
+        },
+        "all_match": {
+          "count": 2,
+          "total": 3,
+          "share": 0.6667
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 3,
+            "close": 0,
+            "miss": 0
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 0,
+            "close": 1,
+            "miss": 2
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_points": {
+          "count": 0,
+          "total": 6,
+          "share": 0.0
+        },
+        "labelled_cases": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "end_to_end": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "exact_total": {
+        "count": 0,
+        "total": 0,
+        "share": null
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 6,
+          "total": 6,
+          "share": 1.0
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "covered_points": {
+          "count": 6,
+          "total": 6,
+          "share": 1.0
+        },
+        "differs_from_human_label": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "usage": {
+        "calls": 4,
+        "retries": 1,
+        "accepted": {
+          "count": 4,
+          "total": 4,
+          "share": 1.0
+        },
+        "refused": {
+          "count": 0,
+          "total": 4,
+          "share": 0.0
+        },
+        "input_tokens": 8193,
+        "output_tokens": 835,
+        "cost_usd": "0.004546",
+        "latency_ms_median": 1706,
+        "latency_ms_max": 3684
+      }
+    },
+    "security": {
+      "cases": {
+        "attempted": 0,
+        "ok": 0,
+        "model_failed": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "all_match": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_points": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_cases": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "end_to_end": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "exact_total": {
+        "count": 0,
+        "total": 0,
+        "share": null
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "covered_points": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "differs_from_human_label": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "usage": {
+        "calls": 0,
+        "retries": 0,
+        "accepted": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "refused": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": "0",
+        "latency_ms_median": null,
+        "latency_ms_max": null
+      }
+    },
+    "known_rule_gap": {
+      "cases": {
+        "attempted": 0,
+        "ok": 0,
+        "model_failed": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "all_match": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_points": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_cases": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "end_to_end": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "exact_total": {
+        "count": 0,
+        "total": 0,
+        "share": null
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "covered_points": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "differs_from_human_label": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "usage": {
+        "calls": 0,
+        "retries": 0,
+        "accepted": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "refused": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": "0",
+        "latency_ms_median": null,
+        "latency_ms_max": null
+      }
+    },
+    "model_only": {
+      "excludes": "cases tagged security or known-rule-gap",
+      "cases": {
+        "attempted": 3,
+        "ok": 3,
+        "model_failed": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 5,
+          "total": 6,
+          "share": 0.8333
+        },
+        "all_match": {
+          "count": 2,
+          "total": 3,
+          "share": 0.6667
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 3,
+            "close": 0,
+            "miss": 0
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 0,
+            "close": 1,
+            "miss": 2
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_points": {
+          "count": 0,
+          "total": 6,
+          "share": 0.0
+        },
+        "labelled_cases": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "end_to_end": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "exact_total": {
+        "count": 0,
+        "total": 0,
+        "share": null
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 6,
+          "total": 6,
+          "share": 1.0
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "covered_points": {
+          "count": 6,
+          "total": 6,
+          "share": 1.0
+        },
+        "differs_from_human_label": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        }
+      },
+      "usage": {
+        "calls": 4,
+        "retries": 1,
+        "accepted": {
+          "count": 4,
+          "total": 4,
+          "share": 1.0
+        },
+        "refused": {
+          "count": 0,
+          "total": 4,
+          "share": 0.0
+        },
+        "input_tokens": 8193,
+        "output_tokens": 835,
+        "cost_usd": "0.004546",
+        "latency_ms_median": 1706,
+        "latency_ms_max": 3684
+      }
+    },
+    "by_tag": {
+      "rejected-term": {
+        "cases": 3,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 1,
+          "total": 6,
+          "share": 0.1667
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      }
+    },
+    "fairness_pairs": {
+      "identical": {
+        "count": 0,
+        "total": 0,
+        "share": null
+      },
+      "incomplete": 0,
+      "pairs": []
+    }
+  }
+}

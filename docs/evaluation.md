@@ -2,10 +2,12 @@
 
 Owner: Reece. Requirements: requirements.md T7 (evaluation), T8.5 (fairness). Rubric: R17, R18, R20, R22.
 
-**Status: partly complete.** The evaluation set, the scoring rules and the human reference labels
-are done. **No model run has been committed yet** (`eval/results.json` does not exist), so there are
-no AI scores, no recorded failures and no changes made because of them. Those sections are marked
-"not yet run" and will be filled from a real run. No number in this document comes from a model run.
+**Status: partly complete.** The evaluation set, the scoring rules, the human reference labels and the
+textbook retrieval evaluation (section 9) are done. **No marking model run has been committed yet**
+(`eval/results.json` does not exist), so there are no AI marking scores, no recorded marking failures and
+no changes made because of them. Sections 5–7 are marked "not yet run" and will be filled from a real run.
+The only numbers in this document that do not come from a marking model run are the human label
+agreement (section 4) and the retrieval results (section 9), which run no model.
 
 ## 1. What is evaluated
 
@@ -148,18 +150,49 @@ and the points they are credited. The fairness question is therefore asked in tw
 
 ## 9. Retrieval evaluation
 
-**Not yet run.** Hazim is hand-labelling 30 scheme points with the textbook page that teaches each one,
-then running `scripts/textbook/09_retrieval_eval.py` (no model calls). His output, `retrieval_eval.json`,
-will report:
+This tests the textbook search the Ask feature uses (`retrieval.search`), with no model calls. Hazim
+hand-labelled 30 scheme points with the textbook page(s) that teach each one; `09_retrieval_eval.py`
+ran the search on them. Source: `eval/retrieval/retrieval_eval.json` (run 2026-12-07, embedding model
+`BAAI/bge-small-en-v1.5`, top 5). Case ids, pages and numbers only; no textbook or trial-paper text.
+Details of the labelling are in `eval/retrieval/README.md`.
 
-- **hit:** the right page is among the top 5 results.
-- **strict:** the right page is the first result's page.
-- **MRR:** how high the first correct result ranks.
-- **pages shown:** how many distinct pages the top 5 cover.
+- **Cases:** 27 labelled. Three points (r16, r24, r25) were checked and no page teaches them; they are
+  `no_page` and are excluded from the rates.
+- **hit:** an expected page lies inside a top-5 result. **strict:** an expected page is the first page
+  of a top-5 result. **MRR:** mean reciprocal rank of the first hit. **pages shown:** mean number of
+  distinct pages the top 5 cover.
 
-It also compares section chunks with a one-chunk-per-page baseline. Section chunks can span up to five
-pages, so they favour `hit`. Read `hit` next to `strict`. The file has no textbook text, so it can be
-copied into `eval/`.
+| Chunk set | Hit | Strict | MRR | Pages shown |
+|---|---|---|---|---|
+| Section chunks (933 chunks) | 74% (20/27) | 74% (20/27) | 0.614 | 6.3 |
+| One chunk per page (1,066 chunks) | 74% (20/27) | 74% (20/27) | 0.504 | 4.3 |
+
+**Decision: we keep section chunks.** Both chunk sets find a labelled page for the same 20 of 27 points.
+Section chunks rank the right page higher: it is the rank-1 result for 14 points against 10, the MRR is
+0.61 against 0.50, and on the same 27 cases section chunks rank the page higher in 9 and lower in 2
+(16 tie; exact paired sign-flip p ≈ 0.013 over the 11 non-tied cases). The cost is about two more pages
+shown per answer (6.3 against 4.3). Section chunks can span up to five pages, so `hit` could favour
+them; here `hit` equals `strict` for both, so the span did not inflate the figure.
+
+"Better" here means better ranking at equal recall. The choice was made after seeing these results.
+It rests on one labeller, scheme-point queries only, and 27 cases, so it is not a clear win. The
+p-value is descriptive, computed on the same data that chose the option; it does not show the ranking
+will hold in general. Separately, and not as evidence: switching chunk sets after the freeze would mean
+rebuilding the links, explanations and the content pack.
+
+**Provenance.** *Pending !56:* the run header (exact command, commit, embedding model, pack fingerprint
+and input hashes) is in a follow-up merge request. Once merged, this section will state that a rerun
+from that commit gives identical numbers. Until then this claim is not made.
+
+**Misses.** Section chunks miss r01, r04, r09, r19, r21, r22 and r23. One-chunk-per-page misses r01,
+r04, r06, r19, r21, r22 and r23. Six misses are shared. The two sets disagree on two points: section
+chunks miss r09 and per-page misses r06.
+
+**What this does not show.** 27 cases is small. The 95% interval for 74% is about 55–87%, so the two
+sets are not distinguishable on recall; the ranking difference is the only signal, and it is the basis
+for the choice above. The labels come from one person and the queries are scheme-point text only. This
+measures retrieval only. It says nothing about the quality or safety of Ask's answers, which are not
+scored (section 10).
 
 ## 10. Limits
 
@@ -172,4 +205,5 @@ copied into `eval/`.
   meaningful without repeats.
 - **Known rule gaps.** Six cases where the scoring rule and the scheme's intent disagree; they are
   reported separately, not counted as model error.
-- **Ask is not scored by the runner.** Its quality and its attack resistance have no results yet.
+- **Ask is not scored by the runner.** Its answer quality and its attack resistance have no results yet.
+  Only the retrieval step under Ask has been measured (section 9), on 27 labelled points.
