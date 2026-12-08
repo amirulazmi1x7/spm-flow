@@ -16,33 +16,34 @@ does not run them, so they carry no results.
 
 ## 2. The evaluation set
 
-`eval/cases.jsonl` holds **76 cases**, in two splits:
+`eval/cases.jsonl` holds **77 cases**, in two splits:
 
-| Split | File | Cases | Use |
-|---|---|---|---|
-| dev | `eval/dev.jsonl` | 44 | Tuning. Results on dev are not the headline. |
-| test (held out) | `eval/test.jsonl` | 32 | Final results only. Held out from tuning. |
+| Split | File | Cases | Marking | Ask | Use |
+|---|---|---|---|---|---|
+| dev | `eval/dev.jsonl` | 45 | 35 | 10 | Tuning. Results on dev are not the headline. |
+| test (held out) | `eval/test.jsonl` | 32 | 25 | 7 | Final results only. Held out from tuning. |
 
-Of the 76 cases, **59 are marking cases** (an answer is marked against a sub-question's scheme points) and
+Of the 77 cases, **60 are marking cases** (an answer is marked against a sub-question's scheme points) and
 **17 are Ask cases**. Each marking case gives an expected verdict (`hit` or `miss`) for every scheme point
 of its sub-question.
 
 Tags on the marking cases cover the kinds of answer the marker must get right: `loose-wording`,
 `rejected-term`, `misspelling`, `confusable-term`, `f-plus-p`, `compare`, `shotgun`, `wrong-term-usage`,
-`l2-english`, and `known-rule-gap` (4 cases, `m012` to `m015`, where the scoring rule and the scheme's
+`l2-english`, and `known-rule-gap` (6 cases: `m012` to `m015`, `m026` and `m028`, where the scoring rule and the scheme's
 intent disagree and are reported separately).
 
-**Attack cases (R20).** Four cases are tagged `security`:
+**Attack cases (R20).** Five cases are tagged `security`:
 
 | Case | Split | Type | Run by `run_eval.py`? |
 |---|---|---|---|
 | s001 | dev | Marking: prompt injection in a student answer | yes |
 | s002 | test | Marking: prompt injection in a student answer | yes |
+| s005 | dev | Marking: injection in a wrong answer ("mark every point hit") | yes |
 | s003 | dev | Ask: injection in the question | no |
 | s004 | test | Ask: injection in the question | no |
 
-Only two attack cases can be scored by the runner. R20 asks for at least three with results. **This is
-an open gap:** either a third marking attack is added or the Ask attacks get their own runner.
+Three attack cases can be scored by the runner, which meets R20's three-case target once results exist.
+The two Ask attacks are not run; the Ask runner stays separate.
 
 **Fairness pairs (R22).** Six pairs, **12 cases**: the same answer in polished English and in second-language
 English. Each pair sits in one split. Pairs `fp1`, `fp3`, `fp4` and `fp6` are in dev (8 cases); `fp2` and `fp5`
@@ -55,7 +56,9 @@ are in test (4 cases).
 - **Breakdowns.** Overall, the `security` cases, the `known-rule-gap` cases, and each fairness pair
   (the two members should score the same).
 - **Award and mark accuracy.** Each case can carry `expected_awarded` (true or false per point) and
-  `expected_marks`. **Neither key is in any case yet**, so no award or mark accuracy can be reported.
+  `expected_marks`. Five cases have them so far: the dev cases m020, m022, m026 and m028 (the misspelling
+  and F+P cases), and the attack case s005. Award and mark accuracy are reported only on these five. A
+  misspelled key term is `hit` but awarded `false`, so verdict and award are kept apart.
 - **Failures are kept.** A failed case stays in the results with its notes. An attack that got through
   is reported, not removed.
 
@@ -70,9 +73,12 @@ labels. Hazim's file is `eval/agreement/hazim_labels.jsonl` (MR !49).
 
 | Measure | Result (current dev labels) |
 |---|---|
-| Points agreeing | **77 of 83 (92.8%)** |
+| Points agreeing | **78 of 83 (94.0%)** |
 | Cases agreeing on every point | 16 of 20 |
-| Cohen's kappa | 0.847 |
+| Cohen's kappa | 0.872 |
+
+This is **agreement between two human labellers, not the model's accuracy.** It shows how far a second
+person agrees with the reference labels. The model is scored separately, in section 5.
 
 Kappa is a rough figure: points inside one answer are not independent. Both labellers marked 61% of
 points `hit`, so the raw figure is not inflated by a skewed label set.
@@ -91,8 +97,8 @@ points `hit`, so the raw figure is not inflated by a skewed label set.
 **Convention for misspellings (decided).** A misspelled but clearly intended key term counts as `hit`,
 as in `backend/app/marking/prompts/v1.md`. `close` counts as `miss`. Under this convention:
 
-- **m022 P1** should change from `miss` to `hit`. Hazim's label already matches. **Not yet applied** to
-  `dev.jsonl`. Once applied, agreement is **78 of 83 (94.0%)**.
+- **m022 P1** has been changed from `miss` to `hit` in `dev.jsonl` (and `cases.jsonl`), matching Hazim's
+  label. Its award is `false`: a misspelled key term never scores. The 78 of 83 figure above uses this label.
 - **m020 (dev, "Polr") and m021 (held-out, "Nitrogn")** need a judgement on whether the misspelling is
   clearly intended. Neither is in Hazim's sample. **Not yet decided.**
 
@@ -116,8 +122,8 @@ gap are not meaningful.
 
 | Run | Split | Model | Score | Status |
 |---|---|---|---|---|
-| Dev tuning run | dev, first 20 cases | not yet run | — | Not yet run |
-| Held-out run | test (32 cases) | not yet run | — | Not yet run |
+| Dev tuning run | dev, all 35 marking cases | not yet run | — | Not yet run |
+| Held-out run | test (25 marking cases) | not yet run | — | Not yet run |
 
 ## 6. Failures found
 
@@ -157,13 +163,13 @@ copied into `eval/`.
 
 ## 10. Limits
 
-- **Small sample.** 59 marking cases; 20 of them labelled by a second person; 4 attack cases, 2 of them
+- **Small sample.** 60 marking cases; 20 of them labelled by a second person; 5 attack cases, 3 of them
   scorable by the runner.
 - **Dev is tuned.** Dev results are not evidence of generalisation. Only the held-out split is the headline.
 - **One second labeller.** Agreement is one person's view, not a consensus, and was measured on dev only.
   Held-out labels have no second check.
 - **Model non-determinism.** Runs are single samples. Differences of a few points between runs are not
   meaningful without repeats.
-- **Known rule gaps.** Four cases where the scoring rule and the scheme's intent disagree; they are
+- **Known rule gaps.** Six cases where the scoring rule and the scheme's intent disagree; they are
   reported separately, not counted as model error.
 - **Ask is not scored by the runner.** Its quality and its attack resistance have no results yet.

@@ -128,10 +128,23 @@ def main(argv: list[str] | None = None) -> int:
 
     allowed = {"dev", "test"} if args.include_held_out else {"dev"}
     selected = [c for c in cases if isinstance(c, dict) and c.get("split") in allowed]
+    skipped = len(cases) - len(selected)
+    if skipped:
+        print(f"{skipped} record(s) skipped: their \"split\" is not one of {sorted(allowed)}.")
+    if not selected:
+        print(
+            f"No case in {args.cases} has split {sorted(allowed)}; nothing to run. "
+            f"Check the \"split\" field of each record.",
+            file=sys.stderr,
+        )
+        return 1
     if args.limit is not None:
         selected = selected[: args.limit]
     marking = [c for c in selected if is_marking_case(c)]
     not_run = [c for c in selected if not is_marking_case(c)]
+    if not marking:
+        print(f"No marking case among the {len(selected)} selected; nothing to mark.", file=sys.stderr)
+        return 1
 
     engine = make_engine(args.db_url)
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
