@@ -1,7 +1,32 @@
 {
- "run_at": "2026-12-07T17:52:41-06:00",
- "k": 5,
- "embedding_model": "BAAI/bge-small-en-v1.5",
+ "run_at": "2026-12-07T18:16:39-06:00",
+ "header": {
+  "command": "scripts/textbook/.venv/Scripts/python.exe scripts/textbook/09_retrieval_eval.py",
+  "commit": "3686bccd50e501ff921a36b26d7a6eaf60472c08",
+  "uncommitted_changes": false,
+  "watched": [
+   "scripts/textbook",
+   "backend/app/retrieval"
+  ],
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "query_prefix": "Represent this sentence for searching relevant passages: ",
+  "k": 5,
+  "pack": {
+   "snapshot": "docs/content-pack-snapshot.json",
+   "pack_sha256": "925d23b993d8acbd61806e63d6ad6289bf413429e2c9b9c96b1fccad1097f081",
+   "chunks_json_sha256": "e1b83a133fc358a79e8de128de5b7027f8c93d3e0109caa80878fd76eb0b5363",
+   "chunks_json_matches_snapshot": true,
+   "ranked_chunks_equal_pack": true
+  },
+  "inputs_sha256": {
+   "content/textbook-work/retrieval_cases.jsonl": "f96caa51e5701329ffea35bc6775c172944c1f033863f3cca903df358330a360",
+   "trials/scheme-points.csv": "0f8e910e9a869bc0881d5b33dec2dc06faa88bce19fbe30be46b003702c8e103",
+   "content/textbook-work/chunks.jsonl": "9b32a4e07a387285165cc5f5d013ce755db0b1eec81dca813d0a0a6e1e1192a7",
+   "content/textbook-work/chunks.npy": "f6aa75b11b5f70a9d4e9fbfb8529e4df45af351c11a402d3b953dff835728ab0",
+   "content/textbook-work/chunks_per_page.jsonl": "ab1408652245ab0a7f7559a55d5e31a06a5eac751a246f23bd1d747e2db05ae7",
+   "content/textbook-work/chunks_per_page.npy": "bcb49a25ee18df52b8962e1098103b7c8409baf0ccbcd8929edb3cb572d8c257"
+  }
+ },
  "cases_file": "retrieval_cases.jsonl",
  "no_page": [
   "r16",
