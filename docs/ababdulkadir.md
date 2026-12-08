@@ -17,9 +17,9 @@ evaluation runner calls my `mark_sub_question` and my evaluation helpers.
 Earlier in the project I also wrote the first draft of the proposal and mock-ups (!1), the
 design notes (!3), and the team schedule (!4).
 
-I didn't build the frontend, the papers/summary read APIs (Amirul), textbook extraction,
-retrieval, Ask, sign-in or reviews (Hazim), or deployment, CI, the evaluation cases and runner,
-the security tests or the README (Reece). Where I touched their areas it was a stub, a shared
+I didn't build the frontend, the papers/summary read APIs or the README (Amirul), textbook
+extraction, retrieval, Ask, sign-in or reviews (Hazim), or deployment, CI, the evaluation cases
+and runner, or the security tests (Reece). Where I touched their areas it was a stub, a shared
 helper, a code review, or a merge conflict, and I say so below.
 
 ## What I built
@@ -125,7 +125,7 @@ terms, mandatory terms, F + P pairing and caps.
 of calling the model again. Each student can make 60 Mark requests per rolling 24 hours, and all
 model use on the site stops at a $3.00-a-day ceiling.
 
-**Design choice.** We chose a MySQL queue over Redis or Celery to keep the stack to one
+**Design choice.** We used MySQL as the queue instead of adding Redis, to keep the stack to one
 datastore. The cost is that leases and fencing had to be written carefully by hand. The
 other main choice was splitting judgement (model) from scoring (code), covered below.
 
@@ -159,8 +159,8 @@ end, it saves each result as it goes, and each save also renews the lease in the
 transaction. A worker that lost its lease raises `LeaseLost` and writes nothing. It also checks
 the spending ceiling before each request.
 
-**Connections.** The admin screens are Amirul's (!47). I wrote the screen contract in the plan
-so he could build against it.
+**Connections.** The admin screens are Amirul's (!47, !50, !52). I wrote the screen contract in
+the plan so he could build against it.
 
 Links: [ingestion/admin.py](../backend/app/ingestion/admin.py) ·
 [ingestion/extract_handler.py](../backend/app/ingestion/extract_handler.py) ·
@@ -169,14 +169,14 @@ Links: [ingestion/admin.py](../backend/app/ingestion/admin.py) ·
 
 ### 6. Evaluation preparation, content pack and keeping the spec honest
 
-**Evaluation helpers.** The evaluation itself (cases, labels, runner, held-out results) is Reece's.
-I prepared the marking side: the prompt version and thinking level come from settings and are
+**Evaluation helpers and dev runs.** Reece owns the evaluation: the cases, labels, runner and
+the final held-out run. I prepared the marking side: the prompt version and thinking level come from settings and are
 part of the cache key, and `marking/evaluation.py` provides helpers that resolve case refs,
 check cases before any model call (dev split only), score results, and compare two runs. Reece's
 `eval/run_eval.py` imports these. One design rule: a case whose marking failed is kept as a
 failure, never counted as zero marks, so failures stay visible in the figures.
-On Dec 7 I ran the dev-set evaluation with Reece's runner: the 35 dev marking cases, twice with
-`v1` and twice with a `v2` prompt that changes one rule. I used an isolated database and didn't
+On Dec 7, as Reece asked, I ran the dev-set tuning with his runner: the 35 dev marking cases,
+twice with `v1` and twice with a `v2` prompt that changes one rule. I used an isolated database and didn't
 open the held-out set. That work is on the `eval/dev-baseline` branch, not on `main` yet.
 ([plan](plans/marking-evaluation.md), MR
 [!36](https://git.doit.wisc.edu/cdis/cs/courses/aicoding/fa26/student-repos/final-project/project-41-spm-flow/-/merge_requests/36))
@@ -290,9 +290,11 @@ pattern was:
 | [12-06 01:53](../ai_log/2026-12-06_01-53-48_549c2eeb.md), [12:30](../ai_log/2026-12-06_12-30-00_549c2eeb.md) | Admin ingestion design (rendering, Section A only) and implementation |
 | [12-06 13:27](../ai_log/2026-12-06_13-27-31_9668fcad.md), [13:51](../ai_log/2026-12-06_13-51-14_9668fcad.md) | Evaluation preparation and its review |
 | [12-06 15:40](../ai_log/2026-12-06_15-40-38_f318a79e.md), [17:23](../ai_log/2026-12-06_17-23-28_f318a79e.md) | Spec alignment and the integration checklist |
+| [12-07 22:04](../ai_log/2026-12-07_22-04-15_f90e09e0.md), [22:27](../ai_log/2026-12-07_22-27-45_f90e09e0.md), [23:10](../ai_log/2026-12-07_23-10-30_f90e09e0.md) | Dev-set evaluation: `v1` baseline, the `v2` prompt, one repeat of each, and comparison with Reece's run |
+| [12-07 14:14](../ai_log/2026-12-07_14-14-06_f90e09e0.md) | Drafting this document from my commits, MRs and logs |
 
 The other logs from the same sessions (session IDs `857837f2`, `3579c84b`, `cdb89a83`,
-`549c2eeb`, `9668fcad`, `f318a79e`) are follow-ups like "push it", "check the pipeline" or
+`549c2eeb`, `9668fcad`, `f318a79e`, `f90e09e0`) are follow-ups like "push it", "check the pipeline" or
 "pull main".
 
 ### Other AI tool: ChatGPT
@@ -315,8 +317,8 @@ passages with comments about teammates were removed, and each removal is marked.
 
 - **Tests on every change, including MySQL.** The queue's behaviour depends on MySQL
   (`SKIP LOCKED`, the database clock), so I ran the MySQL tests against a local MySQL 8.4 as well
-  as SQLite. The full suite was at 450 passed for !32 and 507 passed for !34. On `main`, CI
-  pipeline #135 passed with 522 tests, although CI skips the MySQL tests.
+  as SQLite. The full suite was at 450 passed for !32 and 507 passed for !34. At the time, CI
+  pipeline #135 on `main` passed with 522 tests, although CI skips the MySQL tests.
 - **Failure-path tests for the model.** The fake provider covers invalid JSON, an unknown or
   missing point, a quote that isn't in the answer, and timeouts. Queue tests cover double-claiming
   and lease expiry. For !32 we also checked that disabling the cache, the allowance or the worker
@@ -330,6 +332,9 @@ passages with comments about teammates were removed, and each removal is marked.
   evaluation prep, and asked for fixes before pushing.
 - **Real-model smoke test.** Before opening !25 I approved a paid Vertex run that marked three
   demo sub-questions end to end (3 calls, about $0.003).
+- **Repeating before deciding.** After one run, `v2` looked better, so I had both prompts rerun
+  once on the full dev set before choosing. I chose `v2` for reliability, not accuracy, and the
+  results README says that departs from the plan's rule of keeping a prompt only if awards improve.
 - **Pushing back.** When secret detection flagged test passwords in our logs, the first fix was
   rewriting log history. I said that treated the symptom, not the cause, so we moved the values
   into `backend/.env.test` and the environment and added a pre-push check.
@@ -338,13 +343,13 @@ passages with comments about teammates were removed, and each removal is marked.
 
 As of the integration checklist (Dec 6) and my dev runs (Dec 7), these were still open:
 
-- Real-model marking has only run through the evaluation runner on the dev set and in one smoke
-  test, not through the deployed app on the VM.
+- As far as I know, real-model marking has only run through the evaluation runner on the dev
+  set and in one smoke test. I haven't seen it run through the deployed app on the VM.
 - Live extraction through the admin upload path has never run. It's tested in mock mode, and the
   upload step was tried locally with a real PDF pair.
 - The final marking configuration isn't settled. With thinking set to `minimal`, `v1` couldn't
   mark two dev cases where an examiner note rejects the student's wording, and `v2` fixed that.
-  Reece's run with thinking unset didn't fail on those cases, so the cause is tied to that
-  setting. Human award labels cover only 5 dev cases, so these runs say little about mark accuracy.
+  Reece's one run with thinking unset didn't fail on those cases, which suggests the `minimal`
+  setting is part of the cause, but one run doesn't prove it. Human award labels cover only 5 dev cases, so these runs say little about mark accuracy.
 - The scoring rules are unit-tested, but how well marking agrees with a human examiner can only
   come from Reece's evaluation.
