@@ -12,8 +12,9 @@ retrieval_eval.py), embeds each query once (same model and prefix as the app), a
 app's `search()` over step 04's chunks.{jsonl,npy} and over chunks_per_page.{jsonl,npy}. It
 prints hit rate, strict hit rate, MRR and pages shown for both, and writes `--out` (default
 content/textbook-work/retrieval_eval.json): ids, pages and numbers only, no textbook or
-trial-paper text, so it may be committed. No network after the model's first download.
-design-notes §6 "Retrieval evaluation".
+trial-paper text, so it may be committed. Its `header` records the exact command, the code's
+commit, the embedding model, the content pack the chunks belong to (provenance.py) and a sha256 of
+every input. No network after the model's first download. design-notes §6 "Retrieval evaluation".
 """
 
 import argparse
@@ -26,6 +27,7 @@ import numpy as np
 
 from links import read_points
 from paths import ROOT, WORK, not_ignored_message, write_atomic
+from provenance import command_line, git_state, input_hashes, pack_fingerprint
 from retrieval_eval import K, evaluate, page_chunks, queries, read_cases, sample_points, summary
 
 sys.path.insert(0, str(ROOT / "backend"))
@@ -34,6 +36,10 @@ from app.retrieval.search import MODEL, QUERY_PREFIX, search  # noqa: E402 - nee
 POINTS = ROOT / "trials" / "scheme-points.csv"
 SHEET = WORK / "retrieval_cases.jsonl"
 SETS = {"section": "chunks", "per_page": "chunks_per_page"}
+PACK = ROOT / "content" / "pack"
+SNAPSHOT = ROOT / "docs" / "content-pack-snapshot.json"
+# Code that decides the numbers: this folder (cases, scoring) and the app's search().
+WATCHED = ("scripts/textbook", "backend/app/retrieval")
 
 
 def write_sheet(n: int, seed: int) -> int:
@@ -57,6 +63,21 @@ def load_set(stem: str) -> tuple[list, np.ndarray]:
     if len(vectors) != len(rows):
         raise ValueError(f"{stem}.npy has {len(vectors)} rows, {stem}.jsonl {len(rows)}; rerun 04")
     return page_chunks(rows), vectors
+
+
+def run_header(cases_path: Path, k: int) -> dict:
+    """Command, commit, model, pack and input hashes for the results file (no text)."""
+    inputs = [cases_path, POINTS] + [WORK / f"{stem}.{ext}" for stem in SETS.values()
+                                     for ext in ("jsonl", "npy")]
+    ranked = [json.loads(line) for line in
+              (WORK / "chunks.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    return {
+        "command": command_line(sys.executable, sys.argv, ROOT),
+        **git_state(ROOT, WATCHED),
+        "embedding_model": MODEL, "query_prefix": QUERY_PREFIX, "k": k,
+        "pack": pack_fingerprint(SNAPSHOT, PACK, ranked, ROOT),
+        "inputs_sha256": input_hashes(inputs, ROOT),
+    }
 
 
 def run(cases_path: Path, out: Path, k: int) -> int:
@@ -84,7 +105,7 @@ def run(cases_path: Path, out: Path, k: int) -> int:
 
     report = {
         "run_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "k": k, "embedding_model": MODEL, "cases_file": cases_path.name,
+        "header": run_header(cases_path, k), "cases_file": cases_path.name,
         "no_page": case_file.no_page, "unlabelled": case_file.unlabelled,
         "summary": summaries,
         "cases": [{"id": c.id, "expected": [list(e) for e in c.expected],
@@ -102,6 +123,11 @@ def run(cases_path: Path, out: Path, k: int) -> int:
     for row in differ:
         winner = "section" if row["section"]["hit"] else "per_page"
         print(f"  {row['id']}: only {winner} hits (expected {row['expected']})")
+    header = report["header"]
+    print(f"commit {header['commit'][:12]}"
+          f"{' (uncommitted changes)' if header['uncommitted_changes'] else ''}; "
+          f"pack {str(header['pack']['pack_sha256'])[:12]}; "
+          f"chunks = pack: {header['pack']['ranked_chunks_equal_pack']}")
     print(f"wrote {out}")
     return 0
 

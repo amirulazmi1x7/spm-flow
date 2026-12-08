@@ -160,6 +160,11 @@ step 04's output and `trials/scheme-points.csv`, so it runs where those are, not
 - **Output** `retrieval_eval.json` has ids, pages and numbers only (no textbook or trial
   text), so it can be copied into `eval/` for `docs/evaluation.md`. The sheet itself holds
   scheme-point text and stays under `content/`. `--cases` and `--out` take other paths.
+- **Header** (`provenance.py`): the exact command, the commit and whether `scripts/textbook/` or
+  `backend/app/retrieval/` had uncommitted changes, the embedding model and query prefix, `k`,
+  the pack (`pack_sha256` quoted from `docs/content-pack-snapshot.json`; checked: the local
+  `content/pack/textbook/chunks.json` against the snapshot, and the ranked chunks against it),
+  and a sha256 of every input file. Commit the code first, then run, so the commit is clean.
 
 ## Tests
 
