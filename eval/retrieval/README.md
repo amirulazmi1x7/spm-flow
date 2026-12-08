@@ -28,3 +28,20 @@ compared with a one-chunk-per-page baseline (`chunks_per_page`, 1,066).
 - A section chunk spans up to 5 pages, so `hit` usually favours it; here `hit` equals `strict`
   for both, so the span did not inflate the number.
 - 27 cases is small: the 95% interval for 74% is about 55–87%.
+- Paired by case: section chunks rank the expected page higher in 9 cases, lower in 2, the same
+  in 16 (rank 1: 14 vs 10); a sign-flip test on the reciprocal ranks gives p ≈ 0.01.
+
+## Reproduce
+
+```
+scripts/textbook/.venv/Scripts/python scripts/textbook/09_retrieval_eval.py
+```
+
+The file's `header` records what produced it: the exact `command`, the `commit` of the code
+(`uncommitted_changes` covers `scripts/textbook/` and `backend/app/retrieval/`), the
+`embedding_model`, query prefix and `k`, and the `pack`: `pack_sha256` is quoted from
+`docs/content-pack-snapshot.json`; `chunks_json_matches_snapshot` checks the local
+`textbook/chunks.json` against that snapshot, and `ranked_chunks_equal_pack` checks that the
+section chunks ranked here are exactly the pack's chunks. `inputs_sha256` hashes every input
+(cases file, scheme points, both chunk sets and their vectors). The one-chunk-per-page baseline
+is not in the pack; only its hashes identify it. Same numbers as the first run (`ac28351`).
