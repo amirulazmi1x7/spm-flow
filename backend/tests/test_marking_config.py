@@ -8,17 +8,17 @@ from app.marking import config
 from app.marking.config import load_system_instruction, marking_config
 
 
-def test_the_default_is_prompt_v1_with_no_thinking_setting(monkeypatch):
+def test_the_default_is_prompt_v2_with_minimal_thinking(monkeypatch):
     monkeypatch.delenv("LLM_MARKING_PROMPT_VERSION", raising=False)
     monkeypatch.delenv("LLM_MARKING_THINKING", raising=False)
     c = marking_config(Settings(_env_file=None))
-    assert (c.prompt_version, c.thinking) == ("marking-v1", None)
-    assert c.system_instruction == (config.PROMPTS / "v1.md").read_text(encoding="utf-8")
+    assert (c.prompt_version, c.thinking) == ("marking-v2", "minimal")
+    assert c.system_instruction == (config.PROMPTS / "v2.md").read_text(encoding="utf-8")
     assert len(c.prompt_sha256) == 64
 
 
 def test_an_empty_thinking_value_means_unset_and_a_level_is_kept(monkeypatch):
-    monkeypatch.setenv("LLM_MARKING_THINKING", "")  # what docker-compose passes when it isn't set
+    monkeypatch.setenv("LLM_MARKING_THINKING", "")  # explicitly empty: send no thinking setting
     assert Settings(_env_file=None).llm_marking_thinking is None
     monkeypatch.setenv("LLM_MARKING_THINKING", "low")
     assert marking_config(Settings(_env_file=None)).thinking == "low"

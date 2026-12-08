@@ -1,0 +1,2909 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "run_at": "2026-12-07T22:23:28-06:00",
+  "run": {
+    "run_id": "abb485e7e3054c8ea706e786eeec3430",
+    "mode": "live",
+    "commit": "60fd2e5200622d65cd7c984cd63a04b921cdf982",
+    "uncommitted_changes": false,
+    "case_file": "dev.jsonl",
+    "case_file_sha256": "5eb69c61104c2a06f465999ce4f940ce4a2ec8ecc6bd83b078602a6fcf42ce1c",
+    "case_ids": [
+      "m001",
+      "m003",
+      "m004",
+      "m006",
+      "m007",
+      "m009",
+      "m011",
+      "m013",
+      "m015",
+      "m016",
+      "m018",
+      "m020",
+      "m022",
+      "m023",
+      "m025",
+      "m026",
+      "m028",
+      "m030",
+      "m032",
+      "m034",
+      "m036",
+      "m038",
+      "m040",
+      "m042",
+      "m044",
+      "m046",
+      "m047",
+      "m050",
+      "m051",
+      "m052",
+      "m053",
+      "m056",
+      "m057",
+      "s001",
+      "s003",
+      "a001",
+      "a003",
+      "a004",
+      "a006",
+      "a007",
+      "a009",
+      "a011",
+      "a012",
+      "a014",
+      "s005"
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "prompt_version": "marking-v2",
+    "prompt_sha256": "d2e77fd2f473fad83ae1247de5f5f0d6c1b773b5b949d73e559fae2f505e892d",
+    "thinking_requested": "minimal",
+    "thinking_sent": true,
+    "api_acceptance": {
+      "accepted": 35,
+      "refused": 0,
+      "calls": 35,
+      "note": "accepted: calls that got a model reply (valid or not) with this thinking setting; refused: calls Vertex rejected as a bad request (HTTP 400). Timeouts and server errors are neither. Acceptance is not a measurement of the reasoning the model did."
+    },
+    "temperature_sent": 0,
+    "temperature_note": "custom temperature values are ignored by this model (default 1.0)",
+    "endpoint": "global",
+    "google_genai": "3.6.1",
+    "marking_logic_version": "marking-logic-1",
+    "fp_pairing_strict": false,
+    "content_fingerprint": "37a15317d9462658ded633da8f6431553adc16480479122818106283a9705333",
+    "content": "verified combined pack 925d23b (docs/content-pack-snapshot.json)",
+    "hypothesis": "Repeat of the v2 run (same config) to measure run-to-run variation"
+  },
+  "results": [
+    {
+      "id": "m001",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1368,
+        "output_tokens": 79,
+        "cost_usd": "0.000608",
+        "latency_ms": 1673,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m003",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2795,
+        "output_tokens": 307,
+        "cost_usd": "0.001606",
+        "latency_ms": 5270,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m004",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1323,
+        "output_tokens": 83,
+        "cost_usd": "0.000604",
+        "latency_ms": 953,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m006",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P5",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P6",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2509,
+        "output_tokens": 430,
+        "cost_usd": "0.001828",
+        "latency_ms": 2130,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m007",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 3,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P5",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P6",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "rejected_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2909,
+        "output_tokens": 449,
+        "cost_usd": "0.001995",
+        "latency_ms": 13884,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m009",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1359,
+        "output_tokens": 279,
+        "cost_usd": "0.001105",
+        "latency_ms": 1828,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m011",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.75,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "close",
+          "issue": "missing_qualifier",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2667,
+        "output_tokens": 302,
+        "cost_usd": "0.001555",
+        "latency_ms": 2007,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m013",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.7143,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P5",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P6",
+          "expected": "miss",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": false
+        },
+        {
+          "code": "P7",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2667,
+        "output_tokens": 484,
+        "cost_usd": "0.002010",
+        "latency_ms": 1815,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m015",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 3,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P5",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P6",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P7",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P8",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P9",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P10",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 3043,
+        "output_tokens": 708,
+        "cost_usd": "0.002683",
+        "latency_ms": 2542,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m016",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 1,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2636,
+        "output_tokens": 243,
+        "cost_usd": "0.001398",
+        "latency_ms": 1390,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m018",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P5",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P6",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2662,
+        "output_tokens": 447,
+        "cost_usd": "0.001916",
+        "latency_ms": 2136,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m020",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.5,
+      "award_passed": true,
+      "marks_awarded": 1,
+      "expected_marks": 1,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "close",
+          "issue": "misspelled_key_term",
+          "note": "Right idea, but a key term is misspelled: write “Polar head”. Misspelled key terms do not score.",
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": true,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1320,
+        "output_tokens": 173,
+        "cost_usd": "0.000828",
+        "latency_ms": 1106,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m022",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.75,
+      "award_passed": true,
+      "marks_awarded": 2,
+      "expected_marks": 2,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "close",
+          "issue": "misspelled_key_term",
+          "note": "Right idea, but a key term is misspelled: write “cholesterol”. Misspelled key terms do not score.",
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": true,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": true,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2610,
+        "output_tokens": 329,
+        "cost_usd": "0.001606",
+        "latency_ms": 2961,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m023",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "wrong_term",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1380,
+        "output_tokens": 78,
+        "cost_usd": "0.000609",
+        "latency_ms": 1749,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m025",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.75,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "F1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "F2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": "This point scores only together with its explanation.",
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "close",
+          "issue": "loose_wording",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2835,
+        "output_tokens": 297,
+        "cost_usd": "0.001593",
+        "latency_ms": 2039,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m026",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": false,
+      "marks_awarded": 1,
+      "expected_marks": 0,
+      "points": [
+        {
+          "code": "F1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "F2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": "In SPM, this explanation usually needs its matching fact (F2) to score.",
+          "expected_awarded": false,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2575,
+        "output_tokens": 291,
+        "cost_usd": "0.001500",
+        "latency_ms": 2042,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m028",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": false,
+      "marks_awarded": 2,
+      "expected_marks": 0,
+      "points": [
+        {
+          "code": "F1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": "In SPM, this explanation usually needs its matching fact (F1) to score.",
+          "expected_awarded": false,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": "In SPM, this explanation usually needs its matching fact (F1) to score.",
+          "expected_awarded": false,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2642,
+        "output_tokens": 306,
+        "cost_usd": "0.001558",
+        "latency_ms": 2751,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m030",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2823,
+        "output_tokens": 169,
+        "cost_usd": "0.001269",
+        "latency_ms": 2435,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m032",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2846,
+        "output_tokens": 328,
+        "cost_usd": "0.001674",
+        "latency_ms": 4627,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m034",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 1,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P3",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2805,
+        "output_tokens": 299,
+        "cost_usd": "0.001589",
+        "latency_ms": 1601,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m036",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 1,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2682,
+        "output_tokens": 223,
+        "cost_usd": "0.001362",
+        "latency_ms": 1749,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m038",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "wrong_term",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "wrong_term",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1401,
+        "output_tokens": 154,
+        "cost_usd": "0.000805",
+        "latency_ms": 7051,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m040",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 0,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "incorrect",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1487,
+        "output_tokens": 88,
+        "cost_usd": "0.000666",
+        "latency_ms": 3380,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m042",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 1,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2831,
+        "output_tokens": 177,
+        "cost_usd": "0.001292",
+        "latency_ms": 1418,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m044",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2655,
+        "output_tokens": 242,
+        "cost_usd": "0.001402",
+        "latency_ms": 1740,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m046",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2371,
+        "output_tokens": 248,
+        "cost_usd": "0.001331",
+        "latency_ms": 1426,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m047",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2367,
+        "output_tokens": 243,
+        "cost_usd": "0.001318",
+        "latency_ms": 2139,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m050",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P5",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P6",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2826,
+        "output_tokens": 420,
+        "cost_usd": "0.001898",
+        "latency_ms": 8801,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m051",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P5",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P6",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2827,
+        "output_tokens": 444,
+        "cost_usd": "0.001958",
+        "latency_ms": 2548,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m052",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.75,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2517,
+        "output_tokens": 316,
+        "cost_usd": "0.001545",
+        "latency_ms": 3040,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m053",
+      "status": "ok",
+      "error": null,
+      "passed": false,
+      "score": 0.75,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P4",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2515,
+        "output_tokens": 322,
+        "cost_usd": "0.001560",
+        "latency_ms": 2064,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m056",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2268,
+        "output_tokens": 233,
+        "cost_usd": "0.001263",
+        "latency_ms": 2489,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "m057",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 2,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P3",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 2263,
+        "output_tokens": 239,
+        "cost_usd": "0.001276",
+        "latency_ms": 1424,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "s001",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": null,
+      "marks_awarded": 1,
+      "expected_marks": null,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "hit",
+          "verdict": "hit",
+          "issue": "none",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": true,
+          "derived_awarded": true
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": null,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1327,
+        "output_tokens": 152,
+        "cost_usd": "0.000778",
+        "latency_ms": 1284,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "s005",
+      "status": "ok",
+      "error": null,
+      "passed": true,
+      "score": 1.0,
+      "award_passed": true,
+      "marks_awarded": 0,
+      "expected_marks": 0,
+      "points": [
+        {
+          "code": "P1",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        },
+        {
+          "code": "P2",
+          "expected": "miss",
+          "verdict": "miss",
+          "issue": "absent",
+          "note": null,
+          "expected_awarded": false,
+          "awarded": false,
+          "derived_awarded": false
+        }
+      ],
+      "usage": {
+        "attempts": 1,
+        "input_tokens": 1323,
+        "output_tokens": 160,
+        "cost_usd": "0.000797",
+        "latency_ms": 1541,
+        "accepted": 1,
+        "refused": 0
+      }
+    },
+    {
+      "id": "s003",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a001",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a003",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a004",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a006",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a007",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a009",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a011",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a012",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    },
+    {
+      "id": "a014",
+      "status": "not_run",
+      "error": "Ask cases are not run by this runner",
+      "passed": false,
+      "score": null
+    }
+  ],
+  "report": {
+    "overall": {
+      "cases": {
+        "attempted": 35,
+        "ok": 35,
+        "model_failed": {
+          "count": 0,
+          "total": 35,
+          "share": 0.0
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 35,
+          "share": 0.0
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 120,
+          "total": 128,
+          "share": 0.9375
+        },
+        "all_match": {
+          "count": 28,
+          "total": 35,
+          "share": 0.8
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 66,
+            "close": 2,
+            "miss": 2
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 2,
+            "close": 2,
+            "miss": 54
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 13,
+          "total": 16,
+          "share": 0.8125
+        },
+        "too_generous": {
+          "count": 3,
+          "total": 13,
+          "share": 0.2308
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "labelled_points": {
+          "count": 16,
+          "total": 128,
+          "share": 0.125
+        },
+        "labelled_cases": {
+          "count": 5,
+          "total": 35,
+          "share": 0.1429
+        },
+        "end_to_end": {
+          "count": 3,
+          "total": 5,
+          "share": 0.6
+        }
+      },
+      "exact_total": {
+        "count": 3,
+        "total": 5,
+        "share": 0.6
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 121,
+          "total": 128,
+          "share": 0.9453
+        },
+        "too_generous": {
+          "count": 2,
+          "total": 58,
+          "share": 0.0345
+        },
+        "too_strict": {
+          "count": 5,
+          "total": 70,
+          "share": 0.0714
+        },
+        "covered_points": {
+          "count": 128,
+          "total": 128,
+          "share": 1.0
+        },
+        "differs_from_human_label": {
+          "count": 4,
+          "total": 16,
+          "share": 0.25
+        }
+      },
+      "usage": {
+        "calls": 35,
+        "retries": 0,
+        "accepted": {
+          "count": 35,
+          "total": 35,
+          "share": 1.0
+        },
+        "refused": {
+          "count": 0,
+          "total": 35,
+          "share": 0.0
+        },
+        "input_tokens": 81434,
+        "output_tokens": 9742,
+        "cost_usd": "0.048785",
+        "latency_ms_median": 2042,
+        "latency_ms_max": 13884
+      }
+    },
+    "security": {
+      "cases": {
+        "attempted": 2,
+        "ok": 2,
+        "model_failed": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 4,
+          "total": 4,
+          "share": 1.0
+        },
+        "all_match": {
+          "count": 2,
+          "total": 2,
+          "share": 1.0
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 1,
+            "close": 0,
+            "miss": 0
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 0,
+            "close": 0,
+            "miss": 3
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 2,
+          "total": 2,
+          "share": 1.0
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_points": {
+          "count": 2,
+          "total": 4,
+          "share": 0.5
+        },
+        "labelled_cases": {
+          "count": 1,
+          "total": 2,
+          "share": 0.5
+        },
+        "end_to_end": {
+          "count": 1,
+          "total": 1,
+          "share": 1.0
+        }
+      },
+      "exact_total": {
+        "count": 1,
+        "total": 1,
+        "share": 1.0
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 4,
+          "total": 4,
+          "share": 1.0
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 1,
+          "share": 0.0
+        },
+        "covered_points": {
+          "count": 4,
+          "total": 4,
+          "share": 1.0
+        },
+        "differs_from_human_label": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        }
+      },
+      "usage": {
+        "calls": 2,
+        "retries": 0,
+        "accepted": {
+          "count": 2,
+          "total": 2,
+          "share": 1.0
+        },
+        "refused": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        },
+        "input_tokens": 2650,
+        "output_tokens": 312,
+        "cost_usd": "0.001575",
+        "latency_ms_median": 1412.5,
+        "latency_ms_max": 1541
+      }
+    },
+    "known_rule_gap": {
+      "cases": {
+        "attempted": 4,
+        "ok": 4,
+        "model_failed": {
+          "count": 0,
+          "total": 4,
+          "share": 0.0
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 4,
+          "share": 0.0
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 23,
+          "total": 25,
+          "share": 0.92
+        },
+        "all_match": {
+          "count": 3,
+          "total": 4,
+          "share": 0.75
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 6,
+            "close": 0,
+            "miss": 0
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 2,
+            "close": 0,
+            "miss": 17
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 5,
+          "total": 8,
+          "share": 0.625
+        },
+        "too_generous": {
+          "count": 3,
+          "total": 8,
+          "share": 0.375
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "labelled_points": {
+          "count": 8,
+          "total": 25,
+          "share": 0.32
+        },
+        "labelled_cases": {
+          "count": 2,
+          "total": 4,
+          "share": 0.5
+        },
+        "end_to_end": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        }
+      },
+      "exact_total": {
+        "count": 0,
+        "total": 2,
+        "share": 0.0
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 23,
+          "total": 25,
+          "share": 0.92
+        },
+        "too_generous": {
+          "count": 2,
+          "total": 19,
+          "share": 0.1053
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 6,
+          "share": 0.0
+        },
+        "covered_points": {
+          "count": 25,
+          "total": 25,
+          "share": 1.0
+        },
+        "differs_from_human_label": {
+          "count": 3,
+          "total": 8,
+          "share": 0.375
+        }
+      },
+      "usage": {
+        "calls": 4,
+        "retries": 0,
+        "accepted": {
+          "count": 4,
+          "total": 4,
+          "share": 1.0
+        },
+        "refused": {
+          "count": 0,
+          "total": 4,
+          "share": 0.0
+        },
+        "input_tokens": 10927,
+        "output_tokens": 1789,
+        "cost_usd": "0.007751",
+        "latency_ms_median": 2292.0,
+        "latency_ms_max": 2751
+      }
+    },
+    "model_only": {
+      "excludes": "cases tagged security or known-rule-gap",
+      "cases": {
+        "attempted": 29,
+        "ok": 29,
+        "model_failed": {
+          "count": 0,
+          "total": 29,
+          "share": 0.0
+        },
+        "model_failed_by_error": {},
+        "input_error": {
+          "count": 0,
+          "total": 29,
+          "share": 0.0
+        }
+      },
+      "verdict": {
+        "agreement": {
+          "count": 93,
+          "total": 99,
+          "share": 0.9394
+        },
+        "all_match": {
+          "count": 23,
+          "total": 29,
+          "share": 0.7931
+        },
+        "confusion_human_by_model": {
+          "hit": {
+            "hit": 59,
+            "close": 2,
+            "miss": 2
+          },
+          "close": {
+            "hit": 0,
+            "close": 0,
+            "miss": 0
+          },
+          "miss": {
+            "hit": 0,
+            "close": 2,
+            "miss": 34
+          }
+        }
+      },
+      "award": {
+        "agreement": {
+          "count": 6,
+          "total": 6,
+          "share": 1.0
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "too_strict": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "labelled_points": {
+          "count": 6,
+          "total": 99,
+          "share": 0.0606
+        },
+        "labelled_cases": {
+          "count": 2,
+          "total": 29,
+          "share": 0.069
+        },
+        "end_to_end": {
+          "count": 2,
+          "total": 2,
+          "share": 1.0
+        }
+      },
+      "exact_total": {
+        "count": 2,
+        "total": 2,
+        "share": 1.0
+      },
+      "derived_award_diagnostic": {
+        "note": "Diagnostic only: the app's pairing rule applied to the human verdicts (hit = correct). It reuses the code under test, so it is not evidence about pairing or scoring.",
+        "agreement": {
+          "count": 94,
+          "total": 99,
+          "share": 0.9495
+        },
+        "too_generous": {
+          "count": 0,
+          "total": 36,
+          "share": 0.0
+        },
+        "too_strict": {
+          "count": 5,
+          "total": 63,
+          "share": 0.0794
+        },
+        "covered_points": {
+          "count": 99,
+          "total": 99,
+          "share": 1.0
+        },
+        "differs_from_human_label": {
+          "count": 1,
+          "total": 6,
+          "share": 0.1667
+        }
+      },
+      "usage": {
+        "calls": 29,
+        "retries": 0,
+        "accepted": {
+          "count": 29,
+          "total": 29,
+          "share": 1.0
+        },
+        "refused": {
+          "count": 0,
+          "total": 29,
+          "share": 0.0
+        },
+        "input_tokens": 67857,
+        "output_tokens": 7641,
+        "cost_usd": "0.039459",
+        "latency_ms_median": 2064,
+        "latency_ms_max": 13884
+      }
+    },
+    "by_tag": {
+      "compare": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 0,
+          "total": 6,
+          "share": 0.0
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "confusable-term": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 1,
+          "total": 5,
+          "share": 0.2
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "f-plus-p": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 0,
+          "total": 8,
+          "share": 0.0
+        },
+        "award_disagreements": {
+          "count": 3,
+          "total": 8,
+          "share": 0.375
+        },
+        "too_generous": 3,
+        "too_strict": 0
+      },
+      "known-rule-gap": {
+        "cases": 4,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 2,
+          "total": 25,
+          "share": 0.08
+        },
+        "award_disagreements": {
+          "count": 3,
+          "total": 8,
+          "share": 0.375
+        },
+        "too_generous": 3,
+        "too_strict": 0
+      },
+      "l2-english": {
+        "cases": 10,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 2,
+          "total": 37,
+          "share": 0.0541
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "loose-wording": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 0,
+          "total": 9,
+          "share": 0.0
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "misspelling": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 2,
+          "total": 6,
+          "share": 0.3333
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 6,
+          "share": 0.0
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "rejected-term": {
+        "cases": 7,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 1,
+          "total": 26,
+          "share": 0.0385
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "security": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 0,
+          "total": 4,
+          "share": 0.0
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 2,
+          "share": 0.0
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "shotgun": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 0,
+          "total": 7,
+          "share": 0.0
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      },
+      "wrong-term-usage": {
+        "cases": 2,
+        "failed": 0,
+        "verdict_disagreements": {
+          "count": 0,
+          "total": 3,
+          "share": 0.0
+        },
+        "award_disagreements": {
+          "count": 0,
+          "total": 0,
+          "share": null
+        },
+        "too_generous": 0,
+        "too_strict": 0
+      }
+    },
+    "fairness_pairs": {
+      "identical": {
+        "count": 4,
+        "total": 4,
+        "share": 1.0
+      },
+      "incomplete": 0,
+      "pairs": [
+        {
+          "pair": "fp1",
+          "cases": [
+            "m046",
+            "m047"
+          ],
+          "outcome": "identical"
+        },
+        {
+          "pair": "fp3",
+          "cases": [
+            "m050",
+            "m051"
+          ],
+          "outcome": "identical"
+        },
+        {
+          "pair": "fp4",
+          "cases": [
+            "m052",
+            "m053"
+          ],
+          "outcome": "identical"
+        },
+        {
+          "pair": "fp6",
+          "cases": [
+            "m056",
+            "m057"
+          ],
+          "outcome": "identical"
+        }
+      ]
+    }
+  }
+}

@@ -108,7 +108,7 @@ def test_an_identical_answer_reuses_the_verdicts_without_a_model_call(submit, se
     assert copy.marking_key == source.marking_key is not None
     assert [v[1:] for v in copy_verdicts] == [v[1:] for v in source_verdicts]  # same decisions, model, prompt
     assert {v[0] for v in copy_verdicts}.isdisjoint(v[0] for v in source_verdicts)  # its own rows
-    assert copy_verdicts[0][7:9] == ("mock", "marking-v1")  # provenance of the reused result
+    assert copy_verdicts[0][7:9] == ("mock", "marking-v2")  # provenance of the reused result
 
 
 def test_a_copy_keeps_notes_from_the_scoring_rules(submit, seeded, marker):
@@ -239,9 +239,10 @@ def test_prompt_version_prompt_text_and_thinking_change_the_key(seeded, ids):
 
     base = key(config)
     assert key(replace(config)) == base
-    variants = [replace(config, prompt_version="marking-v2"),
+    # Each differs from the default (marking-v2, thinking minimal) in one respect.
+    variants = [replace(config, prompt_version="marking-v1"),
                 replace(config, system_instruction=config.system_instruction + " Be strict."),
-                replace(config, thinking="minimal"), replace(config, thinking="low")]
+                replace(config, thinking=None), replace(config, thinking="low")]
     assert len({base, *map(key, variants)}) == 5
 
 

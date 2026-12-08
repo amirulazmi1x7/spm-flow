@@ -7,6 +7,11 @@ only evidence table and the final walkthroughs. What the app does is in
 this file: Khayyum. Update a row only with evidence (commit, pipeline, log or
 date), and move the "as of" line when you re-check.
 
+**Marking configuration X1 refreshed Dec 8:** the frozen settings and all four
+development runs are in [the dev handoff](../eval/runs/dev/README.md) and
+[the spec](spec.md#marking-configuration). This update does not sign off the
+remaining walkthrough rows, the held-out run or the VM's environment settings.
+
 **Rules**
 
 - **Status values:** *not run*, *passed*, *failed*, *blocked* (with the
@@ -128,7 +133,7 @@ rows can be checked through the API only, recorded as "API only".
 
 | ID | Item | Owner | Depends on | Status |
 |---|---|---|---|---|
-| X1 | Final marking model, prompt version and thinking level selected from development evidence, recorded in the spec and handed to Reece | Khayyum | Evaluation runner, independently labelled development cases, a fixed content snapshot, the completed comparisons ([plan](plans/marking-evaluation.md)) | Pending; interim defaults on `main` |
+| X1 | Final marking model, prompt version and thinking level selected from development evidence, recorded in the spec and handed to Reece | Khayyum | Evaluation runner, independently labelled development cases, fixed content snapshot; [four dev runs](../eval/runs/dev/README.md) | Frozen Dec 8 and implemented in this change: `gemini-3.5-flash-lite`, `marking-v2`, `minimal`. Reliability-based exception to the original award-improvement rule documented in the spec and dev handoff. Reece's held-out run (X2) and verification of VM overrides remain pending |
 | X2 | Held-out run and `docs/evaluation.md` | Reece | X1 | Pending |
 | X3 | VM existence and access confirmed; deploy job from `main` | Reece | — | Awaiting Reece's confirmation; no active deploy job in this repository |
 | X4 | Content pack on the VM, `load_content` run, one deploy afterwards proves the data survives | Khayyum, Hazim, Reece | X3, final pack | Pending |

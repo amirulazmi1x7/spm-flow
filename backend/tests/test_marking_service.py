@@ -29,7 +29,7 @@ from app.marking.config import load_system_instruction
 from app.marking.service import load_context, mark_sub_question
 from app.models import AcceptedWording, LlmCall, SchemePoint, SchemePointPage, SubQuestion
 
-SYSTEM_INSTRUCTION = load_system_instruction("marking-v1")
+SYSTEM_INSTRUCTION = load_system_instruction("marking-v2")
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_a_valid_reply_is_scored_by_code_and_capped(seeded, gateway, ids):
         hit("P3", "The athlete has an oxygen debt"), hit("P4", "extra oxygen oxidises the lactic acid")))
     assert [p.awarded for p in result.points] == [True, True, True, True]
     assert result.marks_awarded == 3  # any 3
-    assert (result.model, result.prompt_version) == ("mock", "marking-v1")
+    assert (result.model, result.prompt_version) == ("mock", "marking-v2")
     assert result.points[1].quote == "Lactic acid accumulates" and result.points[1].quote_found
     assert llm_calls(seeded) == [("ok", None)]
 
@@ -133,7 +133,7 @@ def test_the_model_override_and_user_reach_the_gateway_but_not_the_prompt(seeded
                                    gateway=Recording(Settings(model_provider="vertex"), seeded))
     assert (seen["purpose"], seen["model"], seen["user_id"]) == ("marking", "gemini-3.5-flash", 42)
     assert seen["system_instruction"] == SYSTEM_INSTRUCTION and seen["mock_response"] is None
-    assert seen["thinking_level"] is None  # unset by default: the model's own default
+    assert seen["thinking_level"] == "minimal"  # the default thinking level
     assert "42" not in seen["prompt"] and "student" not in seen["prompt"].split("<student_answer>")[0].lower()
     assert result.model == "gemini-3.5-flash"
 
