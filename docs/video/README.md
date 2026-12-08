@@ -9,5 +9,8 @@ See requirements.md, T10.
 - Captions or on-screen text, so it makes sense without sound.
 - No secrets, keys or real personal data on screen.
 
+The plan for the video (shot list, timings, accounts and captions) is in
+[`storyboard.md`](storyboard.md).
+
 Keep any HyperFrames project or source clips outside this folder, or out of
-Git: only `demo.mp4` belongs here.
+Git: only `demo.mp4` and the storyboard belong here.
