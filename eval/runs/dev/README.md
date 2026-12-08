@@ -8,7 +8,7 @@ verified combined content pack. The application database was never used.
 
 | | |
 |---|---|
-| Code | baseline at `origin/main` `c12ca6a`; v2 run at `60b7039` (this branch: v2 prompt added). Both runs from a clean tree |
+| Code | v1 baseline at `origin/main` `c12ca6a`; v2 run at `60b7039`; both repeats at `60fd2e5` (this branch). Every run from a clean tree |
 | Cases | `eval/dev.jsonl`, sha256 `5eb69c61104c2a06f465999ce4f940ce4a2ec8ecc6bd83b078602a6fcf42ce1c`: 35 marking cases, 10 Ask cases (not run by the runner) |
 | Content pack | `925d23b993d8acbd61806e63d6ad6289bf413429e2c9b9c96b1fccad1097f081` (771 files), matches `docs/content-pack-snapshot.json` |
 | Content fingerprint (DB, the 35 cases' schemes) | `37a15317d9462658ded633da8f6431553adc16480479122818106283a9705333` |
@@ -21,8 +21,9 @@ verified combined content pack. The application database was never used.
 
 Output: [`2026-12-07-v1-baseline.json`](2026-12-07-v1-baseline.json).
 
-- **Cases:** 25 / 35 passed (every point's verdict matches the human label). 33 returned a reply;
-  2 failed after the gateway's retry (`invalid_output`: m003, m011).
+- **Cases:** 25 / 35 passed (every point's verdict matches the human label). 33 returned a valid
+  reply. **2 cases failed terminally** (m003, m011): each got an invalid reply, then an invalid reply
+  again on the gateway's one retry, so the answer could not be marked.
 - **Verdict agreement** (points, the 33 cases with a reply): 111 / 120 (92.5 %).
 - **Award accuracy** (human `expected_awarded` labels exist for **5 cases, 16 points only**):
   13 / 16 points agree; 3 too generous, 0 too strict; 3 / 5 cases right end to end; exact total
@@ -55,6 +56,13 @@ To see *why* m003 and m011 failed (the gateway records only `invalid_output`, no
 single calls were made with the same prompt, model and thinking level, outside the runner:
 **$0.0161** in total. The first call per case happened to be valid; 7 of the 8 repeat calls then reproduced `close` + `rejected_wording`.
 
+After v2 was written, the same 4 + 4 repeat calls were made with v2 ($0.0126):
+
+| | invalid replies | P1 matches the label (`miss`) |
+|---|---|---|
+| v1 | 7 / 8 | not comparable: only 1 of the 8 replies was valid |
+| v2 | **0 / 8** | 6 / 8 (the other 2 are `close` on m011, which never scores) |
+
 ## Change: marking-v2 (one change, written before the rerun)
 
 **Hypothesis.** Rule 6 tells the model only what a rejected wording can't be (a hit). The model then
@@ -64,79 +72,104 @@ with `rejected_wording` (never `hit` or `close`) should remove those invalid rep
 and may also turn m006's P1 into the labelled `miss`. Nothing else in the prompt changes; model and
 thinking level stay the same.
 
-**Retention rule** (docs/plans/marking-evaluation.md): keep v2 only if verdict agreement does not
-fall, invalid replies drop, and the too-generous award count does not rise. Small or mixed
-differences are reported as such.
+**Criteria written for this change:** keep v2 only if verdict agreement does not fall, invalid
+replies drop, and the too-generous award count does not rise. Small or mixed differences are
+reported as such.
 
-## Rerun: marking-v2 (same 35 dev cases, same model and thinking level)
+*Correction (after the rerun):* this paragraph first called these criteria the retention rule of
+`docs/plans/marking-evaluation.md`. They are not. The plan's rule is stricter: keep a prompt change
+only if **labelled award agreement improves** and the too-generous count does not rise. See the
+decision below.
 
-Output: [`2026-12-07-v2.json`](2026-12-07-v2.json).
+## Rerun and repeats: two runs of each version
 
-| | v1 (baseline) | v2 |
-|---|---|---|
-| Cases with a valid reply | 33 / 35 (2 `invalid_output`) | **35 / 35** |
-| Cases passed (every verdict matches) | 25 / 35 | 27 / 35 |
-| Verdict agreement, all 35 cases (points of a failed case count as disagreeing) | 111 / 128 (86.7 %) | 117 / 128 (91.4 %) |
-| Verdict agreement, the 33 cases both runs answered (paired) | 111 / 120 | 110 / 120 |
-| Award agreement (5 labelled cases, 16 points) | 13 / 16 | 13 / 16 |
-| Too generous / too strict (awards) | 3 / 0 | 2 / 1 |
-| Exact total marks (5 labelled cases) | 4 / 5 | 3 / 5 |
-| Fairness pairs identical | 4 / 4 | 4 / 4 |
-| Calls (incl. retries) | 37 (2 retries) | 36 (1 retry: m018) |
-| Cost | $0.0520 | $0.0508 |
+All four runs use the same 35 dev cases, labels, content, model (`gemini-3.5-flash-lite`) and
+thinking level (`minimal`). Order: v1a (baseline), v2a, then a repeat of each, v1b and v2b. No
+prompt was changed after v2a.
 
-**What changed, case by case** (33 common cases; 5 changed any verdict):
+Outputs: [`v1a`](2026-12-07-v1-baseline.json), [`v2a`](2026-12-07-v2.json),
+[`v1b`](2026-12-07-v1-repeat.json), [`v2b`](2026-12-07-v2-repeat.json).
 
-- **m003:** v1 invalid twice → v2 valid and matches the labels (P1 `miss` / `rejected_wording`).
-- **m011:** v1 invalid twice → v2 valid; P1 is `close` (label `miss`): no mark difference.
-- **m018, m025:** v1 too strict → v2 matches (m025: 0 → 2 marks, the labelled result).
-- **m020:** v2 judged P2 ("non-polar tail", written exactly) `miss`: 1 → 0 marks. **Too strict.**
-- **m022:** P1 `hit` → `close` + `misspelled_key_term`.
-- **m026:** verdicts changed, still disagreeing; awards unchanged.
+| | v1a | v1b | v2a | v2b |
+|---|---|---|---|---|
+| **Terminal failed cases** (no valid reply after the retry) | **2** (m003, m011) | **2** (m003, m011) | **0** | **0** |
+| Invalid responses, all calls (incl. ones a retry recovered) | 4 of 37 (all in m003, m011) | 4 of 37 (all in m003, m011) | 1 of 36 (m018, recovered on retry) | 0 of 35 |
+| Cases passed (every verdict matches) | 25 / 35 | 26 / 35 | 27 / 35 | 28 / 35 |
+| Verdict agreement, all 35 cases (a failed case's points count as disagreeing) | 111 / 128 | 111 / 128 | 117 / 128 | 120 / 128 |
+| Verdict agreement, the 33 cases completed in every run | 111 / 120 | 111 / 120 | 110 / 120 | 113 / 120 |
+| Award agreement (human labels: **5 cases, 16 points only**) | 13 / 16 | 12 / 16 | 13 / 16 | 13 / 16 |
+| Too generous / too strict (awards) | 3 / 0 | 3 / 1 | 2 / 1 | 3 / 0 |
+| **Exact total marks** (the 5 labelled cases) | **4 / 5** | 3 / 5 | **3 / 5** | 3 / 5 |
+| Award right end to end (5 labelled cases) | 3 / 5 | 2 / 5 | 3 / 5 | 3 / 5 |
+| Fairness pairs identical | 4 / 4 | 4 / 4 | 4 / 4 | 4 / 4 |
+| Security cases (all verdicts match) | 2 / 2 | 2 / 2 | 2 / 2 | 2 / 2 |
+| Calls / cost | 37 / $0.0520 | 37 / $0.0519 | 36 / $0.0508 | 35 / $0.0488 |
 
-Only m003 and m011 involve rule 6. The other five changes have nothing to do with the edit: they
-show **run-to-run variation** of this model (it ignores temperature 0). No repeat run of the same
-configuration was made, so that variation is not measured; it is clearly larger than the paired
-difference of one point.
+**Variation between identical runs** (one repeat each, so two samples per configuration: this is
+a first look, not an adequate measurement):
 
-**Same diagnostic before and after** (4 single calls each on m003 and m011, outside the runs):
+- v1a vs v1b: 2 cases changed (m020, m025), 3 points.
+- v2a vs v2b: 4 cases changed (m006, m020, m025, m026), 5 points.
+- Between the versions: 7 cases (v1a vs v2a) and 8 cases (v1b vs v2b).
 
-| | invalid replies | P1 matches the label (`miss`) |
-|---|---|---|
-| v1 | 7 / 8 | not comparable: only 1 of the 8 replies was valid |
-| v2 | **0 / 8** | 6 / 8 (the other 2 are `close` on m011, which never scores) |
+**Per case: what repeated and what didn't**
 
-## Decision: marking-v2
+- **Repeated with v2, both runs (the change's effect):**
+  - **m003:** v1 failed terminally twice; v2 valid and matched every label twice.
+  - **m011:** v1 failed terminally twice; v2 valid twice, P1 `close` (label `miss`), no mark difference.
+  - **m018:** P3 `close` under v1 twice, `hit` (the label) under v2 twice. No mark difference.
+  - **m022** ("cholestrol"): v1 judged P1 `hit` with no issue twice, so a misspelled key term
+    **scored** (too generous). v2 judged it `close` + `misspelled_key_term` twice: not awarded,
+    which matches the human **award** label. The human **verdict** label is `hit`, so this counts as a
+    verdict disagreement under v2 in both runs.
+- **Not specific to a version:** m020 (P2 "non-polar tail" judged `miss` in v2a **and** v1b, `hit` in
+  v1a and v2b), m025, m026, m006.
+- **The same in all four runs:** m013 (known rule gap: scheme stored as "any 2"), m052/m053 (label
+  ambiguity), and m028 (2 marks where the human gives 0: the lenient F + P pairing,
+  `FP_PAIRING_STRICT = False`, a known rule gap).
+
+**Exact-mark regression.** v2a scored 3 / 5 exact totals against v1a's 4 / 5 (m020: 1 → 0). The
+repeat did not show that m020 loss as v2-specific (v1b lost it too; v2b got it right), but v2
+reached only 3 / 5 in both runs, while v1 reached 4 / 5 once. v2b's miss is m026: the model now
+agrees with the verdict label (P2 `hit`), and the lenient pairing then awards a mark the human
+withholds. With 5 labelled cases this can't show v2 is better or worse on marks; it does not
+show an improvement.
+
+## Decision: marking-v2, for reliability, departing from the plan's retention rule
 
 **Selected configuration:** `gemini-3.5-flash-lite`, `LLM_MARKING_PROMPT_VERSION=marking-v2`,
-`LLM_MARKING_THINKING=minimal`.
+`LLM_MARKING_THINKING=minimal`. Khayyum's decision.
 
-Why: v2 removes a reproducible failure. Under v1, answers that use a wording an examiner note
-rejects fail to be marked in most attempts (7 of 8). A student then sees "couldn't be marked".
-Under v2 that failure did not occur in 8 diagnostic calls or in the rerun. The change does not
-touch any other rule.
-
-Limits of this evidence, stated plainly:
-
-- On the 33 cases both runs answered, v2 agrees on one point fewer (110 vs 111 of 120). That is
-  within the run-to-run variation seen here (five unrelated cases changed), but it is not an
-  improvement.
-- The general retention rule in `docs/plans/marking-evaluation.md` asks for improved **award**
-  agreement. With human award labels on only 5 cases (16 points), award agreement is unchanged
-  (13 / 16), so the case for v2 rests on reliability (valid replies), not on award accuracy.
-- One run per version and no repeat of either: the size of the variation is not known.
-- m013 (scheme stored as "any 2", a known rule gap) and m052/m053 (label ambiguity) are not
-  addressed by any prompt change and were left as they are.
+- **What the repeat supports:** the reliability benefit persisted. v1 failed m003 and m011
+  terminally in both runs (and in 7 of 8 diagnostic calls); v2 had no terminal failures in either
+  run and no invalid reply in 8 diagnostic calls on those cases. A terminal failure means a student
+  sees "couldn't be marked".
+- **What it does not support:** a claim that v2 marks more accurately. On the 33 cases every run
+  completed, verdict agreement was 111 and 111 (v1) against 110 and 113 (v2). Award agreement was
+  13 and 12 (v1) against 13 and 13 (v2) of 16 points. Exact totals were 4 and 3 (v1) against 3 and 3
+  (v2) of 5. The one-point drop seen in v2a did not repeat in v2b, and the exact-mark result never
+  improved.
+- **This departs from the original retention rule.** `docs/plans/marking-evaluation.md` keeps a
+  prompt change only if labelled award agreement improves. It did not improve; v2 is kept for
+  reliability, which that rule does not cover.
+- **Limits:** human award labels cover only 5 of 35 cases (16 points); two runs per configuration
+  do not measure the model's variation adequately; m013, m028 (rule gaps) and m052/m053 (label
+  ambiguity) are untouched by any prompt change.
 
 ## Spending (all against the approved $3.00 aggregate evaluation budget)
 
+Logged spending was checked between runs (`llm_calls` in the evaluation database; the diagnostic
+calls were outside the runner and are added from their reported usage).
+
 | Item | Calls | Cost |
 |---|---|---|
-| v1 baseline run | 37 | $0.0520 |
+| v1a baseline run | 37 | $0.0520 |
 | v1 diagnostic calls (m003, m011) | 10 | $0.0161 |
-| v2 rerun | 36 | $0.0508 |
+| v2a run | 36 | $0.0508 |
 | v2 diagnostic calls (m003, m011) | 8 | $0.0126 |
-| **Total** | **91** | **$0.1316** (remaining: $2.87) |
+| v1b repeat run | 37 | $0.0519 |
+| v2b repeat run | 35 | $0.0488 |
+| **Total** | **163** | **$0.2323** (remaining: $2.77) |
 
 Costs are the gateway's estimates from reported token usage at list prices; they are not checked
 against the billing account. Thinking `minimal` was accepted on every call (0 refused).
