@@ -142,7 +142,7 @@ rows can be checked through the API only, recorded as "API only".
 | X7 | Screens 11–15 and 17 on `main` (7, 9 and 10 landed in !38 and !40); reconcile the admin navigation for the out-of-scope Jobs tab | Amirul | — | 14 and 15 in !42; the Jobs tab and `/admin/jobs` placeholder removed (navigation reconciled). 11 and 12 (Papers and upload, `docs/plans/admin-papers.md`) in this MR; 17 has a placeholder route; 13 and 17 in progress |
 | X8 | Human acceptance review | Reece, Hazim, Khayyum | S1–S10 on the VM | Pending ([checklist](plans/feedback-and-cache.md#deferred-human-acceptance-review)) |
 | X9 | Security remediation (below) | Khayyum, with staff | — | Pending |
-| X10 | Commit the required evaluation cases (`eval/cases.jsonl` or the split files, in the `eval/README.md` format, at least 15 cases including 3 or more `security` cases) and `eval/results.json` from the real-model run | Reece | The runner; the held-out run (X2) for the held-out results | Currently absent from `main`; to be committed (a status, not a decision to exclude them). Khayyum has not opened the held-out cases |
+| X10 | Commit the required evaluation cases (`eval/cases.jsonl` or the split files, in the `eval/README.md` format, at least 15 cases including 3 or more `security` cases) and `eval/results.json` from the real-model run | Reece | The runner; the held-out run (X2) for the held-out results | Present on `main` as `eval/dev.jsonl` and the results files `eval/results-dev.json`, `eval/results-test.json`, `eval/results-pilot.json`. `eval/cases.jsonl` and `eval/test.jsonl` are git-excluded locally (held-out set kept out of the repo). Khayyum has not opened the held-out cases |
 
 ## 4. Security remediation (redacted)
 

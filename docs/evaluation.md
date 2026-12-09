@@ -52,7 +52,7 @@ are in test (4 cases).
 
 ## 3. How the model is scored
 
-Each metric names the field in `results.json` that reports it (the fields are defined in
+Each metric names the field in the results files (`eval/results-*.json`) that reports it (the fields are defined in
 `backend/app/marking/evaluation.py`; the table is filled in from the first real run):
 
 | Metric | Definition | Field |

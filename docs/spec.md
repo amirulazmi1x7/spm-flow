@@ -796,11 +796,13 @@ disclaimers):
   set.
 - **On `main`:** the case format (`eval/README.md`), a format checker with no
   model calls (`eval/validate_cases.py`), and scoring and report helpers with
-  no model calls (`backend/app/marking/evaluation.py`). **Currently absent
-  from `main`:** the case files, the runner, `eval/results.json` and
-  `docs/evaluation.md`. This is a status, not a decision to exclude them: the
-  required cases and results are to be committed by Reece (integration
-  checklist, release item X10).
+  no model calls (`backend/app/marking/evaluation.py`). **Also on `main`:**
+  the runner (`eval/run_eval.py`), `eval/dev.jsonl`, the results files
+  `eval/results-dev.json`, `eval/results-test.json` and
+  `eval/results-pilot.json`, and `docs/evaluation.md`. The runner's default
+  output is `eval/results.json`, but the recorded runs used `--out`. The
+  held-out case file `eval/test.jsonl` and the full `eval/cases.jsonl` are
+  git-excluded locally (integration checklist, release item X10).
 - **Two separate measures:** *verdict agreement* (each point's verdict against
   the human label; the case format labels points `hit` or `miss`) and
   *awarded-mark agreement*, which needs a human `expected_awarded` label.
@@ -833,7 +835,7 @@ claim that a criterion is met.
 | Rewrite and mark again | Editing a marked answer creates version n + 1; earlier versions and their verdicts are kept; the summary counts the first marked version and shows rewrites separately ("First try: 5/9 · After feedback: 9/9") |
 | Teacher review | A student can request a review with a reason on any point (no limit); the mark stays until a teacher decides; the teacher sees the full context listed under AI pipeline; "keep" and "award" both need a comment and show on the student's point and in "My review requests"; "award" updates the mark and the summary and keeps the AI verdict. Not built: turning a decision into an evaluation case |
 | Practice summary | Points earned by topic with evidence counts; a "not enough practice yet" state; suggested chapters; a disclaimer that real examiners vary and that F + P marking is slightly more lenient than SPM |
-| Evaluation and failure handling | `eval/cases.jsonl` has marking cases (20 first, then 40+), ~15 Ask cases, ≥ 3 `security` cases and fairness pairs, split into dev and held-out test sets; `eval/run_eval.py` runs them against the real model (with `--model` and cache skipped) and writes `eval/results.json` with point agreement, too-generous and too-strict rates; results on Flash-Lite and Flash; every failure in the model-failure table shows its message, not a crash |
+| Evaluation and failure handling | `eval/cases.jsonl` has marking cases (20 first, then 40+), ~15 Ask cases, ≥ 3 `security` cases and fairness pairs, split into dev and held-out test sets; `eval/run_eval.py` runs them against the real model (with `--model` and cache skipped) and writes results (default `eval/results.json`; recorded runs are `eval/results-dev.json`, `eval/results-test.json`) with point agreement, too-generous and too-strict rates; results on Flash-Lite and Flash; every failure in the model-failure table shows its message, not a crash |
 | "Ask about this question" (should have, decided to keep) | Answers cite passages whose quotes are found in the chunk; uncovered or off-topic questions get "I couldn't find this in your textbook" or a polite refusal; per-student rate limit and site-wide cap work; identical questions are served from the cache |
 | "Study this topic first" (should have, decided) | Opens the textbook viewer at the topic's pages, without the scheme and without a model call |
 | Accepted wordings (should have) | A teacher's suggested wording waits as pending; after admin approval it appears, wrapped, in later marking prompts for that scheme point |

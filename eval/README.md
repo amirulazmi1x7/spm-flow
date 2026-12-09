@@ -61,7 +61,14 @@ MODEL_PROVIDER=vertex python eval/run_eval.py --db-url sqlite:///eval/eval.db --
 
 ## Results
 
-The script writes **`eval/results.json`**:
+The script's default output is **`eval/results.json`** (set with `--out`).
+The recorded runs used `--out` and the split case files, so the tracked
+results are **`eval/results-dev.json`**, **`eval/results-test.json`** and
+**`eval/results-pilot.json`**. Note that `eval/cases.jsonl` and
+`eval/test.jsonl` are git-excluded locally, so only `eval/dev.jsonl` is
+tracked; the held-out split is kept out of the repo.
+
+Each results file has this shape:
 
 ```json
 {
