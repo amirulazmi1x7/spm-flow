@@ -89,6 +89,14 @@ class ReviewPassage(ApiModel):
     content: str
 
 
+class ReviewWording(ApiModel):
+    """The wording the deciding teacher sent to an admin, and where it stands. Student-written text:
+    render it as plain text."""
+
+    wording: str
+    status: Literal["pending", "approved", "rejected"]
+
+
 class ReviewDetail(ReviewQueueItem):
     """Everything the teacher needs to decide one request."""
 
@@ -98,6 +106,7 @@ class ReviewDetail(ReviewQueueItem):
     points: list[ReviewPoint]
     passages: list[ReviewPassage]
     teacher_comment: str | None
+    suggested_wording: ReviewWording | None  # null when the teacher suggested none
 
 
 class DecisionRequest(ApiModel):

@@ -6010,6 +6010,16 @@
               }
             ],
             "title": "Teacher Comment"
+          },
+          "suggested_wording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewWording"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -6030,7 +6040,8 @@
           "answer_marks_awarded",
           "points",
           "passages",
-          "teacher_comment"
+          "teacher_comment",
+          "suggested_wording"
         ],
         "title": "ReviewDetail",
         "description": "Everything the teacher needs to decide one request."
@@ -6354,6 +6365,31 @@
           "rule_n"
         ],
         "title": "ReviewSubQuestion"
+      },
+      "ReviewWording": {
+        "properties": {
+          "wording": {
+            "type": "string",
+            "title": "Wording"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "wording",
+          "status"
+        ],
+        "title": "ReviewWording",
+        "description": "The wording the deciding teacher sent to an admin, and where it stands. Student-written text:\nrender it as plain text."
       },
       "ReviewedPoint": {
         "properties": {

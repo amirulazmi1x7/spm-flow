@@ -26,6 +26,7 @@ from app.reviews.schemas import (
     ReviewQueueItem,
     ReviewRequestOut,
     ReviewSubQuestion,
+    ReviewWording,
     WordingDecisionRequest,
     WordingPoint,
 )
@@ -204,7 +205,14 @@ def _detail(db: Session, row: repo.ReviewRow) -> ReviewDetail:
                                 page_end=c.page_end, content=c.content)
                   for c in repo.passages(db, point.id)],
         teacher_comment=request.teacher_comment,
+        suggested_wording=_review_wording(repo.wording_for_request(db, request.id)),
     )
+
+
+def _review_wording(wording: AcceptedWording | None) -> ReviewWording | None:
+    if wording is None:
+        return None
+    return ReviewWording(wording=wording.wording, status=wording.status)  # type: ignore[arg-type]
 
 
 def _wording_out(row: repo.WordingRow) -> AcceptedWordingOut:
