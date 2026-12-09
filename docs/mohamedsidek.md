@@ -9,7 +9,8 @@ I owned the **textbook side** of the app and the **student/teacher flows around 
 - sign-in (`backend/app/auth/`),
 - review requests and accepted wordings (`backend/app/reviews/`),
 - Ask-the-textbook and study pages (`backend/app/ask/`),
-- hand labels for the marking and retrieval evaluations (`eval/agreement/`, `eval/retrieval/`).
+- hand labels for the marking and retrieval evaluations (`eval/agreement/`, `eval/retrieval/`),
+- the demo video (`docs/video/`): storyboard, recording on the deployed app, editing.
 
 Khayyum (platform, marking, papers ingestion) consumed the content pack, search and explanations;
 Amirul (frontend) built screens on my endpoints; Reece (eval, deploy) used my labels and retrieval
@@ -35,6 +36,9 @@ merge on `main` unless noted.
 | 5b | Ask endpoint (question wrapped as untrusted, top-5 passages, cited sentences with a quote check, refusal, per-user and site-wide limits, cache) and study-pages endpoint | `ask/endpoints` → !22; shared cost cap `ask/shared-cost-cap` → !33 | `3b3d730`, `c93b9d5` |
 | 5c | Retrieval evaluation script (`09_retrieval_eval.py`) and results from 30 hand-labelled points | `retrieval/eval` → !31; `eval/retrieval-results` → !54 | `e1f94a8`, `c9da361` |
 | — | Refuse spaces-only review reasons, comments, wordings and Ask questions | `reviews/blank-text` → !39 | `bc09606` |
+| 6 | Video storyboard and captions (`docs/video/storyboard.md`): 13 shots on a real trial paper with the real model and seed accounts only | `video/storyboard` → !61 | `a636b56` |
+| 7a | Recorded one take on the deployed app and edited it with HyperFrames (title, architecture/results and team scenes added around the screen recording): 2:21, 1080p, captions | (recording, not code) | project kept outside the repo |
+| 8 | `docs/video/demo.mp4` (5.8 MB) and the video README | `video/demo-mp4` → !67 | `b7ea8be` |
 
 ### Main design choices
 
@@ -56,7 +60,7 @@ merge on `main` unless noted.
 ## AI sessions I used
 
 All work was done with Claude Code. Sessions are logged in `ai_log/` (one file per prompt, named
-`date_time_sessionid.md`); the ones below are mine. They span six different days.
+`date_time_sessionid.md`); the ones below are mine. They span seven different days.
 
 | Date | Session (`ai_log/` id) | What the session was for |
 |---|---|---|
@@ -76,6 +80,11 @@ All work was done with Claude Code. Sessions are logged in `ai_log/` (one file p
 | 2026-12-06 | `c905cf80`, `95261031` | Pack handover to Khayyum; refuse spaces-only text after review feedback (MR !39) |
 | 2026-12-07 | `23ce7d05` | Progress reports, checking Reece's threat model (!46), 4c labelling sheet and push |
 | 2026-12-07 | `2b2e285a`, `1af033cc` | Reece's agreement results; 5c labelling sheet, results commit and MR !54, this document |
+| 2026-12-07 | `9ce0f9ff` | Reece's provenance request: run header for step 09 and the rerun (MR !56) |
+| 2026-12-07 → 08 | `b72e0e74` | Video storyboard and captions (row 6), MR !61 |
+| 2026-12-08 | `9db40743` | Video prep: dry run on the VM (sign-in, real Mark, real Ask), sub-question shortlist, HyperFrames scenes |
+| 2026-12-08 | `5078e845` | Full test run on the VM, recording script, edit and render of the video |
+| 2026-12-08 | `18cff516`, `18ec5818` | `demo.mp4` MR !67 and merge check; progress reports; this update |
 
 How I worked with it:
 
@@ -122,6 +131,13 @@ How I worked with it:
     points (27 labelled, 3 have no such page) and ran `09_retrieval_eval.py`
     (`eval/retrieval/`, MR !54). Top 5, 27 cases: section chunks hit 74% (20/27), MRR 0.61;
     one chunk per page hit 74%, MRR 0.50. Section chunks rank the right page higher but show more pages.
+- **Video.** Before recording, a full test run on the VM as a student and a teacher (mark 1/3, rewrite
+  2/3, review request, teacher award 3/3 with the AI verdict kept, Ask with cited sentences, practice
+  summary) so the take would not hit a broken screen. Claude helped plan and drive the test run;
+  I clicked through the recorded take myself. After editing I checked the render frame by frame: only
+  synthetic `*@demo.test` accounts, no password, no server address (a confirm dialog that showed it was
+  cut; older rows on one list were painted out). The results shown (78/83 agreement, kappa 0.87,
+  retrieval 74% top 5) were checked against `docs/evaluation.md` on `main`.
 - **Secrets and copyright.** Diffs checked before pushing for the GCP project ID, keys and any
   `content/`, `trials/` or textbook files (all kept out of git).
 
@@ -134,4 +150,6 @@ How I worked with it:
 - **Study pages** are one ranked list per sub-question, not per scheme point, so no scheme text is shown
   before marking.
 - **Deployment:** search builds its index on the first query (~1 min) unless
-  `python -m app.retrieval.index` runs on the VM.
+  `python -m app.retrieval.index` runs first; on the VM it was run after the content pack was loaded (2026-12-08).
+- **Video:** one take, so small things stay in it (the student types the US spelling "color"). The Kedah trial
+  paper has no topic on its sub-questions; the practice summary falls back to linked textbook pages.
