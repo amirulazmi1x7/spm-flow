@@ -88,7 +88,7 @@ export default function AcceptedWordings() {
   const current = TABS.find((t) => t.status === tab)!;
 
   return (
-    <div className="admin-page">
+    <div className="admin-page staff-read">
       <h1>Accepted wordings</h1>
       <p className="sub">
         Teachers suggest these when they award a point. Approved wordings are accepted by the marker for that point from then on;
@@ -141,11 +141,11 @@ function WordingCard({ w, onDecide }: { w: Wording; onDecide: (d: "approve" | "r
       <div className="compare">
         <div>
           <div className="tiny muted">Printed wording</div>
-          <div>{p.text}</div>
+          <div className="compare-val">{p.text}</div>
         </div>
         <div>
           <div className="tiny muted">Suggested wording</div>
-          <blockquote>{w.wording}</blockquote>
+          <div className="compare-val">{w.wording}</div>
         </div>
       </div>
       <details>

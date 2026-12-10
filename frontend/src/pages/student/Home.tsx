@@ -87,9 +87,12 @@ export default function Home() {
             <span>Hi, {name}</span>
           </span>
         </h1>
+        {/* Still the heading for the folder row (screen readers), shown as the greeting's subtitle. */}
+        <h2 className="home-sub" data-reveal="" data-onload="" style={delay(180)}>
+          Pick a subject to practise.
+        </h2>
       </section>
 
-      <h2 className="prog-h2">Your subjects</h2>
       {load.status === "error" && (
         <p className="form-error" role="alert">
           {load.message}

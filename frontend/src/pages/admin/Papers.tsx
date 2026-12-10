@@ -111,7 +111,7 @@ export default function Papers() {
   }
 
   return (
-    <div className="admin-page">
+    <div className="admin-page staff-page">
       <h1>Papers</h1>
       <p className="sub">
         Upload a trial paper and its answer scheme, assign its pages, then check what the AI extracted before students can see it.

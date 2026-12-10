@@ -43,6 +43,7 @@
   --shadow-popover: 0 18px 40px rgba(0,0,0,.55);
   --ease-out: cubic-bezier(.2,.7,.3,1);
   --content-max: 1440px;
+  --content-read: 880px; /* the centred reading column: My progress, My review requests, staff lists */
   --space-page-x: clamp(20px, 4vw, 64px);
   --dur-fast: 150ms;
   --dur-base: 180ms;
@@ -97,12 +98,20 @@ header.top { border-bottom: 1px solid var(--line); background: transparent; }
 }
 .logo { display: block; line-height: 0; text-decoration: none; }
 .logo img { display: block; height: 64px; width: auto; }
-nav.tabs { display: flex; gap: 28px; flex: 1; font-size: 13px; }
+/* Header tabs (DESIGN.md §3.3): one bar slides to the current tab instead of a text underline.
+   AppLayout sets its width and translateX from the current link. */
+nav.tabs { position: relative; display: flex; gap: 28px; flex: 1; font-size: 13px; }
 nav.tabs a {
   min-height: 44px; display: flex; align-items: center; text-decoration: none; color: var(--fg-muted);
 }
-nav.tabs a.on { color: var(--fg); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1.5px; }
-nav.tabs a:hover { color: var(--fg); }
+nav.tabs a:hover { color: var(--fg-soft); }
+nav.tabs a.on { color: var(--fg); }
+.tabs-bar {
+  position: absolute; left: 0; top: calc(50% + 12px); width: 0; height: 1.5px; border-radius: 2px;
+  background: var(--fg); pointer-events: none; opacity: 0;
+}
+.motion nav.tabs a { transition: color 300ms cubic-bezier(.2, .7, .3, 1); }
+.motion .tabs-bar { transition: transform 500ms cubic-bezier(.65, 0, .25, 1), width 500ms cubic-bezier(.65, 0, .25, 1); }
 .who { font-size: 13px; color: var(--fg); }
 .who .role { color: var(--fg-muted); }
 
@@ -621,7 +630,7 @@ tr.warn td, tr.warn th, tr.warn-note td { background: var(--miss-soft); }
 .signin-foot { margin: 0; text-align: center; font-size: 12px; color: var(--fg-muted); }
 
 /* My progress (DESIGN.md §5.7; docs/plans/redesign-progress.md). */
-.progress { max-width: 880px; margin: 0 auto; padding-bottom: 64px; }
+.progress { max-width: var(--content-read); margin: 0 auto; padding-bottom: 64px; }
 .prog-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; min-height: 260px; padding: 40px 0 48px; }
 .prog-hero-text { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .prog-title { margin: 0; font-size: clamp(48px, 6vw, 88px); line-height: .9; letter-spacing: -0.05em; font-weight: 700; }
@@ -669,7 +678,7 @@ tr.warn td, tr.warn th, tr.warn-note td { background: var(--miss-soft); }
 }
 
 /* My review requests (docs/plans/redesign-student-rest.md). */
-.reviews { max-width: 880px; margin: 0 auto; padding-bottom: 64px; }
+.reviews { max-width: var(--content-read); margin: 0 auto; padding-bottom: 64px; }
 .rv-hero { min-height: 220px; }
 .rv-sub { margin: 0; color: var(--fg-soft); font-size: 16px; }
 .rv-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
@@ -695,9 +704,10 @@ tr.warn td, tr.warn th, tr.warn-note td { background: var(--miss-soft); }
 /* Home and the subject folder (DESIGN.md §4.9, §5.6; docs/plans/redesign-home.md).
    Folder shapes and motion from docs/mockups/html/a24/textbook-folder.html. */
 .home { padding-bottom: 80px; }
-.home-hero { min-height: 200px; display: flex; align-items: flex-end; padding: 32px 0 36px; }
+.home-hero { min-height: 200px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 32px 0 36px; }
+.home-sub { margin: 0; font-size: 18px; font-weight: 400; line-height: 1.4; letter-spacing: -0.01em; color: var(--fg-soft); }
 .home-title { margin: 0; font-size: clamp(48px, 5.5vw, 88px); line-height: .95; letter-spacing: -0.05em; font-weight: 700; }
-.home-folders { list-style: none; margin: 72px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 24px 72px; }
+.home-folders { list-style: none; margin: 72px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 24px 40px; }
 .home-folder { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .home-folder:hover, .home-folder:focus-within { z-index: 2; }
 .home-continue { margin-left: 10px; }
@@ -1042,3 +1052,68 @@ tr.warn td, tr.warn th, tr.warn-note td { background: var(--miss-soft); }
     transition-duration: .01ms !important; scroll-behavior: auto !important;
   }
 }
+
+/* Teacher and admin screens. They use the student side's two widths: the page container
+   (Review point, Papers) and the reading column (`.staff-read`: review queue, accepted wordings,
+   teacher approvals). Cards get a dark, blurred backing so text never sits on the glow. Every rule
+   is scoped to .staff-page / .staff-read so the student screens can't change. */
+.staff-read { max-width: var(--content-read); margin: 0 auto; padding-bottom: 64px; }
+.staff-page { padding-bottom: 64px; }
+.staff-page .card, .staff-read .card {
+  background: rgba(12,14,20,.72); border: 1px solid var(--glass-border); border-radius: 14px;
+  -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3);
+  font-size: 15px; line-height: 1.55;
+}
+.staff-page .small, .staff-read .small { font-size: 14px; }
+.staff-page .tiny, .staff-read .tiny { font-size: 13px; }
+.staff-page .sub, .staff-read .sub { color: var(--fg-soft); font-size: 16px; line-height: 1.5; max-width: 68ch; }
+.staff-page .prompt, .staff-read .prompt, .staff-page .passage p { max-width: 68ch; }
+.staff-page table.list, .staff-read table.list { font-size: 15px; }
+.staff-page table.list th, .staff-read table.list th { font-size: 13px; }
+
+/* Review point: question first, the requested point is the only one outlined in pen */
+.staff-kicker { margin: 18px 0 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-muted); }
+.teacher-review h1.staff-question { margin: 8px 0 10px; max-width: 40ch; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; letter-spacing: -0.02em; }
+.staff-meta { margin: 0; font-size: 14px; color: var(--fg-muted); }
+.teacher-review.staff-page .grid { margin-top: 28px; gap: 20px; }
+.teacher-review .grid > div > .card + .card { margin-top: 20px; }
+.teacher-review.staff-page h2 { font-size: 17px; margin: 0 0 12px; }
+.teacher-review .review-points .point {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px;
+  border: 0; border-radius: 12px; background: rgba(255,255,255,.035); box-shadow: none;
+}
+.teacher-review .review-points .point + .point { margin-top: 8px; }
+.teacher-review .review-points .point.this { box-shadow: inset 0 0 0 2px var(--pen); background: rgba(255,90,71,.06); }
+.teacher-review .review-points .verdict-mark { color: var(--pen); flex: none; margin-top: -2px; }
+.teacher-review .review-points .vm-none { flex: none; width: 22px; }
+.teacher-review .review-points .point-body { min-width: 0; max-width: 68ch; }
+/* The decision is the reason the page exists: a faint pen edge marks it as the place to act. */
+.staff-page .card.staff-decide { border-color: rgba(255,90,71,.45); box-shadow: 0 0 0 1px rgba(255,90,71,.12), 0 18px 40px -24px rgba(255,90,71,.35); }
+.teacher-review .review-points .point-why { margin-top: 4px; font-size: 14px; color: var(--fg-muted); }
+.staff-this { font-family: var(--font-pen); font-size: 22px; font-weight: 700; line-height: 1; color: var(--pen); margin-left: 8px; white-space: nowrap; }
+.teacher-review .choices { gap: 8px; margin-bottom: 18px; }
+.teacher-review .choices label {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; box-sizing: border-box;
+  border-radius: 10px; background: rgba(255,255,255,.035); cursor: pointer;
+}
+.teacher-review .choices label:hover { background: rgba(255,255,255,.07); }
+.teacher-review .choices input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--pen); }
+.teacher-review .row { margin-top: 16px; }
+
+/* Review queue: one line of numbers, whole rows open the request */
+.staff-stats { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 4px 0 28px; padding: 0; list-style: none; color: var(--fg-muted); font-size: 14px; }
+.staff-stats b { display: block; font-size: 28px; line-height: 1.1; font-weight: 600; color: var(--fg); letter-spacing: -0.02em; }
+.staff-read .queue-list { min-width: 640px; }
+.staff-read .queue-list tbody tr { position: relative; }
+.staff-read .queue-list tbody tr:hover td { background: rgba(255,255,255,.05); }
+.staff-rowlink { color: inherit; text-decoration: none; }
+.staff-rowlink::after { content: ""; position: absolute; inset: 0; }
+.staff-read .queue-list span.btn { pointer-events: none; } /* the hint button lets clicks through to the row link */
+.staff-read .queue-list tbody tr:hover span.btn { background-color: var(--glass-active); }
+.staff-read .queue-list tbody tr:hover .staff-rowlink { text-decoration: underline; text-underline-offset: 4px; }
+.staff-verdict { display: inline-flex; align-items: center; gap: 6px; }
+.staff-verdict .verdict-mark { color: var(--pen); flex: none; }
+
+/* Accepted wordings: printed and suggested side by side, styled the same */
+.staff-read .compare { gap: 16px; margin: 12px 0; }
+.compare-val { margin-top: 4px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 16px; white-space: pre-wrap; }

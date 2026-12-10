@@ -67,7 +67,7 @@ export default function TeacherApprovals() {
   const approved = load.users.filter((u) => u.approved);
 
   return (
-    <div className="admin-page">
+    <div className="admin-page staff-read">
       <h1>Teacher approvals</h1>
       <p className="sub">Teachers who register wait here until you approve them. They get in on their next page load after approval.</p>
 
