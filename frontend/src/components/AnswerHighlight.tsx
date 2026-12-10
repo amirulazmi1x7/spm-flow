@@ -16,7 +16,7 @@ const TYPOGRAPHY: Record<string, string> = {
 };
 
 /** The normalised text, and for each of its characters the index of the original character. */
-function normalise(text: string): { norm: string; index: number[] } {
+export function normalise(text: string): { norm: string; index: number[] } {
   let norm = "";
   const index: number[] = [];
   let pendingSpace = -1;
@@ -39,11 +39,12 @@ function normalise(text: string): { norm: string; index: number[] } {
 
 type Range = { start: number; end: number; current: boolean };
 
-/** Where the quote is in `body` (original indices), or null. Must not start or end inside a word. */
-function findQuote(body: { norm: string; index: number[] }, quote: string): { start: number; end: number } | null {
+/** Where the quote is in `body` (original indices), or null. Must not start or end inside a word
+ * (a letter or digit in any script, like the backend's `str.isalnum()`). Shared with Results. */
+export function findQuote(body: { norm: string; index: number[] }, quote: string): { start: number; end: number } | null {
   const wanted = normalise(quote).norm;
   if (!wanted) return null;
-  const isWord = (c: string | undefined) => c !== undefined && /\w/.test(c);
+  const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
   let at = body.norm.indexOf(wanted);
   while (at !== -1) {
     const end = at + wanted.length;
