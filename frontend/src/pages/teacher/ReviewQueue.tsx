@@ -8,6 +8,7 @@ import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
 import { REVIEW_STATUS } from "../../components/reviewStatus";
 import { shortDate, shortDateTime, utc } from "../../components/time";
+import { VerdictMark } from "../../components/pen/VerdictMark";
 import { aiVerdictLabel, pointName } from "./labels";
 
 type Item = Schemas["ReviewQueueItem"];
@@ -57,17 +58,17 @@ export default function ReviewQueue() {
   const awarded = decided.filter((i) => i.status === "awarded").length;
 
   return (
-    <div className="teacher-review">
+    <div className="teacher-review staff-read">
       <h1>Review requests</h1>
       <p className="sub">Students asked a teacher to check these points. You see only the answer attached to each request.</p>
 
-      <div className="stats">
-        <Stat value={String(waiting.length)} label="Waiting" />
-        <Stat value={String(thisWeek)} label="Decided this week" />
+      <ul className="staff-stats">
+        <Stat value={String(waiting.length)} label="waiting" />
+        <Stat value={String(thisWeek)} label="decided this week" />
         {decided.length >= MIN_DECIDED_FOR_RATE && (
           <Stat value={`${Math.round((100 * awarded) / decided.length)}%`} label="of decided requests awarded the point" />
         )}
-      </div>
+      </ul>
 
       <nav className="subtabs" aria-label="Request status">
         <Link to="/teacher" className={tab === "waiting" ? "on" : undefined} aria-current={tab === "waiting" ? "page" : undefined}>
@@ -103,10 +104,9 @@ export default function ReviewQueue() {
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="card">
-      <span className="mark-big">{value}</span>
-      <div className="small muted">{label}</div>
-    </div>
+    <li>
+      <b>{value}</b> {label}
+    </li>
   );
 }
 
@@ -131,17 +131,28 @@ function QueueTable({ items, decided }: { items: Item[]; decided: boolean }) {
             <tr key={i.id}>
               <td className="small nowrap">{decided ? shortDate(utc(i.decided_at!)) : shortDateTime(utc(i.created_at))}</td>
               <td>
-                <b>{pointName(i.point)}</b>
+                {/* The link covers the whole row (CSS ::after), so a click anywhere opens the request. */}
+                <Link className="staff-rowlink" to={`/teacher/reviews/${i.id}`}>
+                  <b>{pointName(i.point)}</b>
+                </Link>
                 {i.topic && <div className="tiny muted">{i.topic.chapter_title}</div>}
               </td>
               <td className="small">
-                {decided ? <span className={REVIEW_STATUS[i.status].pill}>{REVIEW_STATUS[i.status].label}</span> : aiVerdictLabel(i)}
+                {decided ? (
+                  <span className={REVIEW_STATUS[i.status].pill}>{REVIEW_STATUS[i.status].label}</span>
+                ) : (
+                  <span className="staff-verdict">
+                    <VerdictMark mark={i.ai_verdict} size={20} />
+                    {aiVerdictLabel(i)}
+                  </span>
+                )}
               </td>
               <td className="small">{i.reason.length > REASON_CUT ? `${i.reason.slice(0, REASON_CUT).trimEnd()}…` : i.reason}</td>
               <td>
-                <Link className="btn sm" to={`/teacher/reviews/${i.id}`}>
+                {/* A visual hint only: the row link above is the one link per row. */}
+                <span className="btn sm" aria-hidden="true">
                   {decided ? "Open" : "Review"}
-                </Link>
+                </span>
               </td>
             </tr>
           ))}

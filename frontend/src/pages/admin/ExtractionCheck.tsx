@@ -455,7 +455,7 @@ function ExtractionCheck() {
   if (load.status === "loading") return <FullPageMessage>Loading the extraction…</FullPageMessage>;
   if (load.status === "missing" || load.status === "error" || !review) {
     return (
-      <div className="admin-page">
+      <div className="admin-page staff-page">
         <div className="card empty">
           <p role="alert">{load.status === "error" ? load.message : "This paper doesn't exist."}</p>
           {load.status === "error" && (
@@ -1193,7 +1193,7 @@ function ExtractionCheck() {
   }
 
   return (
-    <div className="admin-page extraction-check">
+    <div className="admin-page staff-page extraction-check">
       <p className="small">
         <Link to="/admin">← Papers</Link>
       </p>

@@ -9,6 +9,7 @@ import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
 import { AnswerHighlight } from "../../components/AnswerHighlight";
+import { VerdictMark } from "../../components/pen/VerdictMark";
 import { passageBody } from "../../components/passage";
 import { REVIEW_STATUS } from "../../components/reviewStatus";
 import { shortDate, utc } from "../../components/time";
@@ -97,13 +98,13 @@ function ReviewPoint({ reviewId }: { reviewId: number }) {
   const name = pointName(d.point);
 
   return (
-    <div className="teacher-review">
+    <div className="teacher-review staff-page">
       <div className="crumbs">
         <Link to="/teacher">Review requests</Link> › {name}
       </div>
-      <h1>Review: {name}</h1>
-      <p className="sub prompt">{sub.prompt}</p>
-      <p className="small muted">
+      <p className="staff-kicker">Review · {name}</p>
+      <h1 className="staff-question prompt">{sub.prompt}</h1>
+      <p className="staff-meta">
         {sub.marks} marks, {rule} · Student currently has {d.answer_marks_awarded ?? 0} / {sub.marks}
       </p>
 
@@ -123,18 +124,24 @@ function ReviewPoint({ reviewId }: { reviewId: number }) {
             <h2 id="ai-marking">AI's marking</h2>
             <ol className="review-points">
               {d.points.map((p) => (
-                <li key={p.code} className={`point ${p.verdict ?? ""}`} aria-current={p.is_reviewed_point ? "true" : undefined}>
-                  <div>
-                    <span className="small">
-                      {p.verdict === "hit" ? "Correct" : p.verdict === "close" ? "Close" : p.verdict === "miss" ? "Not awarded" : "Not marked"}
-                      {" · "}
-                    </span>
-                    <b>{p.code}</b> {p.text}
-                    {p.counted && !p.awarded && <span className="pill ok" style={{ marginLeft: 6 }}>Awarded by teacher</span>}
-                    {p.is_reviewed_point && <span className="pill info" style={{ marginLeft: 6 }}>This request</span>}
+                <li
+                  key={p.code}
+                  className={`point${p.is_reviewed_point ? " this" : ""}`}
+                  aria-current={p.is_reviewed_point ? "true" : undefined}
+                >
+                  {p.verdict ? <VerdictMark mark={p.verdict} size={22} /> : <span className="vm-none" aria-hidden="true" />}
+                  <div className="point-body">
+                    <div>
+                      <b>{p.code}</b> {p.text}
+                      {p.counted && !p.awarded && <span className="pill ok" style={{ marginLeft: 6 }}>Awarded by teacher</span>}
+                      {p.is_reviewed_point && <span className="staff-this">This request</span>}
+                    </div>
+                    {p.quote && <div className="small">Quote: “{p.quote}”</div>}
+                    <div className="point-why">
+                      {p.verdict ? VERDICT_WORD[p.verdict] : "Not marked"}
+                      {p.reason && <> · {p.reason}</>}
+                    </div>
                   </div>
-                  {p.quote && <div className="small">Quote: “{p.quote}”</div>}
-                  {p.reason && <div className="small muted">Reason: {p.reason}</div>}
                 </li>
               ))}
             </ol>
@@ -142,6 +149,12 @@ function ReviewPoint({ reviewId }: { reviewId: number }) {
         </div>
 
         <div>
+          {d.status === "waiting" ? (
+            <DecisionForm detail={d} quote={reviewed?.quote ?? null} onDecided={onDecided} onAlreadyDecided={onAlreadyDecided} />
+          ) : (
+            <DecidedView detail={d} saved={saved} />
+          )}
+
           <section className="card" aria-labelledby="passages">
             <h2 id="passages">Textbook passages linked to this point</h2>
             {d.passages.length === 0 ? (
@@ -157,18 +170,14 @@ function ReviewPoint({ reviewId }: { reviewId: number }) {
               ))
             )}
           </section>
-
-          {d.status === "waiting" ? (
-            <DecisionForm detail={d} quote={reviewed?.quote ?? null} onDecided={onDecided} onAlreadyDecided={onAlreadyDecided} />
-          ) : (
-            <DecidedView detail={d} saved={saved} />
-          )}
         </div>
       </div>
     </div>
   );
 }
 
+
+const VERDICT_WORD = { hit: "Correct", close: "Close", miss: "Not awarded" } as const;
 // --- the decision --------------------------------------------------------------------------------
 
 function DecisionForm({
@@ -235,7 +244,7 @@ function DecisionForm({
   }
 
   return (
-    <section className="card" aria-labelledby="decision">
+    <section className="card staff-decide" aria-labelledby="decision">
       <h2 id="decision">Your decision on {detail.point.code}</h2>
       <form onSubmit={save}>
         <fieldset className="choices">
@@ -298,16 +307,13 @@ function DecisionForm({
           </p>
         )}
         <div className="row">
-          <button type="submit" className="btn" disabled={!ready || saving || gone}>
+          <button type="submit" className="btn pen" disabled={!ready || saving || gone}>
             {saving ? "Saving…" : "Save decision"}
           </button>
-          <Link className="btn quiet" to="/teacher">
+          <Link className="btn textlink" to="/teacher">
             Back
           </Link>
         </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>
-          Your decision is shown to the student on this point.
-        </p>
       </form>
     </section>
   );
@@ -352,12 +358,12 @@ function DecidedView({
       {saved?.wordingSent && <p className="small">Wording sent to an admin for approval.</p>}
       <div className="row">
         {saved?.next?.status === "found" && (
-          <Link className="btn" to={`/teacher/reviews/${saved.next.id}`}>
+          <Link className="btn pen" to={`/teacher/reviews/${saved.next.id}`}>
             Next waiting request
           </Link>
         )}
         {saved?.next?.status === "none" && <span className="small muted">No more waiting requests.</span>}
-        <Link className="btn quiet" to="/teacher">
+        <Link className="btn textlink" to="/teacher">
           Back to queue
         </Link>
       </div>

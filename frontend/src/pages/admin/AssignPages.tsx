@@ -278,7 +278,7 @@ export default function AssignPages() {
   if (load.status === "loading") return <FullPageMessage>Loading the paper…</FullPageMessage>;
   if (load.status === "missing" || load.status === "error" || !review) {
     return (
-      <div className="admin-page">
+      <div className="admin-page staff-page">
         <div className="card empty">
           <p role="alert">{load.status === "error" ? load.message : "This paper doesn't exist."}</p>
           <p>
@@ -457,7 +457,7 @@ export default function AssignPages() {
   }
 
   return (
-    <div className="admin-page assign-pages">
+    <div className="admin-page staff-page assign-pages">
       <p className="small">
         <Link to="/admin">← Papers</Link>
       </p>
