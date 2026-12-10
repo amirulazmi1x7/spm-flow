@@ -72,7 +72,7 @@ export default function SummaryPage({ scope }: { scope: "attempt" | "all" }) {
     return (
       <div className="card empty">
         <p role="alert">{load.message}</p>
-        <Link className="btn quiet" to="/student">
+        <Link className="btn quiet" to="/student/biology">
           Back to papers
         </Link>
       </div>
@@ -110,7 +110,7 @@ export default function SummaryPage({ scope }: { scope: "attempt" | "all" }) {
       {topics.length === 0 ? (
         <section className="prog-section">
           <p className="prog-empty">Mark some answers to see your progress.</p>
-          <Link className="btn" to="/student">
+          <Link className="btn" to="/student/biology">
             Go to papers <Arrow />
           </Link>
         </section>
@@ -159,7 +159,7 @@ export default function SummaryPage({ scope }: { scope: "attempt" | "all" }) {
 
       <footer className="prog-foot">
         <p>{summary.disclaimer}</p>
-        <Link className="btn" to="/student">
+        <Link className="btn" to="/student/biology">
           Practise another paper <Arrow />
         </Link>
       </footer>

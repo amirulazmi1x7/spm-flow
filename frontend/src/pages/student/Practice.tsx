@@ -353,7 +353,7 @@ export default function Practice() {
     return (
       <div className="card empty" style={{ margin: 24 }}>
         <p role="alert">{load.message}</p>
-        <Link className="btn quiet" to="/student">
+        <Link className="btn quiet" to="/student/biology">
           Back to papers
         </Link>
       </div>
@@ -396,7 +396,7 @@ export default function Practice() {
   return (
     <div className="practice" ref={rootRef}>
       <div className="prac-toolbar">
-        <Link className="btn icon-btn" to="/student" aria-label="Back to papers">
+        <Link className="btn icon-btn" to="/student/biology" aria-label="Back to papers">
           <svg
             width="20"
             height="20"

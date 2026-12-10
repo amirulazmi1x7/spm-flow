@@ -139,7 +139,7 @@ export default function Results() {
     return (
       <div className="card empty">
         <p role="alert">{load.message}</p>
-        <Link className="btn quiet" to="/student">
+        <Link className="btn quiet" to="/student/biology">
           Back to papers
         </Link>
       </div>
@@ -182,7 +182,7 @@ export default function Results() {
     <div className="results" ref={rootRef}>
       <div className="results-first">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Link to="/student">Papers</Link> › {title} › <Link to={`/student/attempts/${attempt.id}`}>Practice</Link> ›{" "}
+          <Link to="/student/biology">Biology</Link> › {title} › <Link to={`/student/attempts/${attempt.id}`}>Practice</Link> ›{" "}
           <span aria-current="page">Results</span>
         </nav>
 

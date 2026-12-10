@@ -45,7 +45,7 @@ export default function ReviewRequests() {
     return (
       <div className="card empty">
         <p role="alert">{load.message}</p>
-        <Link className="btn quiet" to="/student">
+        <Link className="btn quiet" to="/student/biology">
           Back to papers
         </Link>
       </div>
@@ -66,7 +66,7 @@ export default function ReviewRequests() {
           <p className="prog-empty">
             You haven't asked for a review yet. Open a point on your results and choose <b>Request teacher review</b>.
           </p>
-          <Link className="btn" to="/student">
+          <Link className="btn" to="/student/biology">
             Go to papers <Arrow />
           </Link>
         </section>

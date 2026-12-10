@@ -207,7 +207,7 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
     return (
       <div className="card empty" style={{ margin: 20 }}>
         <p role="alert">{load.message}</p>
-        <Link className="btn quiet" to="/student">
+        <Link className="btn quiet" to="/student/biology">
           Back to papers
         </Link>
       </div>
@@ -222,7 +222,7 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
       <section className="pane" aria-label="This point">
         {/* 1. Header */}
         <div className="crumbs">
-          <Link to="/student">Papers</Link> › {load.paperName} › <Link to={resultsUrl}>Results</Link> › Point {point.code}
+          <Link to="/student/biology">Biology</Link> › {load.paperName} › <Link to={resultsUrl}>Results</Link> › Point {point.code}
         </div>
         {load.questionTitle && <p className="results-kicker pd-kicker">Question {load.questionTitle}</p>}
         <h1 className="pd-title">Point {point.code}</h1>

@@ -2,6 +2,7 @@
 import { Route, Routes } from "react-router";
 import { AppLayout } from "../../layouts/AppLayout";
 import { Placeholder } from "../Placeholder";
+import Home from "./Home";
 import Library from "./Library";
 import PointDetail from "./PointDetail";
 import Practice from "./Practice";
@@ -10,7 +11,7 @@ import ReviewRequests from "./ReviewRequests";
 import SummaryPage from "./Summary";
 
 const TABS = [
-  { to: "/student", label: "Papers", end: true },
+  { to: "/student", label: "Home", end: true },
   { to: "/student/progress", label: "My progress" },
   { to: "/student/reviews", label: "My review requests" },
 ];
@@ -22,7 +23,8 @@ export default function StudentSection() {
   return (
     <Routes>
       <Route element={<AppLayout tabs={TABS} wide={(p) => isPractice(p) || isPointDetail(p)} />}>
-        <Route index element={<Library />} />
+        <Route index element={<Home />} />
+        <Route path="biology" element={<Library />} />
         <Route path="progress" element={<SummaryPage scope="all" />} />
         <Route path="reviews" element={<ReviewRequests />} />
         <Route path="attempts/:attemptId" element={<Practice />} />
