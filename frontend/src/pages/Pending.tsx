@@ -15,9 +15,10 @@ export default function Pending() {
 
   return (
     <div className="center-page">
-      <div className="card auth-card">
-        <h1>Waiting for approval</h1>
-        <p className="sub">
+      <div className="signin-card">
+        <img className="signin-logo" src="/brand/spm-flow-logo.svg" alt="SPM Flow" />
+        <h1 className="signin-h1">Waiting for approval</h1>
+        <p className="signin-tagline">
           Your teacher account <b>{user.email}</b> is waiting for an admin to approve it. You can sign in again once it
           has been approved.
         </p>

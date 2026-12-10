@@ -279,7 +279,6 @@ button.btn { cursor: pointer; font: inherit; }
 .btn.full { width: 100%; justify-content: center; margin-top: 6px; }
 .who { display: flex; align-items: center; gap: 10px; }
 .center-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
-.auth-card { width: 100%; max-width: 420px; padding: 28px; }
 label.field span { display: block; margin-bottom: 4px; }
 label.field { margin-bottom: 14px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 0 0 14px; }
@@ -319,20 +318,36 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .point-detail .pane { padding: 20px 24px 48px; }
 .point-detail .prompt { white-space: pre-line; margin-bottom: 4px; }
 .point-detail .card { margin-top: 16px; }
-.point-detail h2 { font-size: 16px; margin: 0 0 8px; }
-.point-detail .why { margin-top: 16px; padding: 14px 18px; }
-.point-detail .why p { margin: 6px 0; }
-.point-detail .hintbox { background: var(--info-soft); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
-.point-detail .explanation { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
-.point-detail .explanation h3 { font-size: 14px; margin: 0; }
+.point-detail h2 { font-size: 20px; font-weight: 600; color: var(--fg-soft); margin: 0 0 14px; letter-spacing: -0.01em; }
+.pd-kicker { margin-top: 18px; }
+.pd-title { margin: 6px 0 12px; font-size: 48px; line-height: 1; letter-spacing: -0.04em; }
+.point-detail .prompt { color: var(--fg-soft); font-size: 16px; line-height: 1.5; margin: 0 0 8px; }
+.pd-caption { margin: 0; font-size: 13px; color: var(--fg-muted); }
+.pd-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+.point-detail .point.why { margin-top: 32px; padding: 0; border: 0; background: none; }
+.pd-why-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.pd-why-head .verdict-mark { color: var(--pen); flex: none; }
+.point-detail .why h2 { margin: 0; color: var(--fg); font-size: 24px; letter-spacing: -0.02em; }
+.point-detail .why p { margin: 8px 0; font-size: 15px; line-height: 1.55; }
+.point-detail .why .expect { font-weight: 600; }
+.point-detail .hintbox { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
+.point-detail .explanation { margin-top: 18px; }
+.point-detail .explanation h3 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-muted); margin: 0 0 4px; }
+.point-detail .review-form .row { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.point-detail .review-form textarea, .point-detail .ask textarea { font-size: 15px; line-height: 1.6; padding: 12px 14px; }
 .answer-body { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 10px 12px; margin: 0; }
 .answer-body mark { background: var(--highlight); color: var(--bg-page); border-radius: 4px; padding: 0 2px; }
 .answer-body mark.mark-this { background: var(--highlight); outline: 2px solid var(--pen); }
 .point-detail .point-list { list-style: none; margin: 0; padding: 0; }
-.point-detail .point-list .point { padding: 8px 12px; font-size: 14px; }
+.point-detail .point-list .point {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; font-size: 15px;
+  border: 0; border-radius: 12px; background: none;
+}
+.point-detail .point-list .point + .point { margin-top: 4px; }
+.point-detail .point-list .verdict-mark { color: var(--pen); flex: none; margin-top: -1px; }
 .point-detail .point-list a { color: inherit; text-decoration: none; display: block; }
 .point-detail .point-list a:hover b { text-decoration: underline; }
-.point-detail .point-list [aria-current="true"] { box-shadow: 0 0 0 2px var(--brand-soft); }
+.point-detail .point-list [aria-current="true"] { background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-border); }
 .point-detail .ask-answer { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 .point-detail .ask-answer p { margin: 6px 0; }
 .point-detail .textbook .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
@@ -354,7 +369,7 @@ table.list td .pill, table.list td .btn { white-space: nowrap; }
 .review-form-foot { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
 .review-form-foot .tiny { white-space: nowrap; }
 .table-scroll { overflow-x: auto; }
-.review-list { min-width: 640px; }
+
 
 /* Teacher review (docs/plans/teacher-review.md) */
 .stats { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
@@ -520,6 +535,7 @@ tr.warn td, tr.warn th, tr.warn-note td { background: var(--miss-soft); }
 .results-disclaimer { margin: 0; max-width: 520px; font-size: 13px; color: var(--fg-muted); }
 .results-body { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; padding-top: 16px; }
 .results-qlist { flex: 0 1 196px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 720px) { .results-qlist { flex-basis: 100%; } }
 .results-qlist h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; text-align: center; }
 .results-qlist a:not(.btn) { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: var(--radius-panel); text-decoration: none; color: var(--fg); }
 .results-qlist a:not(.btn):hover { color: var(--fg); background: var(--glass); }
@@ -651,6 +667,30 @@ tr.warn td, tr.warn th, tr.warn-note td { background: var(--miss-soft); }
   .prog-row h3 { font-size: 20px; }
   .prog-row-head { flex-wrap: wrap; }
 }
+
+/* My review requests (docs/plans/redesign-student-rest.md). */
+.reviews { max-width: 880px; margin: 0 auto; padding-bottom: 64px; }
+.rv-hero { min-height: 220px; }
+.rv-sub { margin: 0; color: var(--fg-soft); font-size: 16px; }
+.rv-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.rv-row {
+  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 22px 26px; border-radius: 14px;
+  border: 1px solid rgba(255,255,255,.14);
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)), rgba(10,11,16,.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.35), 0 10px 30px -14px rgba(0,0,0,.7);
+  transition: border-color var(--dur-fast), background var(--dur-fast);
+}
+.rv-row:hover, .rv-row:focus-within { border-color: rgba(255,255,255,.26); background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03)), rgba(10,11,16,.35); }
+.rv-point::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.rv-row:hover .rv-point { text-decoration: underline; text-underline-offset: 5px; }
+.rv-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.rv-point { font-size: 18px; font-weight: 600; color: var(--fg); text-decoration: none; text-underline-offset: 5px; text-decoration-color: var(--line-soft, rgba(244,244,242,.18)); }
+.rv-reason { margin: 0; color: var(--fg-soft); font-size: 15px; line-height: 1.55; }
+.rv-comment { margin: 0; font-family: var(--font-pen); font-weight: 700; font-size: 22px; line-height: 1.2; color: var(--pen); }
+.rv-date { margin: 0; font-size: 12px; color: var(--fg-muted); }
+.signin-h1 { margin: 0; text-align: center; font-size: 24px; letter-spacing: -0.02em; }
+.signin-card > .btn { align-self: center; }
 
 /* Library (DESIGN.md §4.10, §4.11, §5.1; docs/plans/redesign-library.md). */
 .btn.lg { min-height: 52px; padding: 0 28px; gap: 14px; }

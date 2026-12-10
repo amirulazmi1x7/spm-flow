@@ -266,7 +266,7 @@ export default function Results() {
             data-reveal
             style={delay(40 * Math.min(questions.length, 6))}
           >
-            Practice summary →
+            My progress →
           </Link>
           <Link
             className="btn quiet full"

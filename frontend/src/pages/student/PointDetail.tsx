@@ -10,6 +10,7 @@ import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
 import { AnswerHighlight } from "../../components/AnswerHighlight";
 import { passageBody } from "../../components/passage";
+import { VerdictMark } from "../../components/pen/VerdictMark";
 import { ISSUE_TITLE } from "./issues";
 
 type Result = Schemas["AnswerResult"];
@@ -223,9 +224,10 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
         <div className="crumbs">
           <Link to="/student">Papers</Link> › {load.paperName} › <Link to={resultsUrl}>Results</Link> › Point {point.code}
         </div>
-        <h1>{load.questionTitle ? `Question ${load.questionTitle} · Point ${point.code}` : `Point ${point.code}`}</h1>
-        {load.prompt && <p className="sub prompt">{load.prompt}</p>}
-        <p className="small muted">
+        {load.questionTitle && <p className="results-kicker pd-kicker">Question {load.questionTitle}</p>}
+        <h1 className="pd-title">Point {point.code}</h1>
+        {load.prompt && <p className="prompt">{load.prompt}</p>}
+        <p className="pd-caption">
           This answer: {result.marks_awarded ?? 0} of {result.marks} marks · version {result.version}
         </p>
 
@@ -255,14 +257,14 @@ function PointDetail({ answerId, verdictId }: { answerId: number; verdictId: num
         )}
 
         {/* 3. Your answer */}
-        <section className="card" aria-labelledby="your-answer">
+        <section className="pd-section" aria-labelledby="your-answer">
           <h2 id="your-answer">Your answer</h2>
           <AnswerHighlight body={result.body} quotes={quotes} />
           {!point.quote && <p className="small muted" style={{ marginBottom: 0 }}>Nothing in your answer matched this point.</p>}
         </section>
 
         {/* 4. All points */}
-        <section className="card" aria-labelledby="all-points">
+        <section className="pd-section" aria-labelledby="all-points">
           <h2 id="all-points">All points for this answer</h2>
           <PointList points={result.points} answerId={result.answer_id} current={point.verdict_id} />
         </section>
@@ -314,10 +316,13 @@ function WhyCard({
 
   return (
     <section className={`point why ${point.verdict}`} aria-labelledby="why">
-      <h2 id="why">
-        <span className="visually-hidden">{verdictLabel} </span>
-        {point.code} · {heading.charAt(0).toUpperCase() + heading.slice(1)}
-      </h2>
+      <div className="pd-why-head">
+        <VerdictMark mark={point.verdict} size={34} />
+        <h2 id="why">
+          <span className="visually-hidden">{verdictLabel} </span>
+          {point.code} · {heading.charAt(0).toUpperCase() + heading.slice(1)}
+        </h2>
+      </div>
 
       {point.verdict === "hit" && (
         <>
@@ -511,7 +516,7 @@ function RequestReview({
   }
 
   return (
-    <section ref={section} className="card review-form" aria-labelledby="request-review">
+    <section ref={section} className="pd-section review-form" aria-labelledby="request-review">
       <h2 id="request-review">Request a teacher review</h2>
       <p className="small">
         A teacher will look at this point and decide whether to keep the mark or award it. Your mark stays the same until then.
@@ -546,10 +551,10 @@ function RequestReview({
           </p>
         )}
         <div className="row">
-          <button type="submit" className="btn" disabled={!reason.trim() || sending || blocked}>
+          <button type="submit" className="btn pen" disabled={!reason.trim() || sending || blocked}>
             {sending ? "Sending…" : "Send to a teacher"}
           </button>
-          <button type="button" className="btn quiet" onClick={onCancel}>
+          <button type="button" className="btn textlink" onClick={onCancel}>
             Cancel
           </button>
         </div>
@@ -577,6 +582,7 @@ function PointList({ points, answerId, current }: { points: Point[]; answerId: n
         );
         return (
           <li key={p.verdict_id} className={`point ${p.verdict}`} aria-current={p.verdict_id === current ? "true" : undefined}>
+            <VerdictMark mark={p.verdict} size={22} />
             {p.verdict_id === current ? (
               <span>
                 {inner} <span className="tiny muted">(this point)</span>
@@ -634,7 +640,7 @@ function AskBox({
   }
 
   return (
-    <section className="card ask" aria-labelledby="ask">
+    <section className="pd-section ask" aria-labelledby="ask">
       <h2 id="ask">Ask about this question</h2>
       <p className="small muted">Answers come only from your textbook, and each sentence shows its page.</p>
       <label className="visually-hidden" htmlFor="ask-text">
