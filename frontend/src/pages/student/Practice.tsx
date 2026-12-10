@@ -2,17 +2,19 @@
 //
 // - Autosave: each answer is saved ~0.8 s after typing stops, on leaving the box,
 //   before marking, and when leaving the page. Saves for one box run in order.
-// - Mark (one sub-question) and "Mark all written answers" queue marking jobs,
+// - "Mark this question" (each answered part of it) and "Mark whole paper" queue marking jobs,
 //   then the screen polls GET /attempts/{id}/status every 1 s for 5 s, then
 //   every 2 s, until nothing is queued or marking.
 // - Only "text" sub-questions are marked; drawings, tables and graphs are shown
 //   with a note. Spellcheck is off: SPM answers are handwritten and some schemes
 //   reject misspelled key terms.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
+import { delay, motionOn, useReveal } from "../../components/motion/useReveal";
 
 type Attempt = Schemas["AttemptDetail"];
 type Paper = Schemas["PaperDetail"];
@@ -80,6 +82,7 @@ export default function Practice() {
   const pollStarted = useRef(0);
   const unmounted = useRef(false);
   const pagesRef = useRef<HTMLElement>(null);
+  const answersRef = useRef<HTMLElement>(null);
 
   const closed = load.status === "ok" && load.attempt.status === "closed";
 
@@ -292,18 +295,56 @@ export default function Practice() {
     }
   }
 
+  /** Mark every part of a question that has an answer and isn't marked in its current wording. */
+  async function markQuestion(q: Question) {
+    for (const s of q.sub_questions) {
+      if (canMarkBox(s, boxesRef.current[s.id] ?? EMPTY_BOX)) await mark(s.id);
+    }
+  }
+
   // --- layout helpers -------------------------------------------------------------------------
 
   const paper = load.status === "ok" ? load.paper : null;
   const questions = useMemo(() => paper?.questions ?? [], [paper]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useReveal(rootRef, load.status === "ok");
 
+  // "Page N of M": the last page whose top has passed the top of the paper column.
+  const [pageNo, setPageNo] = useState(1);
+  useEffect(() => {
+    const col = pagesRef.current;
+    if (!col) return;
+    const onScroll = () => {
+      const top = col.getBoundingClientRect().top + 40;
+      let n = 1;
+      col.querySelectorAll<HTMLElement>("[data-page]").forEach((el) => {
+        if (el.getBoundingClientRect().top <= top) n = Number(el.dataset.page);
+      });
+      setPageNo(n);
+    };
+    col.addEventListener("scroll", onScroll, { passive: true });
+    return () => col.removeEventListener("scroll", onScroll);
+  }, [load.status]);
+
+  // The page scrolls; the paper column is pinned beside the answers and scrolls on its own.
   function showQuestion(index: number) {
+    if (index < 0 || index >= questions.length) return;
     setCurrent(index);
+    const behavior = motionOn() ? "smooth" : "auto";
+    // Back to the top of the new question if we had scrolled down the answers. Instant: the
+    // content changes anyway, and Chrome drops a smooth window scroll started alongside the
+    // paper column's smooth scroll.
+    const answers = answersRef.current;
+    if (answers && answers.getBoundingClientRect().top < 0) {
+      window.scrollBy({ top: answers.getBoundingClientRect().top, behavior: "auto" });
+    }
+    // Scroll only the paper column (not the window) to the question's first page.
+    const col = pagesRef.current;
     const first = questions[index]?.question_pages[0];
-    if (first != null) {
-      pagesRef.current
-        ?.querySelector(`[data-page="${first}"]`)
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const fig = first != null ? col?.querySelector<HTMLElement>(`[data-page="${first}"]`) : null;
+    if (col && fig) {
+      const offset = fig.getBoundingClientRect().top - col.getBoundingClientRect().top + col.scrollTop - 16;
+      col.scrollTo({ top: offset, behavior });
     }
   }
 
@@ -324,129 +365,233 @@ export default function Practice() {
   const question = questions[current];
   const anySaving = Object.values(boxes).some((b) => b.saving || b.body !== b.saved);
   const saveFailed = Object.values(boxes).some((b) => b.saveError);
+  const many = questions.length > 1;
+  const qMarking = question?.sub_questions.some((s) => busyMarking(boxes[s.id]?.status ?? null)) ?? false;
+  const qCanMark = question?.sub_questions.some((s) => canMarkBox(s, boxes[s.id] ?? EMPTY_BOX)) ?? false;
+  const topic = question?.sub_questions.find((s) => s.topic)?.topic?.chapter_title;
+
+  const arrows = (cls: string) => (
+    <>
+      <button
+        type="button"
+        className={`prac-arrow prev ${cls}`}
+        aria-label="Previous question"
+        disabled={current === 0}
+        onClick={() => showQuestion(current - 1)}
+      >
+        <Chevron dir="left" />
+      </button>
+      <button
+        type="button"
+        className={`prac-arrow next ${cls}`}
+        aria-label="Next question"
+        disabled={current === questions.length - 1}
+        onClick={() => showQuestion(current + 1)}
+      >
+        <Chevron dir="right" />
+      </button>
+    </>
+  );
 
   return (
-    <div className="split practice">
-      <section className="pane paper" ref={pagesRef} aria-label="Question paper">
-        <div className="spread small muted page-caption">
-          <span>
-            {p.source} {p.year} · Biology {p.paper_code} · {p.question_page_count}{" "}
-            {p.question_page_count === 1 ? "page" : "pages"}
-          </span>
-          <Link to="/student">Back to papers</Link>
+    <div className="practice" ref={rootRef}>
+      <div className="prac-toolbar">
+        <Link className="btn icon-btn" to="/student" aria-label="Back to papers">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5" />
+            <path d="m11 6-6 6 6 6" />
+          </svg>
+        </Link>
+        <div className="prac-title">
+          <p className="prac-kicker">Biology · Paper {p.paper_code.split("/")[1] ?? p.paper_code}</p>
+          <h1>
+            {p.source} {p.year}
+          </h1>
         </div>
-        {p.question_page_count === 0 && <div className="page empty">The pages of this paper aren't available.</div>}
-        {Array.from({ length: p.question_page_count }, (_, i) => i + 1).map((n) => (
-          <PageImage key={n} paperId={p.id} pageNo={n} />
-        ))}
-      </section>
-
-      <section className="pane" aria-label="Your answers">
-        <div className="toolbar">
-          <div className="spread">
-            <div className="row small" role="tablist" aria-label="Questions">
-              <span className="muted">Question</span>
-              {questions.map((q, i) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === current}
-                  className={`pill qpill ${i === current ? "info" : questionDone(q, boxes) ? "ok" : ""}`}
-                  onClick={() => showQuestion(i)}
-                >
-                  {q.number}
-                </button>
-              ))}
-            </div>
-            <div className="row">
-              <span className="tiny muted" role="status">
-                {saveFailed
-                  ? "Not saved"
-                  : anySaving
-                    ? "Saving…"
-                    : lastSaved
-                      ? `✓ Saved ${lastSaved.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`
-                      : ""}
-              </span>
-              {attempt.progress.marked > 0 && (
-                <Link className="btn quiet" to={`/student/attempts/${attempt.id}/results?q=${question?.number ?? 1}`}>
-                  Results
-                </Link>
-              )}
-              {!closed && (
-                <button type="button" className="btn ghost" disabled={bulk.busy} onClick={markAllWritten}>
-                  {bulk.busy ? "Starting…" : "Mark all written answers"}
-                </button>
-              )}
-            </div>
-          </div>
-          {bulk.note && <p className="tiny muted" style={{ margin: "6px 0 0" }}>{bulk.note}</p>}
-          {bulk.error && (
-            <p className="form-error" role="alert" style={{ marginTop: 8 }}>
-              {bulk.error}
-            </p>
-          )}
-        </div>
-
-        {closed && (
-          <div className="warnbox" style={{ marginBottom: 12 }}>
-            This attempt is closed, so it's read-only. Start the paper again from the library to practise it.
-          </div>
+        <span className={`prac-save${saveFailed ? " failed" : ""}`} role="status">
+          {saveFailed
+            ? "Not saved"
+            : anySaving
+              ? "Saving…"
+              : lastSaved
+                ? `✓ Saved ${lastSaved.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`
+                : ""}
+        </span>
+        {(attempt.progress.marked > 0 || Object.values(boxes).some((b) => b.status === "marked")) && (
+          <Link className="prac-results" to={`/student/attempts/${attempt.id}/results?q=${question?.number ?? 1}`}>
+            Results →
+          </Link>
         )}
-
-        {attempt.progress.markable > 0 && (
-          <p className="small muted">
-            {attempt.progress.markable} answers here are marked by the app. Answer in English. Spellcheck is off, because
-            SPM answers are handwritten and some schemes reject misspelled terms.
+        {!closed && (
+          <button type="button" className="btn ghost" disabled={bulk.busy} onClick={markAllWritten}>
+            {bulk.busy ? "Starting…" : "Mark whole paper"}
+          </button>
+        )}
+        {(bulk.note || bulk.error) && (
+          <p className={bulk.error ? "prac-bulk error" : "prac-bulk"} role={bulk.error ? "alert" : undefined}>
+            {bulk.error ?? bulk.note}
           </p>
         )}
+      </div>
 
-        {question ? (
-          <QuestionBlock
-            attemptId={attempt.id}
-            question={question}
-            boxes={boxes}
-            readOnly={closed}
-            onEdit={edit}
-            onBlur={(id) => void save(id).catch(() => undefined)}
-            onMark={mark}
-          />
-        ) : (
-          <div className="card empty">This paper has no questions yet.</div>
-        )}
+      {closed && (
+        <p className="prac-closed">
+          This attempt is closed, so it's read-only. Start the paper again from the library to practise it.
+        </p>
+      )}
 
-        {questions.length > 1 && (
-          <div className="spread" style={{ marginTop: 16 }}>
-            <button type="button" className="btn quiet sm" disabled={current === 0} onClick={() => showQuestion(current - 1)}>
-              ◀ Question {questions[current - 1]?.number ?? ""}
-            </button>
-            <button
-              type="button"
-              className="btn quiet sm"
-              disabled={current === questions.length - 1}
-              onClick={() => showQuestion(current + 1)}
-            >
-              Question {questions[current + 1]?.number ?? ""} ▶
-            </button>
+      <div className="prac-work">
+        <section className="prac-paper" ref={pagesRef} aria-label="Question paper" data-reveal data-onload>
+          <p className="prac-pageno">
+            {p.question_page_count > 0 ? (
+              <>
+                Page <b>{pageNo}</b> of {p.question_page_count}
+              </>
+            ) : (
+              "No pages"
+            )}
+          </p>
+          <div className="prac-pages">
+            {p.question_page_count === 0 && <p className="prac-nopages">The pages of this paper aren't available.</p>}
+            {Array.from({ length: p.question_page_count }, (_, i) => i + 1).map((n) => (
+              <PageImage key={n} paperId={p.id} pageNo={n} />
+            ))}
           </div>
-        )}
-      </section>
+        </section>
+
+        <section
+          className="prac-answers"
+          ref={answersRef}
+          aria-label="Your answers"
+          data-reveal
+          data-onload
+          style={delay(120)}
+        >
+          {question ? (
+            <>
+              <div className="prac-qhead">
+                <div>
+                  <h2>
+                    Question {question.number} <span>of {questions.length}</span>
+                  </h2>
+                  {topic && <p className="prac-topic">{topic}</p>}
+                </div>
+                {!closed && (
+                  <button
+                    type="button"
+                    className="btn pen lg"
+                    disabled={qMarking || !qCanMark}
+                    onClick={() => void markQuestion(question)}
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m5 12 5 5 9-10" />
+                    </svg>
+                    {qMarking ? "Marking…" : "Mark this question"}
+                  </button>
+                )}
+              </div>
+              {question.stem && <p className="prac-stem">{question.stem}</p>}
+              <div className="prac-fields">
+                {question.sub_questions.map((sub) => (
+                  <SubQuestionBlock
+                    attemptId={attempt.id}
+                    key={sub.id}
+                    sub={sub}
+                    box={boxes[sub.id] ?? EMPTY_BOX}
+                    readOnly={closed}
+                    onEdit={edit}
+                    onBlur={(id) => void save(id).catch(() => undefined)}
+                  />
+                ))}
+              </div>
+              {attempt.progress.markable > 0 && (
+                <p className="prac-hint">
+                  Answer in English. Spellcheck is off on purpose: SPM answers are handwritten, and some schemes reject
+                  misspelled terms.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="prac-nopages">This paper has no questions yet.</p>
+          )}
+        </section>
+      </div>
+
+      {many && arrows("edge")}
+      {many && (
+        <nav className="prac-dock" aria-label="Questions">
+          {arrows("in-dock")}
+          {questions.map((q, i) => {
+            const answered = q.sub_questions.some((s) => (boxes[s.id]?.body ?? "").trim() !== "");
+            const isCurrent = i === current;
+            return (
+              <button
+                key={q.id}
+                type="button"
+                className={`prac-dock-n${isCurrent ? " current" : answered ? " answered" : ""}`}
+                aria-current={isCurrent ? "step" : undefined}
+                aria-label={`Question ${q.number}, ${answered ? "answered" : "not answered"}`}
+                onClick={() => showQuestion(i)}
+              >
+                {q.number}
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }
 
-function questionDone(q: Question, boxes: Record<number, Box>): boolean {
-  const markable = q.sub_questions.filter((s) => s.markable);
-  return markable.length > 0 && markable.every((s) => boxes[s.id]?.status === "marked");
+/** A part can be marked when it is written, has an answer, isn't being marked, and its current
+ *  wording isn't marked yet. */
+function canMarkBox(sub: SubQuestion, box: Box): boolean {
+  if (!sub.markable || box.body.trim() === "" || busyMarking(box.status)) return false;
+  return !(box.status === "marked" && box.body === box.saved);
+}
+
+function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={dir === "left" ? "m15 4-8 8 8 8" : "m9 4 8 8-8 8"} />
+    </svg>
+  );
 }
 
 function PageImage({ paperId, pageNo }: { paperId: number; pageNo: number }) {
   const [failed, setFailed] = useState(false);
   return (
-    <figure className="page page-image" data-page={pageNo}>
+    <figure className="prac-page" data-page={pageNo}>
       {failed ? (
-        <p className="muted small">Page {pageNo} couldn't be loaded.</p>
+        <p>Page {pageNo} couldn't be loaded.</p>
       ) : (
         <img
           src={`/api/papers/${paperId}/pages/${pageNo}`}
@@ -459,37 +604,6 @@ function PageImage({ paperId, pageNo }: { paperId: number; pageNo: number }) {
   );
 }
 
-interface QuestionProps {
-  attemptId: number;
-  question: Question;
-  boxes: Record<number, Box>;
-  readOnly: boolean;
-  onEdit: (subId: number, body: string) => void;
-  onBlur: (subId: number) => void;
-  onMark: (subId: number) => void;
-}
-
-function QuestionBlock({ attemptId, question, boxes, readOnly, onEdit, onBlur, onMark }: QuestionProps) {
-  return (
-    <>
-      <h2 style={{ marginTop: 4 }}>Question {question.number}</h2>
-      {question.stem && <p className="small stem">{question.stem}</p>}
-      {question.sub_questions.map((sub) => (
-        <SubQuestionBlock
-          attemptId={attemptId}
-          key={sub.id}
-          sub={sub}
-          box={boxes[sub.id] ?? EMPTY_BOX}
-          readOnly={readOnly}
-          onEdit={onEdit}
-          onBlur={onBlur}
-          onMark={onMark}
-        />
-      ))}
-    </>
-  );
-}
-
 interface SubProps {
   attemptId: number;
   sub: SubQuestion;
@@ -497,7 +611,6 @@ interface SubProps {
   readOnly: boolean;
   onEdit: (subId: number, body: string) => void;
   onBlur: (subId: number) => void;
-  onMark: (subId: number) => void;
 }
 
 const NOT_MARKED_NOTE: Record<string, string> = {
@@ -507,48 +620,59 @@ const NOT_MARKED_NOTE: Record<string, string> = {
   calculation: "This part asks for a calculation.",
 };
 
-function SubQuestionBlock({ attemptId, sub, box, readOnly, onEdit, onBlur, onMark }: SubProps) {
+function SubQuestionBlock({ attemptId, sub, box, readOnly, onEdit, onBlur }: SubProps) {
   const fieldId = `answer-${sub.id}`;
   const marks = `${sub.marks} mark${sub.marks === 1 ? "" : "s"}`;
 
   if (!sub.markable) {
+    const kind = sub.answer_type[0].toUpperCase() + sub.answer_type.slice(1);
     return (
-      <div className="answer-block">
-        <div className="spread">
-          <b>{sub.label}</b>
-          <span className="pill">{sub.answer_type[0].toUpperCase() + sub.answer_type.slice(1)} · not marked by the app</span>
+      <div className="prac-unmarked">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+        <div>
+          <p className="prac-unmarked-head">
+            <b>
+              {sub.label} {kind}
+            </b>{" "}
+            · not marked by the app
+          </p>
+          <p className="prac-unmarked-prompt">{sub.prompt}</p>
+          <p className="prac-unmarked-note">
+            {NOT_MARKED_NOTE[sub.answer_type] ?? "This part isn't a written answer."} Do it on paper, then compare it
+            with the scheme yourself.
+          </p>
         </div>
-        <p className="small">{sub.prompt}</p>
-        <p className="small muted" style={{ margin: 0 }}>
-          {NOT_MARKED_NOTE[sub.answer_type] ?? "This part isn't a written answer."} Do it on paper, then compare it with
-          the scheme yourself.
-        </p>
       </div>
     );
   }
 
   const inFlight = busyMarking(box.status);
   const edited = box.body !== box.saved;
-  const blank = box.body.trim() === "";
-  const alreadyMarked = box.status === "marked" && !edited;
-  const canMark = !readOnly && !blank && !inFlight && !alreadyMarked;
-  const markLabel =
-    box.status === "marked" || box.status === "failed" ? "Mark again" : inFlight ? "Marking…" : "Mark";
 
   return (
-    <div className={`answer-block state-${box.status ?? "new"}`}>
-      <div className="spread">
+    <div className={`prac-field state-${box.status ?? "new"}`}>
+      <div className="prac-field-head">
         <label htmlFor={fieldId}>
-          <b>{sub.label}</b>
+          <b>{sub.label}</b> <span>{sub.prompt}</span>
         </label>
-        <span className="tiny muted">{marks}</span>
+        <span className="prac-marks">{marks}</span>
       </div>
-      <p className="small" id={`${fieldId}-prompt`}>
-        {sub.prompt}
-      </p>
       <textarea
         id={fieldId}
-        aria-describedby={`${fieldId}-prompt`}
+        className={sub.marks >= 3 ? "h3" : sub.marks === 2 ? "h2" : "h1"}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="off"
@@ -559,14 +683,12 @@ function SubQuestionBlock({ attemptId, sub, box, readOnly, onEdit, onBlur, onMar
         onChange={(e) => onEdit(sub.id, e.target.value)}
         onBlur={() => onBlur(sub.id)}
       />
-      <div className="spread answer-foot">
-        <SubStatus box={box} edited={edited} marks={sub.marks} feedback={`/student/attempts/${attemptId}/results?sub=${sub.id}`} />
-        {!readOnly && !alreadyMarked && (
-          <button type="button" className="btn sm" disabled={!canMark} onClick={() => onMark(sub.id)}>
-            {markLabel}
-          </button>
-        )}
-      </div>
+      <SubStatus
+        box={box}
+        edited={edited}
+        marks={sub.marks}
+        feedback={`/student/attempts/${attemptId}/results?sub=${sub.id}`}
+      />
       {box.saveError && (
         <p className="form-error" role="alert">
           {box.saveError}
@@ -582,27 +704,22 @@ function SubQuestionBlock({ attemptId, sub, box, readOnly, onEdit, onBlur, onMar
 }
 
 function SubStatus({ box, edited, marks, feedback }: { box: Box; edited: boolean; marks: number; feedback: string }) {
-  if (box.status === "queued") return <span className="pill info">Waiting to be marked…</span>;
-  if (box.status === "marking") return <span className="pill info">Marking…</span>;
-  if (box.status === "marked") {
-    return (
-      <span className="row small">
-        <span className="pill ok">
+  let body: ReactNode = null;
+  if (box.status === "queued") body = "Waiting to be marked…";
+  else if (box.status === "marking") body = "Marking…";
+  else if (box.status === "marked") {
+    body = (
+      <>
+        <b>
           {box.marksAwarded ?? 0} / {marks}
-        </span>
-        <Link to={feedback}>See feedback</Link>
-        {edited && <span className="tiny muted">Edited: marking again makes version {(box.version ?? 1) + 1}</span>}
-      </span>
+        </b>{" "}
+        {marks === 1 ? "mark" : "marks"} · <Link to={feedback}>See feedback</Link>
+        {edited && <> · Edited: mark this question again to make version {(box.version ?? 1) + 1}</>}
+      </>
     );
-  }
-  if (box.status === "failed") {
-    return (
-      <span className="row small">
-        <span className="pill bad">Couldn't be marked</span>
-        <span className="tiny muted">{box.failure ?? "Please try again."}</span>
-      </span>
-    );
-  }
-  if (box.version != null && box.version > 1) return <span className="tiny muted">Version {box.version} · not marked yet</span>;
-  return <span className="tiny muted">{box.body.trim() ? "Not marked yet" : ""}</span>;
+  } else if (box.status === "failed") {
+    body = <span className="pen">Couldn't be marked · {box.failure ?? "Please try again."}</span>;
+  } else if (box.version != null && box.version > 1) body = `Version ${box.version} · not marked yet`;
+  else if (box.body.trim()) body = "Not marked yet";
+  return <p className="prac-status">{body}</p>;
 }

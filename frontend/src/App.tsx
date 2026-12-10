@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_BY_ROLE } from "./api/client";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { FullPageMessage, RequireRole } from "./auth/RequireRole";
+import { Backdrop } from "./components/Backdrop";
 import NotFound from "./pages/NotFound";
 import Pending from "./pages/Pending";
 import SignIn from "./pages/SignIn";
@@ -28,38 +29,41 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Suspense fallback={<FullPageMessage>Loading…</FullPageMessage>}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/signin" element={<SignIn />} />
-            <Route path="/pending" element={<Pending />} />
-            <Route
-              path="/student/*"
-              element={
-                <RequireRole role="student">
-                  <StudentSection />
-                </RequireRole>
-              }
-            />
-            <Route
-              path="/teacher/*"
-              element={
-                <RequireRole role="teacher">
-                  <TeacherSection />
-                </RequireRole>
-              }
-            />
-            <Route
-              path="/admin/*"
-              element={
-                <RequireRole role="admin">
-                  <AdminSection />
-                </RequireRole>
-              }
-            />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+        <Backdrop />
+        <div className="app-layer">
+          <Suspense fallback={<FullPageMessage>Loading…</FullPageMessage>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/signin" element={<SignIn />} />
+              <Route path="/pending" element={<Pending />} />
+              <Route
+                path="/student/*"
+                element={
+                  <RequireRole role="student">
+                    <StudentSection />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/teacher/*"
+                element={
+                  <RequireRole role="teacher">
+                    <TeacherSection />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/*"
+                element={
+                  <RequireRole role="admin">
+                    <AdminSection />
+                  </RequireRole>
+                }
+              />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </div>
       </BrowserRouter>
     </AuthProvider>
   );

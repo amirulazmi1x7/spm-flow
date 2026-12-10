@@ -1,5 +1,6 @@
 // Sign in / Register (one screen, two modes). After signing in, each role
 // goes to its own section, or back to the page that sent them here.
+// Look: DESIGN.md §5.5; plan: docs/plans/redesign-signin.md.
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
@@ -65,27 +66,36 @@ export default function SignIn() {
 
   return (
     <div className="center-page">
-      <div className="card auth-card">
-        <div className="logo big">
-          SPM Flow <span>· Biology</span>
-        </div>
-        <p className="sub">Practise SPM Biology trial papers and get marked point by point against the answer scheme.</p>
+      <div className="signin-card">
+        <img className="signin-logo" src="/brand/spm-flow-logo.svg" alt="SPM Flow" />
+        <p className="signin-tagline">Your SPM study partner.</p>
 
-        <div className="seg" role="tablist" aria-label="Sign in or register">
-          <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "on" : ""} onClick={() => switchMode("signin")}>
+        <div
+          className={`signin-seg${mode === "register" ? " right" : ""}`}
+          role="tablist"
+          aria-label="Sign in or register"
+        >
+          <span className="signin-thumb" aria-hidden="true" />
+          <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => switchMode("signin")}>
             Sign in
           </button>
-          <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "on" : ""} onClick={() => switchMode("register")}>
+          <button type="button" role="tab" aria-selected={mode === "register"} onClick={() => switchMode("register")}>
             Register
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <label className="field">
+        <form className="signin-form" onSubmit={handleSubmit} noValidate>
+          <label className="signin-field">
             <span>Email</span>
-            <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </label>
-          <label className="field">
+          <label className="signin-field">
             <span>Password</span>
             <input
               type="password"
@@ -97,21 +107,21 @@ export default function SignIn() {
             />
           </label>
           {mode === "register" && (
-            <label className="check">
+            <label className="signin-check">
               <input type="checkbox" checked={isTeacher} onChange={(e) => setIsTeacher(e.target.checked)} />
               <span>I am a teacher (an admin approves teacher accounts)</span>
             </label>
           )}
           {error && (
-            <p className="form-error" role="alert">
+            <p className="signin-error" role="alert">
               {error}
             </p>
           )}
-          <button type="submit" className="btn full" disabled={busy || !email || !password}>
+          <button type="submit" className="btn signin-submit" disabled={busy || !email || !password}>
             {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
           </button>
         </form>
-        <p className="fine">Use a made-up name and email. SPM Flow stores no real student details.</p>
+        <p className="signin-foot">Use a made-up name and email. SPM Flow stores no real student details.</p>
       </div>
     </div>
   );

@@ -1,17 +1,24 @@
 // Results for one attempt, one question at a time (/student/attempts/:id/results?q=2).
+// Layout and look: docs/plans/redesign-results.md (redesign part 2).
 //
-// - Left: marks per question. Right: each sub-question's marks and its scheme points:
-//   hit (green border: the student's quote and the scheme wording), close (yellow: why,
-//   and what the scheme expects), miss (red: the hint first; the full point only on request).
+// - Hero with the paper score circled in red pen; a key of the pen marks; the question list on
+//   the left; on the right each sub-question's answer (quotes highlighted) and one row per scheme
+//   point: tick (earned), squiggle (close, not awarded), cross (missing: the hint first, the full
+//   point only on request).
 // - "Rewrite and mark again" saves a new version, marks it and shows the new result.
 //   Earlier versions stay in the history.
 // - Shows the latest *marked* version of each answer: a rewrite that isn't marked yet
 //   stays in the rewrite box.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { Schemas } from "../../api/client";
 import { FullPageMessage } from "../../auth/RequireRole";
+import { AnswerBox, QuoteText, quoteKind } from "../../components/pen/AnswerBox";
+import { delay, motionOn, useReveal } from "../../components/motion/useReveal";
+import { PenScore } from "../../components/pen/PenScore";
+import { VerdictMark } from "../../components/pen/VerdictMark";
+import type { Mark } from "../../components/pen/VerdictMark";
 import { ISSUE_TITLE } from "./issues";
 
 type Attempt = Schemas["AttemptDetail"];
@@ -33,10 +40,43 @@ function latestMarked(answer: AnswerOut | undefined): { answerId: number; marks:
   return earlier ? { answerId: earlier.answer_id, marks: earlier.marks_awarded ?? 0 } : null;
 }
 
+const BOOK_ICON = (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.8}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2 5c3-1.5 6.5-1.5 10 1 3.5-2.5 7-2.5 10-1v14c-3-1.5-6.5-1.5-10 1-3.5-2.5-7-2.5-10-1Z" />
+    <path d="M12 6v14" />
+  </svg>
+);
+
+const TICK_ICON = (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2.2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4 12.5 9.5 18 20 6" />
+  </svg>
+);
+
 export default function Results() {
   const { attemptId: idParam } = useParams();
   const attemptId = Number(idParam);
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
 
   const [load, setLoad] = useState<
     { status: "loading" } | { status: "error"; message: string } | { status: "ok"; attempt: Attempt; paper: Paper }
@@ -44,7 +84,9 @@ export default function Results() {
 
   const reloadAttempt = useCallback(async () => {
     const attempt = await unwrap(
-      api.GET("/api/attempts/{attempt_id}", { params: { path: { attempt_id: attemptId } } }),
+      api.GET("/api/attempts/{attempt_id}", {
+        params: { path: { attempt_id: attemptId } },
+      }),
     );
     setLoad((prev) => (prev.status === "ok" ? { ...prev, attempt } : prev));
     return attempt;
@@ -59,14 +101,22 @@ export default function Results() {
     (async () => {
       try {
         const attempt = await unwrap(
-          api.GET("/api/attempts/{attempt_id}", { params: { path: { attempt_id: attemptId } } }),
+          api.GET("/api/attempts/{attempt_id}", {
+            params: { path: { attempt_id: attemptId } },
+          }),
         );
         const paper = await unwrap(
-          api.GET("/api/papers/{paper_id}", { params: { path: { paper_id: attempt.paper.id } } }),
+          api.GET("/api/papers/{paper_id}", {
+            params: { path: { paper_id: attempt.paper.id } },
+          }),
         );
         if (!cancelled) setLoad({ status: "ok", attempt, paper });
       } catch (err) {
-        if (!cancelled) setLoad({ status: "error", message: message(err, "Couldn't load your results.") });
+        if (!cancelled)
+          setLoad({
+            status: "error",
+            message: message(err, "Couldn't load your results."),
+          });
       }
     })();
     return () => {
@@ -79,6 +129,10 @@ export default function Results() {
     if (load.status === "ok") for (const a of load.attempt.answers) map.set(a.sub_question_id, a);
     return map;
   }, [load]);
+
+  // Load and scroll motion: docs/plans/redesign-scroll.md. Called before the early returns.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useReveal(rootRef, load.status === "ok");
 
   if (load.status === "loading") return <FullPageMessage>Loading your results…</FullPageMessage>;
   if (load.status === "error") {
@@ -119,71 +173,122 @@ export default function Results() {
     .reduce((sum, s) => sum + s.marks, 0);
   const p = attempt.progress;
   const closed = attempt.status === "closed";
+  const title = `${paper.source} ${paper.year}`;
+  const topics = question
+    ? [...new Set(question.sub_questions.map((s) => s.topic?.chapter_title).filter((t): t is string => !!t))]
+    : [];
 
   return (
-    <>
-      <div className="crumbs">
-        <Link to="/student">Papers</Link> › {paper.source} {paper.year} ›{" "}
-        <Link to={`/student/attempts/${attempt.id}`}>Practice</Link> › Results
-      </div>
-      <div className="spread">
-        <div>
-          <h1>
-            {paper.source} {paper.year} · {paper.paper_code}, Section {paper.section}
-          </h1>
-          <p className="sub" style={{ margin: 0 }}>
-            Marked against the published answer scheme · {p.marked} of {p.markable} written answers marked
-          </p>
-        </div>
-        <div style={{ textAlign: "right" }}>
-          <div className="mark-big">
-            {p.marks_awarded}{" "}
-            <span className="muted" style={{ fontSize: 16 }}>
-              / {p.marks_marked} marked
-            </span>
+    <div className="results" ref={rootRef}>
+      <div className="results-first">
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <Link to="/student">Papers</Link> › {title} › <Link to={`/student/attempts/${attempt.id}`}>Practice</Link> ›{" "}
+          <span aria-current="page">Results</span>
+        </nav>
+
+        <section className="results-hero" aria-labelledby="res-h">
+          <div className="results-hero-text">
+            <p className="results-kicker">Results</p>
+            <h1 id="res-h" className={title.length > 16 ? "results-title results-title-long" : "results-title"}>
+              <span className="line-mask" data-line data-onload style={delay(120)}>
+                <span>{title}</span>
+              </span>
+            </h1>
+            <p className="results-subtitle" data-reveal data-onload style={delay(0)}>
+              Biology {paper.paper_code}, Section {paper.section}
+            </p>
           </div>
-          {notMarkedMarks > 0 && (
-            <div className="tiny muted">
-              {notMarkedMarks} mark{notMarkedMarks === 1 ? " is" : "s are"} for drawings, tables or graphs (not marked)
-            </div>
-          )}
-        </div>
+          <div className="results-hero-score">
+            {p.marks_marked > 0 ? (
+              <PenScore got={p.marks_awarded} of={p.marks_marked} size="xl" circled draw />
+            ) : (
+              <p className="results-nothing">Nothing marked yet</p>
+            )}
+            {notMarkedMarks > 0 && (
+              <p className="results-caption">
+                {notMarkedMarks} mark{notMarkedMarks === 1 ? " is" : "s are"} for drawings, tables or graphs (not
+                marked)
+              </p>
+            )}
+          </div>
+        </section>
       </div>
 
-      <div className="warnbox" style={{ margin: "16px 0" }}>
-        Marks follow the answer scheme. Real SPM examiners can differ. If you think you earned a point, request a
-        teacher review on that point.
+      <div className="results-key">
+        <ul className="results-key-list" aria-label="Key">
+          <li data-reveal style={delay(0)}>
+            <VerdictMark mark="hit" size={24} />
+            Earned
+          </li>
+          <li data-reveal style={delay(70)}>
+            <VerdictMark mark="close" size={24} />
+            Close, not awarded
+          </li>
+          <li data-reveal style={delay(140)}>
+            <VerdictMark mark="miss" size={24} />
+            Missing
+          </li>
+        </ul>
+        <p className="results-disclaimer">
+          Marks follow the answer scheme. Real SPM examiners can differ. If you think you earned a point, request a
+          teacher review on that point.
+        </p>
       </div>
 
-      <div className="grid results-grid">
-        <nav className="card results-nav" aria-label="Questions">
-          <table className="list small">
-            <tbody>
-              {questions.map((q, i) => (
-                <tr key={q.id} className={i === index ? "on" : undefined}>
-                  <td>
-                    <button type="button" className="linkish" onClick={() => setParams({ q: String(q.number) })}>
-                      {i === index ? <b>Question {q.number}</b> : `Question ${q.number}`}
-                    </button>
-                  </td>
-                  <td style={{ textAlign: "right" }}>{totals[i].of > 0 ? `${totals[i].got} / ${totals[i].of}` : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Link className="btn sm quiet" style={{ width: "100%", justifyContent: "center", marginTop: 10 }} to={`/student/attempts/${attempt.id}`}>
-            ← Back to practice
-          </Link>
-          <Link className="btn sm" style={{ width: "100%", justifyContent: "center", marginTop: 8 }} to={`/student/attempts/${attempt.id}/summary`}>
+      <div className="results-body">
+        <nav className="results-qlist" aria-labelledby="ql-h">
+          <h2 id="ql-h">Questions</h2>
+          {questions.map((q, i) => (
+            <Link
+              key={q.id}
+              to={`?q=${q.number}`}
+              className={i === index ? "on" : undefined}
+              aria-current={i === index ? "true" : undefined}
+              data-reveal
+              style={delay(40 * Math.min(i, 6))}
+            >
+              <span className="results-qrow">
+                <span>Question {q.number}</span>
+                <span className="results-qscore">{totals[i].of > 0 ? `${totals[i].got} / ${totals[i].of}` : "—"}</span>
+              </span>
+              <span className="results-bar" aria-hidden="true">
+                <span
+                  style={{
+                    width: `${totals[i].of > 0 ? (100 * totals[i].got) / totals[i].of : 0}%`,
+                  }}
+                />
+              </span>
+            </Link>
+          ))}
+          <Link
+            className="btn full"
+            to={`/student/attempts/${attempt.id}/summary`}
+            data-reveal
+            style={delay(40 * Math.min(questions.length, 6))}
+          >
             Practice summary →
+          </Link>
+          <Link
+            className="btn quiet full"
+            to={`/student/attempts/${attempt.id}`}
+            data-reveal
+            style={delay(40 * Math.min(questions.length + 1, 6))}
+          >
+            ← Back to practice
           </Link>
         </nav>
 
-        <div className="card">
+        <article className="results-main" aria-labelledby="q-h">
           {question ? (
             <>
-              <div className="spread">
-                <h2 style={{ margin: 0 }}>Question {question.number}</h2>
+              <div className="results-qhead" data-reveal style={delay(0)}>
+                <div>
+                  <h2 id="q-h">
+                    Question {question.number} <span className="results-of">of {questions.length}</span>
+                  </h2>
+                  {topics.length > 0 && <p className="results-topic">{topics.join(" · ")}</p>}
+                </div>
+                {totals[index].of > 0 && <PenScore got={totals[index].got} of={totals[index].of} size="lg" />}
               </div>
               {question.sub_questions.map((sub) => (
                 <SubResult
@@ -200,9 +305,9 @@ export default function Results() {
           ) : (
             <p className="empty">This paper has no questions.</p>
           )}
-        </div>
+        </article>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -213,7 +318,7 @@ interface SubResultProps {
   sub: SubQuestion;
   answer: AnswerOut | undefined;
   readOnly: boolean;
-  focus: boolean; // opened from "See feedback" for this sub-question
+  focus: boolean;
   onChanged: () => Promise<Attempt>;
 }
 
@@ -230,10 +335,18 @@ function SubResult({ attemptId, sub, answer, readOnly, focus, onChanged }: SubRe
     }
     let cancelled = false;
     setResult({ status: "loading" });
-    unwrap(api.GET("/api/answers/{answer_id}/result", { params: { path: { answer_id: marked.answerId } } }))
+    unwrap(
+      api.GET("/api/answers/{answer_id}/result", {
+        params: { path: { answer_id: marked.answerId } },
+      }),
+    )
       .then((r) => !cancelled && setResult({ status: "ok", result: r }))
       .catch((err: unknown) => {
-        if (!cancelled) setResult({ status: "error", message: message(err, "Couldn't load this result.") });
+        if (!cancelled)
+          setResult({
+            status: "error",
+            message: message(err, "Couldn't load this result."),
+          });
       });
     return () => {
       cancelled = true;
@@ -245,7 +358,11 @@ function SubResult({ attemptId, sub, answer, readOnly, focus, onChanged }: SubRe
   useEffect(() => {
     if (focus && ready) {
       const t = window.setTimeout(
-        () => document.getElementById(`sub-${sub.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+        () =>
+          document.getElementById(`sub-${sub.id}`)?.scrollIntoView({
+            block: "start",
+            behavior: motionOn() ? "smooth" : "auto",
+          }),
         300,
       );
       return () => window.clearTimeout(t);
@@ -253,29 +370,39 @@ function SubResult({ attemptId, sub, answer, readOnly, focus, onChanged }: SubRe
   }, [focus, ready, sub.id]);
 
   const heading = (
-    <div className="spread">
-      <h3>
-        {sub.label} {sub.prompt}
-      </h3>
-      <b className="nowrap">{marked ? `${marked.marks} / ${sub.marks}` : `— / ${sub.marks}`}</b>
+    <div className="results-subhead">
+      <div>
+        <h3>
+          <span className="results-label">{sub.label}</span>
+          <span className="results-prompt">{sub.prompt}</span>
+        </h3>
+        {result.status === "ok" && <RuleLine result={result.result} />}
+      </div>
+      {marked ? (
+        <PenScore got={marked.marks} of={sub.marks} size="md" />
+      ) : (
+        <span className="results-noscore">— / {sub.marks}</span>
+      )}
     </div>
   );
 
   if (!sub.markable) {
     return (
-      <div className="sub-q" id={`sub-${sub.id}`}>
+      <section className="results-sub" id={`sub-${sub.id}`} data-reveal style={delay(0)}>
         {heading}
-        <p className="small muted">Not marked by the app ({sub.answer_type}). Compare your work with the scheme yourself.</p>
-      </div>
+        <p className="results-note">
+          Not marked by the app ({sub.answer_type}). Compare your work with the scheme yourself.
+        </p>
+      </section>
     );
   }
 
   if (!marked) {
     const status = answer?.marking_status;
     return (
-      <div className="sub-q" id={`sub-${sub.id}`}>
+      <section className="results-sub" id={`sub-${sub.id}`} data-reveal style={delay(0)}>
         {heading}
-        <p className="small muted">
+        <p className="results-note">
           {status === "queued" || status === "marking"
             ? "Still being marked. Check back in a moment."
             : status === "failed"
@@ -285,14 +412,14 @@ function SubResult({ attemptId, sub, answer, readOnly, focus, onChanged }: SubRe
                 : "Not answered."}{" "}
           <Link to={`/student/attempts/${attemptId}`}>Go to practice</Link>
         </p>
-      </div>
+      </section>
     );
   }
 
   return (
-    <div className="sub-q" id={`sub-${sub.id}`}>
+    <section className="results-sub" id={`sub-${sub.id}`} data-reveal style={delay(0)}>
       {heading}
-      {result.status === "loading" && <p className="small muted">Loading…</p>}
+      {result.status === "loading" && <p className="results-note">Loading…</p>}
       {result.status === "error" && (
         <p className="form-error" role="alert">
           {result.message}
@@ -300,27 +427,29 @@ function SubResult({ attemptId, sub, answer, readOnly, focus, onChanged }: SubRe
       )}
       {result.status === "ok" && (
         <>
-          <RuleLine result={result.result} />
-          {result.result.points.map((pt) => (
-            <PointRow key={pt.verdict_id} point={pt} answerId={result.result.answer_id} />
-          ))}
-          <details className="your-answer">
-            <summary className="tiny muted">Your answer (version {result.result.version})</summary>
-            <p className="small">{result.result.body}</p>
-          </details>
+          <p className="results-answer-label">
+            Your answer
+            {result.result.version > 1 ? ` · version ${result.result.version}` : ""}
+          </p>
+          <AnswerBox body={result.result.body} points={result.result.points} />
+          <ul className="results-points">
+            {result.result.points.map((pt) => (
+              <PointRow key={pt.verdict_id} point={pt} answerId={result.result.answer_id} />
+            ))}
+          </ul>
         </>
       )}
       {!readOnly && answer && (
         <Rewrite
           key={answer.answer_id}
           attemptId={attemptId}
-          subId={sub.id}
+          sub={sub}
           answer={answer}
           fullMarks={marked.marks >= sub.marks}
           onChanged={onChanged}
         />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -334,116 +463,169 @@ function RuleLine({ result }: { result: Result }) {
   if (result.scheme_kind === "f_plus_p") parts.push("a fact (F) counts only with its explanation (P)");
   if (parts.length === 0) return null;
   const text = parts.join(" · ");
-  return <p className="tiny muted" style={{ margin: "0 0 8px" }}>{text[0].toUpperCase() + text.slice(1)}</p>;
+  return <p className="results-rule">{text[0].toUpperCase() + text.slice(1)}</p>;
 }
 
 // --- one scheme point -----------------------------------------------------------------------------
 
+/** The pen mark and its words. A tick only ever means the point earned its mark. */
+function verdictLook(point: Point): {
+  mark: Mark;
+  label: string;
+  muted: string;
+} {
+  if (point.counted && !point.awarded) return { mark: "hit", label: "Awarded by a teacher", muted: "" };
+  if (point.verdict === "hit") {
+    if (point.awarded) return { mark: "hit", label: "Earned", muted: "" };
+    // Unawarded hit: misspelt (issue set) or its F + P partner is missing (issue "none").
+    const text = ISSUE_TITLE[point.issue] || "correct, not counted";
+    return {
+      mark: "close",
+      label: text[0].toUpperCase() + text.slice(1),
+      muted: text,
+    };
+  }
+  if (point.verdict === "close") {
+    const text = ISSUE_TITLE[point.issue] || "close, not awarded";
+    return {
+      mark: "close",
+      label: text[0].toUpperCase() + text.slice(1),
+      muted: text,
+    };
+  }
+  const text = ISSUE_TITLE[point.issue] || "not awarded";
+  return {
+    mark: "miss",
+    label: text[0].toUpperCase() + text.slice(1),
+    muted: text,
+  };
+}
 
 function PointRow({ point, answerId }: { point: Point; answerId: number }) {
-  // The border colour shows the verdict; this label says it for screen readers.
-  const verdictLabel = point.verdict === "hit" ? "Correct:" : point.verdict === "close" ? "Close:" : "Not awarded:";
-  const title =
-    point.verdict === "hit"
-      ? point.awarded
-        ? ""
-        : "correct, but not counted"
-      : ISSUE_TITLE[point.issue] || (point.verdict === "close" ? "close, not awarded" : "not awarded");
+  const look = verdictLook(point);
   const teacherAwarded = point.counted && !point.awarded;
+  const explainTo = `/student/answers/${answerId}/points/${point.verdict_id}`;
+  const canRequest = !point.counted && !point.review;
 
   return (
-    <div className={`point ${point.verdict}`}>
-      <div>
-        <span className="visually-hidden">{verdictLabel} </span>
-        <b>
-          {point.code}
+    <li className="results-point">
+      <VerdictMark mark={look.mark} label={look.label} />
+      <div className="results-point-body">
+        <p className="results-point-title">
+          <b>{point.code}</b>
           {point.verdict === "hit" && point.expected ? ` ${point.expected}` : ""}
-          {title ? ` · ${title}` : ""}
-        </b>
-        {point.quote && (
-          <>
-            {" "}
-            · you wrote <span className="quote">{point.quote}</span>
-          </>
-        )}
-        {teacherAwarded && <span className="pill ok" style={{ marginLeft: 8 }}>Awarded by a teacher</span>}
-      </div>
+          {look.muted && <span className="results-muted"> {look.muted}</span>}
+          {point.quote && (
+            <>
+              <span className="results-muted"> you wrote </span>
+              <QuoteText kind={quoteKind(point)}>{point.quote}</QuoteText>
+            </>
+          )}
+          {teacherAwarded && <span className="pill ok results-pill">Awarded by a teacher</span>}
+        </p>
 
-      {/* On a miss the reason can give the answer away, so MissHint shows it only after the reveal. */}
-      {point.verdict === "close" && <div className="scheme">{point.reason}</div>}
-      {point.verdict === "close" && point.intended_term && (
-        <div className="scheme">
-          It is spelled <span className="expect">{point.intended_term}</span>.
-        </div>
-      )}
-      {point.verdict === "close" && point.expected && (
-        <div className="scheme">
-          The scheme expects: <span className="expect">"{point.expected}"</span>
-        </div>
-      )}
-      {point.verdict === "miss" && <MissHint point={point} />}
-      {point.note && <div className="scheme">{point.note}</div>}
-      {point.textbook_pages.length > 0 && (
-        <div className="scheme">
-          Related textbook pages:{" "}
-          {point.textbook_pages.map((pg, i) => (
-            <span key={`${pg.form}-${pg.printed_page}`}>
-              {i > 0 && ", "}
-              <a href={`/api/textbook/${pg.form}/pages/${pg.printed_page}`} target="_blank" rel="noreferrer">
-                Form {pg.form} p. {pg.printed_page}
-              </a>
-            </span>
-          ))}
-        </div>
-      )}
-      {point.review && <ReviewLine review={point.review} />}
-      <div className="row" style={{ marginTop: 8 }}>
-        <Link className="btn sm ghost" to={`/student/answers/${answerId}/points/${point.verdict_id}`}>
-          Explain + textbook
-        </Link>
-        {!point.counted && !point.review && (
-          <Link className="btn sm quiet" to={`/student/answers/${answerId}/points/${point.verdict_id}?review=1`}>
-            Request teacher review
-          </Link>
+        {/* On a miss the reason can give the answer away, so MissHint shows it only after the reveal. */}
+        {point.verdict === "close" && <p>{point.reason}</p>}
+        {point.intended_term && (
+          <p>
+            It is spelled <b>{point.intended_term}</b>.
+          </p>
+        )}
+        {point.verdict === "close" && point.expected && (
+          <p>
+            The scheme expects: <b>"{point.expected}"</b>
+          </p>
+        )}
+        {point.verdict === "miss" && <MissHint point={point} />}
+        {point.note && <p className="results-small">{point.note}</p>}
+        {point.textbook_pages.length > 0 && (
+          <p className="results-small">
+            Related textbook pages:{" "}
+            {point.textbook_pages.map((pg, i) => (
+              <span key={`${pg.form}-${pg.printed_page}`}>
+                {i > 0 && ", "}
+                <a href={`/api/textbook/${pg.form}/pages/${pg.printed_page}`} target="_blank" rel="noreferrer">
+                  Form {pg.form} p. {pg.printed_page}
+                </a>
+              </span>
+            ))}
+          </p>
+        )}
+        {point.review && <ReviewLine review={point.review} />}
+
+        {point.verdict === "hit" ? (
+          <p className="results-small">
+            <Link to={explainTo}>Explain + textbook →</Link>
+            {canRequest && (
+              <>
+                {" · "}
+                <Link to={`${explainTo}?review=1`}>Request teacher review</Link>
+              </>
+            )}
+          </p>
+        ) : (
+          <div className="results-actions">
+            <Link className="btn ghost" to={explainTo}>
+              {BOOK_ICON}
+              Explain + textbook
+            </Link>
+            {canRequest && (
+              <Link className="btn quiet" to={`${explainTo}?review=1`}>
+                Request teacher review
+              </Link>
+            )}
+          </div>
         )}
       </div>
-    </div>
+    </li>
   );
 }
 
 function MissHint({ point }: { point: Point }) {
   const [reveal, setReveal] = useState<
-    { status: "hidden" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; text: string; alternatives: string[] }
+    | { status: "hidden" }
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ok"; text: string; alternatives: string[] }
   >({ status: "hidden" });
 
   async function show() {
     setReveal({ status: "loading" });
     try {
       const sp = await unwrap(
-        api.GET("/api/verdicts/{verdict_id}/scheme-point", { params: { path: { verdict_id: point.verdict_id } } }),
+        api.GET("/api/verdicts/{verdict_id}/scheme-point", {
+          params: { path: { verdict_id: point.verdict_id } },
+        }),
       );
       setReveal({ status: "ok", text: sp.text, alternatives: sp.alternatives });
     } catch (err) {
-      setReveal({ status: "error", message: message(err, "Couldn't load the scheme point.") });
+      setReveal({
+        status: "error",
+        message: message(err, "Couldn't load the scheme point."),
+      });
     }
   }
 
   return (
-    <div className="scheme">
-      {point.hint && <>Hint: {point.hint} </>}
+    <div className="results-hint">
+      {point.hint && <p>Hint: {point.hint}</p>}
       {reveal.status === "hidden" && (
-        <button type="button" className="linkish" onClick={show}>
-          Show the scheme point
+        <button type="button" className="linkish results-reveal" onClick={show}>
+          Show the scheme point →
         </button>
       )}
-      {reveal.status === "loading" && <span>Loading…</span>}
-      {reveal.status === "error" && <span className="flag">{reveal.message}</span>}
+      {reveal.status === "loading" && <p className="results-small">Loading…</p>}
+      {reveal.status === "error" && <p className="flag">{reveal.message}</p>}
       {reveal.status === "ok" && (
-        <div style={{ marginTop: 4 }}>
-          {point.reason && <div>{point.reason}</div>}
-          Scheme point: <span className="expect">"{reveal.text}"</span>
-          {reveal.alternatives.length > 0 && <> · also accepted: {reveal.alternatives.map((a) => `"${a}"`).join(", ")}</>}
-        </div>
+        <>
+          {point.reason && <p>{point.reason}</p>}
+          <p>
+            Scheme point: <b>"{reveal.text}"</b>
+            {reveal.alternatives.length > 0 && (
+              <> · also accepted: {reveal.alternatives.map((a) => `"${a}"`).join(", ")}</>
+            )}
+          </p>
+        </>
       )}
     </div>
   );
@@ -451,12 +633,18 @@ function MissHint({ point }: { point: Point }) {
 
 function ReviewLine({ review }: { review: NonNullable<Point["review"]> }) {
   const label =
-    review.status === "waiting" ? "Teacher review requested" : review.status === "awarded" ? "Teacher awarded the point" : "Teacher kept the mark";
+    review.status === "waiting"
+      ? "Teacher review requested"
+      : review.status === "awarded"
+        ? "Teacher awarded the point"
+        : "Teacher kept the mark";
   return (
-    <div className="scheme" style={{ marginTop: 6 }}>
-      <span className={`pill ${review.status === "awarded" ? "ok" : review.status === "kept" ? "" : "info"}`}>{label}</span>
+    <p className="results-small">
+      <span className={`pill ${review.status === "awarded" ? "ok" : review.status === "kept" ? "" : "info"}`}>
+        {label}
+      </span>
       {review.teacher_comment && <> · "{review.teacher_comment}"</>}
-    </div>
+    </p>
   );
 }
 
@@ -464,17 +652,22 @@ function ReviewLine({ review }: { review: NonNullable<Point["review"]> }) {
 
 interface RewriteProps {
   attemptId: number;
-  subId: number;
+  sub: SubQuestion;
   answer: AnswerOut;
   fullMarks: boolean;
   onChanged: () => Promise<Attempt>;
 }
 
-function Rewrite({ attemptId, subId, answer, fullMarks, onChanged }: RewriteProps) {
+function Rewrite({ attemptId, sub, answer, fullMarks, onChanged }: RewriteProps) {
+  const subId = sub.id;
   const unmarkedDraft = answer.marking_status === "draft";
   const [open, setOpen] = useState(unmarkedDraft);
   const [body, setBody] = useState(answer.body);
-  const [state, setState] = useState<{ busy: boolean; note: string | null; error: string | null }>({
+  const [state, setState] = useState<{
+    busy: boolean;
+    note: string | null;
+    error: string | null;
+  }>({
     busy: false,
     note: null,
     error: null,
@@ -485,7 +678,9 @@ function Rewrite({ attemptId, subId, answer, fullMarks, onChanged }: RewriteProp
     for (;;) {
       await new Promise((r) => setTimeout(r, Date.now() - started < 5000 ? 1000 : 2000));
       const status = await unwrap(
-        api.GET("/api/attempts/{attempt_id}/status", { params: { path: { attempt_id: attemptId } } }),
+        api.GET("/api/attempts/{attempt_id}/status", {
+          params: { path: { attempt_id: attemptId } },
+        }),
       );
       const mine = status.sub_questions.find((s) => s.sub_question_id === subId);
       if (!mine || (mine.marking_status !== "queued" && mine.marking_status !== "marking")) return mine;
@@ -510,55 +705,73 @@ function Rewrite({ attemptId, subId, answer, fullMarks, onChanged }: RewriteProp
       );
       const done = await waitForMarking();
       if (done?.marking_status === "failed") {
-        setState({ busy: false, note: null, error: done.failure_message ?? "This answer couldn't be marked. Please try again." });
+        setState({
+          busy: false,
+          note: null,
+          error: done.failure_message ?? "This answer couldn't be marked. Please try again.",
+        });
       } else {
         setState({ busy: false, note: null, error: null });
         setOpen(false);
       }
       await onChanged();
     } catch (err) {
-      setState({ busy: false, note: null, error: message(err, "Couldn't mark your rewrite. Please try again.") });
+      setState({
+        busy: false,
+        note: null,
+        error: message(err, "Couldn't mark your rewrite. Please try again."),
+      });
       await onChanged().catch(() => undefined);
     }
   }
 
   if (!open) {
     return (
-      <div className="row" style={{ marginTop: 10 }}>
-        <button type="button" className={`btn sm ${fullMarks ? "quiet" : "ghost"}`} onClick={() => setOpen(true)}>
-          Rewrite and mark again
+      <div className="results-rewrite-open">
+        <button type="button" className={`btn ${fullMarks ? "quiet" : "ghost"}`} onClick={() => setOpen(true)}>
+          Rewrite and mark again →
         </button>
       </div>
     );
   }
 
   const changed = body.trim() !== "" && body !== answer.body;
+  const fieldId = `rewrite-${subId}`;
   return (
-    <div className="answer-block rewrite">
-      <div className="spread">
-        <b className="small">Rewrite your answer</b>
-        <span className="tiny muted">
+    <div className="results-rewrite">
+      <div className="results-rewrite-head">
+        <label htmlFor={fieldId}>
+          Rewrite your answer
+          <span className="visually-hidden"> ({sub.label})</span>
+        </label>
+        <span className="results-muted">
           {unmarkedDraft ? `Version ${answer.version}, not marked yet` : `Will be version ${answer.version + 1}`}
         </span>
       </div>
       <textarea
+        id={fieldId}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="off"
         maxLength={3000}
         value={body}
         readOnly={state.busy}
-        aria-label="Rewrite your answer"
         onChange={(e) => setBody(e.target.value)}
       />
-      <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn sm" disabled={state.busy || !(changed || unmarkedDraft)} onClick={markAgain}>
-          {state.busy ? state.note ?? "Marking…" : "Mark again"}
+      <div className="results-actions">
+        <button
+          type="button"
+          className="btn pen"
+          disabled={state.busy || !(changed || unmarkedDraft)}
+          onClick={markAgain}
+        >
+          {TICK_ICON}
+          {state.busy ? (state.note ?? "Marking…") : "Mark again"}
         </button>
         {!state.busy && (
           <button
             type="button"
-            className="btn sm quiet"
+            className="btn quiet"
             onClick={() => {
               setBody(answer.body);
               setOpen(false);
@@ -567,10 +780,10 @@ function Rewrite({ attemptId, subId, answer, fullMarks, onChanged }: RewriteProp
             Cancel
           </button>
         )}
-        <span className="tiny muted">Your earlier versions stay in your history.</span>
+        <span className="results-muted">Your earlier versions stay in your history.</span>
       </div>
       {state.error && (
-        <p className="form-error" role="alert" style={{ marginTop: 8 }}>
+        <p className="form-error" role="alert">
           {state.error}
         </p>
       )}
