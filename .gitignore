@@ -51,3 +51,7 @@ mysql_data/
 /*.pdf
 /papers/**/*.pdf
 /content/
+
+# Public copy: AI session logs and the copyrighted content pack stay out
+ai_log/
+spm-flow-content-pack/
