@@ -299,9 +299,7 @@ The other logs from the same sessions (session IDs `857837f2`, `3579c84b`, `cdb8
 
 ### Other AI tool: ChatGPT
 
-On Dec 6–7 I also used ChatGPT for planning and coordination. The exported conversation is at
-[ababdulkadir-chatgpt-planning-session.md](ababdulkadir-chatgpt-planning-session.md). A few
-passages with comments about teammates were removed, and each removal is marked. I used it to:
+On Dec 6–7 I also used ChatGPT for planning and coordination. I used it to:
 
 - write the starting prompts for my Claude Code sessions (marking evaluation, spec alignment and
   this document), and get a second opinion on Claude's marking-evaluation design;
