@@ -30,6 +30,15 @@ there is no live site; see [Run it locally](#run-it-locally) to try it.
 
 From a local run with the demo seed (a synthetic paper and team-written
 textbook pages) and the mock model, so the marking reasons are placeholders.
+The four papers on the first two screenshots are copies of the one demo paper.
+
+**Home:** pick a subject. The Biology folder fans out its trial papers on hover.
+
+![Home page](docs/images/screenshots/home.jpg)
+
+**Trial papers:** opening the Biology folder lists every paper to practise.
+
+![Trial papers page](docs/images/screenshots/library.jpg)
 
 **Practice:** the question paper on the left, the student's answers on the right.
 
