@@ -23,8 +23,33 @@ answer scheme, then shows the textbook pages that explain what they missed.
 - **KSSM** is Malaysia's national secondary-school curriculum. Its official
   Biology textbooks are what the exam questions are based on.
 
-**Deployed:** <http://34.27.132.28> (plain HTTP; health check at
-<http://34.27.132.28/api/health>)
+The app ran on a course VM during the semester. That VM has been shut down, so
+there is no live site; see [Run it locally](#run-it-locally) to try it.
+
+## Screenshots
+
+From a local run with the demo seed (a synthetic paper and team-written
+textbook pages) and the mock model, so the marking reasons are placeholders.
+
+**Practice:** the question paper on the left, the student's answers on the right.
+
+![Practice page](docs/images/screenshots/practice.jpg)
+
+**Results:** each scheme point earned, close or missing, with the student's words highlighted.
+
+![Results page](docs/images/screenshots/results.jpg)
+
+**Point detail:** why the point was given, and the textbook page it comes from.
+
+![Point detail page](docs/images/screenshots/point.jpg)
+
+**My progress:** scores by chapter, with a suggested place to start.
+
+![My progress page](docs/images/screenshots/summary.jpg)
+
+**Teacher review:** a student's request next to the AI's marking, with the decision form.
+
+![Teacher review page](docs/images/screenshots/teacher-review.jpg)
 
 ## What it does and for whom
 
