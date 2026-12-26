@@ -243,7 +243,6 @@ tests use the fake model and SQLite. Tests marked `mysql` run only when
 | [docs/threat-model.md](docs/threat-model.md) | Threat model, privacy and responsible-AI notes |
 | [docs/mockups/](docs/mockups/) | Mock-ups of the main screens |
 | [docs/video/](docs/video/) | The demo video |
-| [requirements.md](requirements.md), [rubric.md](rubric.md), [guidelines.md](guidelines.md) | The course's project documents |
 
 ## Team
 
